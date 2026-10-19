@@ -65,6 +65,7 @@ import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SenIconImage
 import org.maeneko.senawg.ui.components.previewOf
 import org.maeneko.senawg.ui.screens.AppFacts
+import org.maeneko.senawg.ui.screens.ServerSheet
 import org.maeneko.senawg.ui.screens.SettingsScreen
 import org.maeneko.senawg.ui.screens.SettingsTab
 import org.maeneko.senawg.ui.screens.SettingsTabs
@@ -131,8 +132,7 @@ fun AppRoot(vm: AppViewModel) {
             return@SenTheme
         }
         val current = vm.current(app, settings)
-        BackHandler(enabled = listOpen) { listOpen = false }
-        BackHandler(enabled = view != View.Tunnels && !listOpen) { view = View.Tunnels }
+        BackHandler(enabled = view != View.Tunnels) { view = View.Tunnels }
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
@@ -158,10 +158,6 @@ fun AppRoot(vm: AppViewModel) {
                         tunnel = current, app = app, settings = settings, ping = ping, nowMs = nowMs, listOpen = listOpen,
                         onPower = { if (app.activeId == current.id) vm.disconnect() else requestConnect(current.id) },
                         onOpenList = { listOpen = true },
-                        onCloseList = { listOpen = false },
-                        onPick = { id -> vm.pick(id); if (app.activeId == null) listOpen = false },
-                        onAdd = { listOpen = false; adding = true },
-                        onRemove = { removingId = it.id },
                         onPing = vm::checkPing,
                         header = { TopBar(view, appVersion(ctx), onAdd = { adding = true }) },
                     )
@@ -183,6 +179,15 @@ fun AppRoot(vm: AppViewModel) {
             }
         }
 
+        if (listOpen) {
+            ServerSheet(
+                app, current?.id,
+                onPick = { id -> vm.pick(id); if (app.activeId == null) listOpen = false },
+                onAdd = { listOpen = false; adding = true },
+                onRemove = { removingId = it.id },
+                onDismiss = { listOpen = false },
+            )
+        }
         if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import)
         app.tunnels.find { it.id == removingId }?.let { t ->
             RemoveDialog(t, onClose = { removingId = null }, onRemove = { removingId = null; vm.remove(t.id) })

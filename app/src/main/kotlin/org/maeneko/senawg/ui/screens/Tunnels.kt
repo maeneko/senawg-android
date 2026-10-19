@@ -14,7 +14,10 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -102,10 +105,6 @@ fun TunnelsScreen(
     nowMs: Long,
     onPower: () -> Unit,
     onOpenList: () -> Unit,
-    onCloseList: () -> Unit,
-    onPick: (String) -> Unit,
-    onAdd: () -> Unit,
-    onRemove: (Tunnel) -> Unit,
     onPing: () -> Unit,
     listOpen: Boolean,
     header: @Composable () -> Unit,
@@ -121,9 +120,6 @@ fun TunnelsScreen(
         on -> "Подключено"
         else -> "Подключиться"
     }
-    // The scrim fades in over 280 ms and out over 200, the sheet's rhythm.
-    val dim by animateFloatAsState(if (listOpen) 1f else 0f, tween(if (listOpen) 280 else 200, easing = LinearEasing), label = "dim")
-    val scrim = MaterialTheme.sen.scrim.let { it.copy(alpha = it.alpha * dim) }
     Column(modifier.fillMaxSize()) {
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize()) {
@@ -148,34 +144,20 @@ fun TunnelsScreen(
                     }
                 }
             }
-            if (dim > 0f) {
-                Box(Modifier.fillMaxSize().background(scrim).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onCloseList))
-            }
-            Column(Modifier.align(Alignment.BottomCenter)) {
-                AnimatedVisibility(
-                    visible = listOpen,
-                    enter = slideInVertically(tween(320, easing = EmphasizedDecelerate)) { it },
-                    exit = slideOutVertically(tween(200, easing = EmphasizedAccelerate)) { it },
-                ) {
-                    ServerSheet(app, tunnel.id, onPick, onAdd, onRemove, onCloseList, Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 8.dp))
-                }
-            }
         }
         // The bar's strip dims with the page but the bar itself stays lit; the usage line only fades out, never collapses.
-        Column(Modifier.fillMaxWidth().background(scrim)) {
+        Column(Modifier.fillMaxWidth()) {
             UsageLine(usageItems(st, settings, nowMs)?.takeIf { !listOpen })
             ServerBar(
                 tunnel, expanded = listOpen, ping = ping.text, canPing = st.status == TunnelStatus.UP && !ping.busy,
-                onToggle = if (listOpen) onCloseList else onOpenList, onPing = onPing, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                onToggle = onOpenList, onPing = onPing, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             )
         }
     }
 }
 
-/**
- * Servers to pick from. With nothing running a row only selects the server for the ring; with a tunnel up it switches.
- * A card with a handle that can be pulled down to close it.
- */
+/** Servers to pick from. With nothing running a row only selects the server for the ring; with a tunnel up it switches. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServerSheet(
     app: AppState,
@@ -183,63 +165,42 @@ fun ServerSheet(
     onPick: (String) -> Unit,
     onAdd: () -> Unit,
     onRemove: (Tunnel) -> Unit,
-    onClose: () -> Unit,
-    modifier: Modifier = Modifier,
+    onDismiss: () -> Unit,
 ) {
-    var pull by remember { mutableFloatStateOf(0f) }
-    val closeAt = with(LocalDensity.current) { 96.dp.toPx() }
-    Surface(
-        modifier.widthIn(max = 640.dp).fillMaxWidth().offset { IntOffset(0, pull.roundToInt()) },
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = MaterialTheme.colorScheme.onSurface,
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        scrimColor = MaterialTheme.sen.scrim,
     ) {
-        Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(
-                Modifier.pointerInput(Unit) {
-                    detectVerticalDragGestures(
-                        onDragEnd = { if (pull > closeAt) onClose() else pull = 0f },
-                        onDragCancel = { pull = 0f },
-                    ) { _, drag -> pull = (pull + drag).coerceAtLeast(0f) }
-                },
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box(Modifier.align(Alignment.CenterHorizontally).size(width = 32.dp, height = 4.dp).clip(PillShape).background(MaterialTheme.sen.outline))
-                Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("Серверы", style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f).padding(horizontal = 12.dp))
-                    Box(
-                        Modifier.size(28.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer).clickable(role = Role.Button, onClick = onAdd).semantics { contentDescription = "Добавить сервер" },
-                        contentAlignment = Alignment.Center,
-                    ) { SenIconImage(SenIcon.Plus, size = 18.dp, tint = MaterialTheme.colorScheme.onSecondaryContainer) }
-                }
-            }
-            LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                items(app.tunnels, key = { it.id }) { t ->
-                    val state = app.states[t.id] ?: TunnelState(t.id, TunnelStatus.DOWN)
-                    val current = t.id == currentId
-                    val ink = if (current) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                    Surface(
-                        shape = MaterialTheme.shapes.small,
-                        color = if (current) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
-                        contentColor = ink,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Box {
-                            Column(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 56.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
-                            ) {
-                                Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                ServerSubline(t, tint = if (current) ink.copy(alpha = 0.8f) else MaterialTheme.sen.onSurfaceMuted)
-                            }
-                            SenIconButton(
-                                SenIcon.Trash, if (isOn(state)) "Сначала отключите" else "Удалить ${t.name}", { onRemove(t) },
-                                danger = true, enabled = !isOn(state), modifier = Modifier.align(Alignment.CenterEnd).padding(end = 6.dp),
-                            )
+        Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Серверы", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+            SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd)
+        }
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            items(app.tunnels, key = { it.id }) { t ->
+                val state = app.states[t.id] ?: TunnelState(t.id, TunnelStatus.DOWN)
+                val current = t.id == currentId
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(
+                            Modifier.weight(1f).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+                        ) {
+                            Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            ServerSubline(t)
                         }
+                        SenIconButton(
+                            SenIcon.Trash, if (isOn(state)) "Сначала отключите" else "Удалить ${t.name}", { onRemove(t) },
+                            danger = true, enabled = !isOn(state), modifier = Modifier.padding(end = 4.dp),
+                        )
                     }
                 }
             }
         }
+        Box(Modifier.heightIn(min = 16.dp))
     }
 }
