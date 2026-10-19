@@ -1,0 +1,1460 @@
+{
+  "confs": {
+    "wireguard": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 0,
+              "jmin": 0,
+              "jmax": 0,
+              "s1": 0,
+              "s2": 0,
+              "h1": "1",
+              "h2": "2",
+              "h3": "3",
+              "h4": "4",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "noDns": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "8.8.8.8"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 0,
+              "jmin": 0,
+              "jmax": 0,
+              "s1": 0,
+              "s2": 0,
+              "h1": "1",
+              "h2": "2",
+              "h3": "3",
+              "h4": "4",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "wireguardPsk": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\nPresharedKey = AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\nPersistentKeepalive = 25\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "keepalive": 25,
+            "awg": {
+              "jc": 0,
+              "jmin": 0,
+              "jmax": 0,
+              "s1": 0,
+              "s2": 0,
+              "h1": "1",
+              "h2": "2",
+              "h3": "3",
+              "h4": "4",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+            "presharedKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+          }
+        }
+      }
+    },
+    "legacy": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nJc = 4\nJmin = 10\nJmax = 50\nS1 = 60\nS2 = 100\nH1 = 1234567\nH2 = 2345678\nH3 = 3456789\nH4 = 4567890\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\nPersistentKeepalive = 25\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "keepalive": 25,
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "v15": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nJc = 4\nJmin = 10\nJmax = 50\nS1 = 60\nS2 = 100\nH1 = 1234567\nH2 = 2345678\nH3 = 3456789\nH4 = 4567890\nI1 = <b 0xf6ab3267fa><c><t><r 10>\nI2 = <b 0x1234>\nI3 =\nI4 =\nI5 =\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {
+                "i1": "<b 0xf6ab3267fa><c><t><r 10>",
+                "i2": "<b 0x1234>"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "v20": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nJc = 5\nJmin = 8\nJmax = 80\nS1 = 30\nS2 = 40\nS3 = 20\nS4 = 10\nH1 = 100-200\nH2 = 300-400\nH3 = 500-600\nH4 = 700-800\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 5,
+              "jmin": 8,
+              "jmax": 80,
+              "s1": 30,
+              "s2": 40,
+              "h1": "100-200",
+              "h2": "300-400",
+              "h3": "500-600",
+              "h4": "700-800",
+              "extra": {
+                "s3": "20",
+                "s4": "10"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "v30": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nJc = 5\nJmin = 8\nJmax = 80\nS1 = 30\nS2 = 40\nS3 = 20\nS4 = 10\nH1 = 100-200\nH2 = 300-400\nH3 = 500-600\nH4 = 700-800\nHeaderProtectionKey = CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=\nContentPaddingAddition = 16\nRekeyAfterTime = 120\nRekeyTimeout = 5\nRejectAfterTime = 180\nKeepaliveTimeout = 10\nMaxHandshakeAttempts = 20\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\nPresharedKey = AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 5,
+              "jmin": 8,
+              "jmax": 80,
+              "s1": 30,
+              "s2": 40,
+              "h1": "100-200",
+              "h2": "300-400",
+              "h3": "500-600",
+              "h4": "700-800",
+              "extra": {
+                "s3": "20",
+                "s4": "10",
+                "header_protection_key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+                "content_padding_addition": "16",
+                "rekey_after_time": "120",
+                "rekey_timeout": "5",
+                "reject_after_time": "180",
+                "keepalive_timeout": "10",
+                "max_handshake_attempts": "20"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+            "presharedKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+          }
+        }
+      }
+    },
+    "v31": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nJc = 5\nJmin = 8\nJmax = 80\nS1 = 30\nS2 = 40\nS3 = 20\nS4 = 10\nH1 = 100-200\nH2 = 300-400\nH3 = 500-600\nH4 = 700-800\nHeaderProtectionKey = CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=\nContentPaddingAddition = 16\nRekeyAfterTime = 120\nRekeyTimeout = 5\nRejectAfterTime = 180\nKeepaliveTimeout = 10\nMaxHandshakeAttempts = 20\nRandomTrailers = on\nDisableCookies = off\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 5,
+              "jmin": 8,
+              "jmax": 80,
+              "s1": 30,
+              "s2": 40,
+              "h1": "100-200",
+              "h2": "300-400",
+              "h3": "500-600",
+              "h4": "700-800",
+              "extra": {
+                "s3": "20",
+                "s4": "10",
+                "header_protection_key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+                "content_padding_addition": "16",
+                "rekey_after_time": "120",
+                "rekey_timeout": "5",
+                "reject_after_time": "180",
+                "keepalive_timeout": "10",
+                "max_handshake_attempts": "20",
+                "random_trailers": "on",
+                "disable_cookies": "off"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "v31Off": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nJc = 5\nJmin = 8\nJmax = 80\nS1 = 30\nS2 = 40\nS3 = 20\nS4 = 10\nH1 = 100-200\nH2 = 300-400\nH3 = 500-600\nH4 = 700-800\nRandomTrailers = off\nDisableCookies = off\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 5,
+              "jmin": 8,
+              "jmax": 80,
+              "s1": 30,
+              "s2": 40,
+              "h1": "100-200",
+              "h2": "300-400",
+              "h3": "500-600",
+              "h4": "700-800",
+              "extra": {
+                "s3": "20",
+                "s4": "10",
+                "random_trailers": "off",
+                "disable_cookies": "off"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "snakeCase": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\njc = 3\nheader_protection_key = CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=\nrandom_trailers = 1\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 3,
+              "jmin": 0,
+              "jmax": 0,
+              "s1": 0,
+              "s2": 0,
+              "h1": "1",
+              "h2": "2",
+              "h3": "3",
+              "h4": "4",
+              "extra": {
+                "header_protection_key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+                "random_trailers": "1"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "mtuInConf": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nMTU = 1380\nJc = 4\nJmin = 10\nJmax = 50\nS1 = 60\nS2 = 100\nH1 = 1234567\nH2 = 2345678\nH3 = 3456789\nH4 = 4567890\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1380,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "commentsAndCrlf": {
+      "input": "[Interface]\r\nAddress = 10.8.1.2/32\r\nDNS = 1.1.1.1, 1.0.0.1\r\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\r\n# comment\r\n; other\r\nJc = 4\r\nJmin = 10\r\nJmax = 50\r\nS1 = 60\r\nS2 = 100\r\nH1 = 1234567\r\nH2 = 2345678\r\nH3 = 3456789\r\nH4 = 4567890\r\n\r\n[Peer]\r\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\r\nAllowedIPs = 0.0.0.0/0, ::/0\r\nEndpoint = 203.0.113.7:51820\r\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "v6Endpoint": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nJc = 4\nJmin = 10\nJmax = 50\nS1 = 60\nS2 = 100\nH1 = 1234567\nH2 = 2345678\nH3 = 3456789\nH4 = 4567890\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = [2001:db8::1]:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "[2001:db8::1]:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "hostnameEndpoint": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = vpn.example.com:443\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "vpn.example.com:443",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 0,
+              "jmin": 0,
+              "jmax": 0,
+              "s1": 0,
+              "s2": 0,
+              "h1": "1",
+              "h2": "2",
+              "h3": "3",
+              "h4": "4",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "noAllowedIps": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Conf",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 0,
+              "jmin": 0,
+              "jmax": 0,
+              "s1": 0,
+              "s2": 0,
+              "h1": "1",
+              "h2": "2",
+              "h3": "3",
+              "h4": "4",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "noInterface": {
+      "input": "[Peer]\nPublicKey = x\n",
+      "name": "Conf",
+      "result": {
+        "error": "В конфиге нет секций [Interface] и [Peer]"
+      }
+    },
+    "noPrivateKey": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "error": "В конфиге нет приватного ключа клиента"
+      }
+    },
+    "noEndpoint": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\n",
+      "name": "Conf",
+      "result": {
+        "error": "В конфиге нет адреса сервера (Endpoint)"
+      }
+    },
+    "noAddress": {
+      "input": "[Interface]\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "error": "В конфиге нет адреса клиента (Address)"
+      }
+    },
+    "shortKey": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AAAA\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "error": "Ключи в конфиге повреждены (ожидается base64 на 32 байта)"
+      }
+    },
+    "badHeaderProtectionKey": {
+      "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nHeaderProtectionKey = AAAA\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
+      "name": "Conf",
+      "result": {
+        "error": "HeaderProtectionKey повреждён (ожидается base64 на 32 байта)"
+      }
+    }
+  },
+  "links": {
+    "legacy": {
+      "input": "vpn://AAACr3icjVJRa9swEP4rx9FHz7HspM0EfsiSwLLSzGueSlSKZl8ygSMHSUmbhfz3cXJHC9tDEZK-7z593EmnM_7qfFjqHaHEPCvSLBWiSG8wwYZ87cw-mM6ixLsTeHJHcqxYL1CiSOPoA3kMZOyP3o0-tGHa2aCNJYcS9c7Sb6M_6ectJlj_VTzK9fmNvjv44vQJE4ybPGOrfXiqO7sxW5R4vuDlkvzf2Gfg9V-bwh4rlArXCxvIbXRNj0rZSdM48h5KEFk6TkWaD4pcKTtbrqCEq-p-cTe5f3iaLVcJXK3m0-_L2StXylbOHHWgWzpBCZMf8y8fnKVS9lsNJQwZ7IyN6SPWL1DCiPFKQAnXEeVRZ_iVgyIvhqPrG6as9GzMtIASevaZ6ZBTRMZepey6InJ87erwszX1a-HbxfSDkwuftG33TM2i4kfLYvOzQZaAlAPOMrfNvjM2cGFvP0uOxDhnuSLnjQ9kwy3RXrfmSHxyxPVhonAXDrFLIh9nCrnfj5c_BpPPsg",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "My server",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "keepalive": 25,
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "v20": {
+      "input": "vpn://AAACpnicjVJda9swFP0rl0sfbUeSk9UI9JAlgWWjmdc8ldxSVFvJBI5cbKVtFvLfh-R-DNaHIq50jq4O90sn_N32fqX3BiUKlmcs4zzPLjHB2vRVZx-8bR1KvDpCb7pH0wWP6zlK5Flcw4WIFyzoo3arD42ftc5r60yHEvXemT9Wp_pphwlWr54e5eb0Tv95-NzpIyYYD3nCRvf-rmrd1u5Q4umM53PysXCIEPb_ZYQDJpSEm6XzptvqytwSuWldd6bvQQFnWZHxTIxyQeTmqzUouCivl1fT65u7-WqdwMV6Mfu5mr9wIld29lF788McQcH01-LrJ00Rue8VKJgEsLcOFBQR6ucAGZFbc1CQRyRAwTiiHBSIiMYxYyL3jUfEUsEiFVHG0vFAg2LCWPploEF2yVhaRErkNqUxXWhEebhvbPVSym45-6SFUqZN0z6ZelmGNrL4HdiIJSDlKERZuPqhtc7H3N_-mpzwIpZCmBDu_SEOh4uCEYYx357_Ausnyio",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "My server",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 5,
+              "jmin": 8,
+              "jmax": 80,
+              "s1": 30,
+              "s2": 40,
+              "h1": "100-200",
+              "h2": "300-400",
+              "h3": "500-600",
+              "h4": "700-800",
+              "extra": {
+                "s3": "20",
+                "s4": "10"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "v31": {
+      "input": "vpn://AAADrHicjVNNb-IwEP0r1qjHkDoBWhQphywglVawKfSywlXlxhPqJbGRYygU8d9Xduh2V7sHFDl582aeMx_2Ed50Y2e8Rkggpt2QhlHUDW8hAIFNYeTGSq0ggemBNGh2aJxHNREkEIX-aYnYE9Tpvbbk28oOtbJcKjSQAK8Vfkje4e8rCKD49DSQLI9f5h-Be8MPEID_JEeoeGNfCq1KuYIEjic4nYL_C9s_uPe_MgYtZpAwWE6URVPyAp8ZU5kQBpuGpCSi4SCMwvi6GzOmRrMFSclVPp9Ms_mPl9FsEZCrxXj4fTY624yp3Mgdt_iAB5KS7HH87cKVMqbuC5KSvgO1VCQlAw_53kHKmFpEJCVdj2KSkp5HXZKS2KOez5gxdRd5RDsx9WbsZbTTa02n6FPauWlNJ7ultDNoTeQCTW60xcJNvC1k-Li-v3C5Qty4UdmcCyHVKhNCuq1cUjeMqTmu8ZCVFs2TrNGxPn9PO0Zv7bkPc_yJhf0r1DfiAXHDK7nDr3Bf-JTv77gSzRtfY2Yt1hvbfLZnzpXQ9ZPhskLjWK3cTGXDXyscar2W6NmyZMx5ljmiccch375WsjgPdDUZXrhcH7Kq0u8oJrnbmfpLQa9pQJLk2qU0VmKjpbI-xd83LulHA58xg4BBbbf-iEbxgDJwh_359As-_yXu",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "My server",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 5,
+              "jmin": 8,
+              "jmax": 80,
+              "s1": 30,
+              "s2": 40,
+              "h1": "100-200",
+              "h2": "300-400",
+              "h3": "500-600",
+              "h4": "700-800",
+              "extra": {
+                "s3": "20",
+                "s4": "10",
+                "header_protection_key": "CQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQkJCQk=",
+                "content_padding_addition": "16",
+                "rekey_after_time": "120",
+                "rekey_timeout": "5",
+                "reject_after_time": "180",
+                "keepalive_timeout": "10",
+                "max_handshake_attempts": "20",
+                "random_trailers": "on",
+                "disable_cookies": "off"
+              }
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "nameOverride": {
+      "input": "vpn://AAAClHicjVJRT8IwEP4rl4uPc6wbIDbZAwKJaMQJT4YSU7eCTUZnuoIi4b-b6zCY6ANp2n7fXb_c1173-FbVbiLXCjnGURJGIWNJeIUBFqrOrX53ujLI8WEHtbJbZSljaoYcWehHE4h9ICK91y7lpnSDyjipjbLIUa6N-tLyUn6sMMD8J1Mjn-9P9NfBTyt3GKDf-B5LWbuXvDJLvUKO-wMeDsH_wqYCrX9lAhsskAucj41TdilztRDC9IvCqrqGFFgU9kIWxq0kFsIMJzNI4SKbjh_60-eX4WQWwMVsNHicDI9cCJNZvZVO3asdpNB_Gt2cOVMhzF0OKbQJrLXx5T2Wn5BCh_CMQQpdj2KfJ3hLQRYn7U73iihlGtYjmkAKDbsm2qYSnpFWCDPPlLJ07WzzWur8aHw1Hpw5yXi_LKsPVYwzerTINz9qRQFw3qIqI1O8V9o4Mnb6WbzDerE3gYHAtdv4VrC4Fwmkpi4O32bcxeE",
+      "name": "  Custom  ",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "Custom",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "noDescription": {
+      "input": "vpn://AAACi3icjVJda8IwFP0r4bLHrjatH12gD06FdWOu06dhRLI2ukBNpY1TV_rfx00dDrYHCUnOOTeHe5ObGj6KykzFVgID3wtcz6U0cAfgQCartFQ7owoNDFDQFQUG1LWjFXwreGizlrXY52ZUaCOUliUwEFstv5S4FYcNOJD-RCpgi_pCfx08luIEDtiN1ZCLyqzSQq_VBhjUDTSN87-xzYDrXxuHFnNgHBaxNrJci1QuOdfDLCtlVZGIUM8NXer6ncDnXI-ncxKRm2QWPw9nb6vxdO6Qm_lk9DIdnznnOinVpzDySZ5IRIavk_srZ8S5fkxJRLoItkrb9BaLI4lID_Gckoj0LfJtHOEDitQPur3-AClGWhYiDUhEWnaHtIspLEMv53qRSFnitZP9e67Sc-GbeHTlxMKHeV4cZBYn-Giebb7X8RzCWAezTHS2K5Q2WNjlQ7EeDX1bBDgctmZvW0H90OOATV0235nFwmQ",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "203.0.113.7",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "noNames": {
+      "input": "vpn://AAACgHicjVJda8IwFP0r4eJjV5vWjy7QB6fC3FjX6dMwIlkbXaCm0sapK_3v46aODbYHCUnOOTeXe5KbGt6LysRiJ4EBOJDJKi3V3qhCXwRdUWBAXTtawbeC53qtIDfikJtxoY1QWpbAQOy0_FTiRhy34ED6HamALesf-uvgqRRncMBurIZcVGadFnqjtsCgbqBpnP8T2wq4_k3j0GIOjMNypo0sNyKVK871KMtKWVUkItRzQ5e6fjfwOdeTeEEi0knms6fR_HU9iRcO6Sym4-d4cuGc66RUH8LIR3kmERm9TO-unBHn-iElEekh2Clty1ssTiQifcQLSiIysMi3cYT3KFI_6PUHQ6QYaVmINCARadkt0h6WsAxzOdfLRMoSr50c3nKVXoxvZ-MrJxof5XlxlNkswUfzbPO9rucQxrpYZaqzfaG0QWNegD-DBu6Q9WnoWxPgcNiZg20F9UOPAzZ11XwBNObASQ",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "AmneziaWG",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "noMtu": {
+      "input": "vpn://AAACEHicjZFva4MwEMa_ynH0pbNG-zeQF64tzI11rr4aTSmZpkWwcahdt4nffVws7NWgHBee3x3HPUlaTEvTqNzoqka-bf8QOaqT0T-5ulOXIzpIJ2-xUHWzT0tzyI_IsZXYa4lc4jYyja4OKtU7KU2YZZWuaxDAPHfmMtcfBr6UZrlOQMAg3kTP4eZtv1wnDgyS1eJlvbyylCau8k_V6Cf9DQLC19X9jSmkNI8pCBiROOXGrrdafYGAMemEgYCJVb7tk3ygIvOD0XgyJaROTzPCAAT0NCcc0QpLNCul2cZaV3Tt-Pxe5OnV-DFa3JhkPCyK8qKzKKZH81wbQ88Bzoe0ZWWyjzI3DRnzAtdzGQvcKR-zmW9NYIddt3Mw0wd1LprFv1-ZmZohx7lroy_4yBG7X2UTnLc",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "AmneziaWG",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "9.9.9.9"
+            ],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "numericMtu": {
+      "input": "vpn://AAACkHicjVJdT8IwFP0rNzc-zrFugNhkDwgkohEnPBlKTN0KNhmd6QqKhP9ubofBRB9Ic9tz7unJvf3Y41tVu4lcK-QYR0kYhYwl4RUGWKg6t_rd6cogx4cd1MpulSXF1Aw5stCPJhH7RER-713KTekGlXFSG2WRo1wb9aXlpfxYYYD5j1Ijn-9P9NfGTyt3GKBf-B5LWbuXvDJLvUKO-wMeDsH_xqYCzX9tAhsskAucj41TdilztRDC9IvCqrqGFFgU9kIWxq0kFsIMJzNI4SKbjh_60-eX4WQWwMVsNHicDI9cCJNZvZVO3asdpNB_Gt2cGakQ5i6HFNoE1tr48h7LT0ihQ3jGIIWuR7HXCd5SksVJu9O9IkpKw3pEE0ihYddE21TCM_IKYeaZUpaOnW1eS50fG1-NB2cGNd4vy-pDFeOMLi3yjx-1ogA4b1GVkSneK20cNXb6WbzDerFvAgOBa7cRyFk7juhBF4dvU8_E4Q",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "My server",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1420,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "noAwgContainer": {
+      "input": "vpn://AAAASXicq1ZKzs8rSczMSy0qVrKKrkZwlayUEnPzUqsyE3UrihIrlXSUwJRVtVJOYnFJfHJ-XlpmupKVUnWtUm1tbC0A1N0aYQ",
+      "result": {
+        "error": "В ссылке нет контейнера AmneziaWG — другие протоколы не поддерживаются"
+      }
+    },
+    "noContainers": {
+      "input": "vpn://AAAAEXicq1ZKzs8rSczMSy0qVrKKjq0FADo2BmU",
+      "result": {
+        "error": "В ссылке нет ни одного контейнера с VPN"
+      }
+    },
+    "emptyConfig": {
+      "input": "vpn://AAABFnicbY1NCsIwEIWvIm8dQ9IulGxd6wWMSKhpDdhUklStIXeXpIiCMjA_7803E3EefNipXkOgYjVllPOarkBw0r5x5hrMYCGwnRZeu5t22bGeQ4DTErNQFYFlvrCtGi9hM9igjNUOAqq3-mnUUt07EDRvx0Ps42f8Wnw4NYGgFBFxUT4cm8G2poNATEiJ_AfnDzn_YhJzLyEkJIhEH8Yy8GrNJPLZQ3oBQLdZJw",
+      "result": {
+        "error": "В контейнере AmneziaWG нет текста конфига"
+      }
+    },
+    "brokenLastConfig": {
+      "input": "vpn://AAAATnicq1ZKzs8rSczMSy0qVrKKrkZwlayUEnPzUqsyE3UTy9OVdJRApFW1Uk5icUl8cn5eWma6kpVSdV5-iUJWcX6eUm1tbC0AUfscBQ",
+      "result": {
+        "error": "В ссылке нет контейнера AmneziaWG — другие протоколы не поддерживаются"
+      }
+    },
+    "wrongPrefix": {
+      "input": "not-a-link",
+      "result": {
+        "error": "Ссылка должна начинаться с vpn://"
+      }
+    },
+    "emptyPayload": {
+      "input": "vpn://",
+      "result": {
+        "error": "В ссылке нет данных после vpn://"
+      }
+    },
+    "badChars": {
+      "input": "vpn://!!!",
+      "result": {
+        "error": "Ссылка повреждена: недопустимые символы"
+      }
+    },
+    "notAmnezia": {
+      "input": "vpn://aGVsbG8",
+      "result": {
+        "error": "Не удалось прочитать ссылку: содержимое не похоже на конфиг Amnezia"
+      }
+    },
+    "upperPrefixAndSpaces": {
+      "input": "  VPN://AAAClHicjVJRT8IwEP4r\nl4uPc6wbIDbZAwKJaMQJ\nT4YSU7eCTUZnuoIi4b-b\n6zCY6ANp2n7fXb_c1173\n-FbVbiLXCjnGURJGIWNJ\neIUBFqrOrX53ujLI8WEH\ntbJbZSljaoYcWehHE4h9\nICK91y7lpnSDyjipjbLI\nUa6N-tLyUn6sMMD8J1Mj\nn-9P9NfBTyt3GKDf-B5L\nWbuXvDJLvUKO-wMeDsH_\nwqYCrX9lAhsskAucj41T\ndilztRDC9IvCqrqGFFgU\n9kIWxq0kFsIMJzNI4SKb\njh_60-eX4WQWwMVsNHic\nDI9cCJNZvZVO3asdpNB_\nGt2cOVMhzF0OKbQJrLXx\n5T2Wn5BCh_CMQQpdj2Kf\nJ3hLQRYn7U73iihlGtYj\nmkAKDbsm2qYSnpFWCDPP\nlLJ07WzzWur8aHw1Hpw5\nyXi_LKsPVYwzerTINz9q\nRQFw3qIqI1O8V9o4Mnb6\nWbzDerE3gYHAtdv4VrC4\nFwmkpi4O32bcxeE ",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "My server",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "stdBase64": {
+      "input": "vpn://AAAClHicjVJRT8IwEP4rl4uPc6wbIDbZAwKJaMQJT4YSU7eCTUZnuoIi4b+b6zCY6ANp2n7fXb/c1173+FbVbiLXCjnGURJGIWNJeIUBFqrOrX53ujLI8WEHtbJbZSljaoYcWehHE4h9ICK91y7lpnSDyjipjbLIUa6N+tLyUn6sMMD8J1Mjn+9P9NfBTyt3GKDf+B5LWbuXvDJLvUKO+wMeDsH/wqYCrX9lAhsskAucj41TdilztRDC9IvCqrqGFFgU9kIWxq0kFsIMJzNI4SKbjh/60+eX4WQWwMVsNHicDI9cCJNZvZVO3asdpNB/Gt2cOVMhzF0OKbQJrLXx5T2Wn5BCh/CMQQpdj2KfJ3hLQRYn7U73iihlGtYjmkAKDbsm2qYSnpFWCDPPlLJ07WzzWur8aHw1Hpw5yXi/LKsPVYwzerTINz9qRQFw3qIqI1O8V9o4Mnb6WbzDerE3gYHAtdv4VrC4Fwmkpi4O32bcxeE=",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "My server",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [
+              "1.1.1.1",
+              "1.0.0.1"
+            ],
+            "mtu": 1280,
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    },
+    "plainJson": {
+      "input": "vpn://eyJjb250YWluZXJzIjpbeyJjb250YWluZXIiOiJhd2ciLCJ4Ijp7Imxhc3RfY29uZmlnIjoie1wiY29uZmlnXCI6XCJbSW50ZXJmYWNlXVxcbkFkZHJlc3MgPSAxMC44LjEuMi8zMlxcbkROUyA9ICRQUklNQVJZX0ROUywgJFNFQ09OREFSWV9ETlNcXG5Qcml2YXRlS2V5ID0gQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRUJBUUVCQVFFQkFRRT1cXG5KYyA9IDRcXG5KbWluID0gMTBcXG5KbWF4ID0gNTBcXG5TMSA9IDYwXFxuUzIgPSAxMDBcXG5IMSA9IDEyMzQ1NjdcXG5IMiA9IDIzNDU2NzhcXG5IMyA9IDM0NTY3ODlcXG5INCA9IDQ1Njc4OTBcXG5cXG5bUGVlcl1cXG5QdWJsaWNLZXkgPSBBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJQ0FnSUNBZ0lDQWdJPVxcbkFsbG93ZWRJUHMgPSAwLjAuMC4wLzAsIDo6LzBcXG5FbmRwb2ludCA9IDIwMy4wLjExMy43OjUxODIwXFxuXCJ9In19XX0",
+      "result": {
+        "ok": {
+          "tunnel": {
+            "id": "",
+            "name": "AmneziaWG",
+            "endpoint": "203.0.113.7:51820",
+            "address": "10.8.1.2/32",
+            "dns": [],
+            "allowedIps": [
+              "0.0.0.0/0",
+              "::/0"
+            ],
+            "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+            "awg": {
+              "jc": 4,
+              "jmin": 10,
+              "jmax": 50,
+              "s1": 60,
+              "s2": 100,
+              "h1": "1234567",
+              "h2": "2345678",
+              "h3": "3456789",
+              "h4": "4567890",
+              "extra": {}
+            }
+          },
+          "secrets": {
+            "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="
+          }
+        }
+      }
+    }
+  },
+  "uapi": {
+    "wireguard": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "wireguard"
+    },
+    "noDns": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "wireguard"
+    },
+    "wireguardPsk": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\npreshared_key=0303030303030303030303030303030303030303030303030303030303030303\nendpoint=203.0.113.7:51820\npersistent_keepalive_interval=25\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "wireguard"
+    },
+    "legacy": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=4\njmin=10\njmax=50\ns1=60\ns2=100\nh1=1234567\nh2=2345678\nh3=3456789\nh4=4567890\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\npersistent_keepalive_interval=25\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "legacy"
+    },
+    "v15": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=4\njmin=10\njmax=50\ns1=60\ns2=100\nh1=1234567\nh2=2345678\nh3=3456789\nh4=4567890\ni1=<b 0xf6ab3267fa><c><t><r 10>\ni2=<b 0x1234>\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "legacy"
+    },
+    "v20": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=5\njmin=8\njmax=80\ns1=30\ns2=40\nh1=100-200\nh2=300-400\nh3=500-600\nh4=700-800\ns3=20\ns4=10\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "2.0"
+    },
+    "v30": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=5\njmin=8\njmax=80\ns1=30\ns2=40\nh1=100-200\nh2=300-400\nh3=500-600\nh4=700-800\ns3=20\ns4=10\nheader_protection_key=0909090909090909090909090909090909090909090909090909090909090909\ncontent_padding_addition=16\nrekey_after_time=120\nrekey_timeout=5\nreject_after_time=180\nkeepalive_timeout=10\nmax_handshake_attempts=20\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\npreshared_key=0303030303030303030303030303030303030303030303030303030303030303\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "3.0"
+    },
+    "v31": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=5\njmin=8\njmax=80\ns1=30\ns2=40\nh1=100-200\nh2=300-400\nh3=500-600\nh4=700-800\ns3=20\ns4=10\nheader_protection_key=0909090909090909090909090909090909090909090909090909090909090909\ncontent_padding_addition=16\nrekey_after_time=120\nrekey_timeout=5\nreject_after_time=180\nkeepalive_timeout=10\nmax_handshake_attempts=20\nrandom_trailers=1\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "3.1"
+    },
+    "v31Off": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=5\njmin=8\njmax=80\ns1=30\ns2=40\nh1=100-200\nh2=300-400\nh3=500-600\nh4=700-800\ns3=20\ns4=10\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "2.0"
+    },
+    "snakeCase": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=3\nheader_protection_key=0909090909090909090909090909090909090909090909090909090909090909\nrandom_trailers=1\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "3.1"
+    },
+    "mtuInConf": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=4\njmin=10\njmax=50\ns1=60\ns2=100\nh1=1234567\nh2=2345678\nh3=3456789\nh4=4567890\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "legacy"
+    },
+    "commentsAndCrlf": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=4\njmin=10\njmax=50\ns1=60\ns2=100\nh1=1234567\nh2=2345678\nh3=3456789\nh4=4567890\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "legacy"
+    },
+    "v6Endpoint": {
+      "endpointIp": "2001:db8::1",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\njc=4\njmin=10\njmax=50\ns1=60\ns2=100\nh1=1234567\nh2=2345678\nh3=3456789\nh4=4567890\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=[2001:db8::1]:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "legacy"
+    },
+    "hostnameEndpoint": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:443\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "wireguard"
+    },
+    "noAllowedIps": {
+      "endpointIp": "203.0.113.7",
+      "body": "set=1\nprivate_key=0101010101010101010101010101010101010101010101010101010101010101\nreplace_peers=true\npublic_key=0202020202020202020202020202020202020202020202020202020202020202\nendpoint=203.0.113.7:51820\nreplace_allowed_ips=true\nallowed_ip=0.0.0.0/0\nallowed_ip=::/0\n\n",
+      "version": "wireguard"
+    }
+  },
+  "stats": [
+    {
+      "input": "private_key=aa\nlisten_port=0\npublic_key=bb\nendpoint=203.0.113.7:51820\nlast_handshake_time_sec=1700000000\nlast_handshake_time_nsec=5\ntx_bytes=1234\nrx_bytes=5678\npersistent_keepalive_interval=25\nallowed_ip=0.0.0.0/0\nerrno=0\n\n",
+      "result": {
+        "rxBytes": 5678,
+        "txBytes": 1234,
+        "lastHandshakeSec": 1700000000
+      }
+    },
+    {
+      "input": "private_key=aa\npublic_key=bb\nerrno=0\n\n",
+      "result": {
+        "rxBytes": 0,
+        "txBytes": 0,
+        "lastHandshakeSec": 0
+      }
+    },
+    {
+      "input": "errno=0\n\n",
+      "result": {
+        "rxBytes": 0,
+        "txBytes": 0,
+        "lastHandshakeSec": 0
+      }
+    },
+    {
+      "input": "public_key=a\nrx_bytes=1\ntx_bytes=2\nlast_handshake_time_sec=0\npublic_key=b\nrx_bytes=99\n",
+      "result": {
+        "rxBytes": 1,
+        "txBytes": 2,
+        "lastHandshakeSec": 0
+      }
+    }
+  ],
+  "handshake": [
+    {
+      "lastHandshakeSec": 0,
+      "nowSec": 1700000000,
+      "fresh": false
+    },
+    {
+      "lastHandshakeSec": 1699999990,
+      "nowSec": 1700000000,
+      "fresh": true
+    },
+    {
+      "lastHandshakeSec": 1699999821,
+      "nowSec": 1700000000,
+      "fresh": true
+    },
+    {
+      "lastHandshakeSec": 1699999820,
+      "nowSec": 1700000000,
+      "fresh": false
+    },
+    {
+      "lastHandshakeSec": 1699999000,
+      "nowSec": 1700000000,
+      "fresh": false
+    }
+  ],
+  "endpoints": [
+    {
+      "input": "203.0.113.7:51820",
+      "result": {
+        "ok": {
+          "host": "203.0.113.7",
+          "port": "51820"
+        }
+      }
+    },
+    {
+      "input": "[2001:db8::1]:51820",
+      "result": {
+        "ok": {
+          "host": "2001:db8::1",
+          "port": "51820"
+        }
+      }
+    },
+    {
+      "input": "vpn.example.com:443",
+      "result": {
+        "ok": {
+          "host": "vpn.example.com",
+          "port": "443"
+        }
+      }
+    },
+    {
+      "input": "no-port",
+      "result": {
+        "error": "Endpoint должен быть в формате host:port"
+      }
+    }
+  ],
+  "keys": [
+    {
+      "input": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+      "result": {
+        "ok": "0101010101010101010101010101010101010101010101010101010101010101"
+      }
+    },
+    {
+      "input": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE= ",
+      "result": {
+        "ok": "0101010101010101010101010101010101010101010101010101010101010101"
+      }
+    },
+    {
+      "input": "AAAA",
+      "result": {
+        "error": "Ключ должен быть 32 байта в base64"
+      }
+    },
+    {
+      "input": "",
+      "result": {
+        "error": "Ключ должен быть 32 байта в base64"
+      }
+    }
+  ],
+  "redact": [
+    {
+      "input": "key AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE= here",
+      "result": "key [ключ скрыт] here"
+    },
+    {
+      "input": "hex 0707070707070707070707070707070707070707070707070707070707070707 here",
+      "result": "hex [ключ скрыт] here"
+    },
+    {
+      "input": "link sen://AbCd_-123#ma7_a1b2c3.abcdefghijklmnop end",
+      "result": "link [ключ скрыт] end"
+    },
+    {
+      "input": "login ma7_a1b2c3 and ma7_a1b2c3.0123456789abcdef",
+      "result": "login [ключ скрыт] and [ключ скрыт]"
+    },
+    {
+      "input": "nothing secret: handshake 1234",
+      "result": "nothing secret: handshake 1234"
+    }
+  ],
+  "ping": {
+    "query": [
+      18,
+      52,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      8,
+      97,
+      98,
+      99,
+      100,
+      49,
+      50,
+      51,
+      52,
+      7,
+      101,
+      120,
+      97,
+      109,
+      112,
+      108,
+      101,
+      3,
+      99,
+      111,
+      109,
+      0,
+      0,
+      1,
+      0,
+      1
+    ],
+    "targets": [
+      {
+        "dns": [],
+        "result": [
+          "1.1.1.1",
+          "8.8.8.8"
+        ]
+      },
+      {
+        "dns": [
+          "10.0.0.1"
+        ],
+        "result": [
+          "10.0.0.1"
+        ]
+      },
+      {
+        "dns": [
+          "fd00::1"
+        ],
+        "result": [
+          "1.1.1.1",
+          "8.8.8.8"
+        ]
+      },
+      {
+        "dns": [
+          "fd00::1",
+          "10.0.0.2"
+        ],
+        "result": [
+          "10.0.0.2"
+        ]
+      }
+    ],
+    "best": [
+      {
+        "samples": [
+          null,
+          null
+        ],
+        "result": null
+      },
+      {
+        "samples": [
+          12.4,
+          null,
+          30
+        ],
+        "result": 12
+      },
+      {
+        "samples": [
+          7.5
+        ],
+        "result": 8
+      },
+      {
+        "samples": [],
+        "result": null
+      }
+    ]
+  }
+}

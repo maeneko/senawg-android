@@ -1,0 +1,29 @@
+package ma.senawg.android.core.config
+
+import java.util.Base64
+
+/**
+ * Reads base64 the way Node's Buffer does: either alphabet, padding optional, anything else skipped.
+ * Configs come from other people's tools, so the same leniency as the desktop keeps them importable.
+ */
+fun lenientBase64(text: String): ByteArray {
+    val clean = text.map { if (it == '-') '+' else if (it == '_') '/' else it }
+        .filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' }
+        .joinToString("")
+    // A lone trailing character carries no whole byte; Node drops it, Java refuses it.
+    return Base64.getMimeDecoder().decode(if (clean.length % 4 == 1) clean.dropLast(1) else clean)
+}
+
+/** WireGuard keys are 32 bytes: base64 in .conf / Amnezia JSON, lowercase hex in UAPI. */
+fun base64ToHex(key: String): String {
+    val bytes = lenientBase64(key.trim())
+    require(bytes.size == 32) { "Ключ должен быть 32 байта в base64" }
+    return bytes.toHex()
+}
+
+fun hexToBase64(hex: String): String {
+    require(hex.length == 64 && hex.all { it in "0123456789abcdefABCDEF" }) { "Ключ должен быть 32 байта в hex" }
+    return Base64.getEncoder().encodeToString(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
+}
+
+fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
