@@ -36,6 +36,6 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.10.1")
     debugImplementation("androidx.compose.ui:ui-tooling")
 
-    // engine.aar собирается scripts/build-engine.sh; пока его нет, приложение собирается без движка.
-    fileTree("libs") { include("*.aar") }.takeIf { !it.isEmpty }?.let { implementation(it) }
+    // engine.aar собирается scripts/build-engine.sh (gomobile bind).
+    implementation(files("libs/engine.aar"))
 }
