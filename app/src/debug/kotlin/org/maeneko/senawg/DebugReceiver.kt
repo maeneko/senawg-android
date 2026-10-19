@@ -24,6 +24,14 @@ class DebugReceiver : BroadcastReceiver() {
                         if (id == null) Log.e(TAG, "connect: no tunnels") else graph.connect(id)
                     }
                     "DISCONNECT" -> graph.disconnect()
+                    "MA7_ORIGIN" -> org.maeneko.senawg.vpn.HttpMa7Transport.originOverride = intent.getStringExtra("url")
+                    "ACCOUNT" -> {
+                        val store = org.maeneko.senawg.data.FileSubscriptionStore(context.filesDir)
+                        val login = intent.getStringExtra("login").orEmpty()
+                        store.saveAccounts(if (intent.getBooleanExtra("remove", false)) store.accounts() - login else store.accounts() + login)
+                        graph.sen.logout("none") // recomputes the state the screens read
+                        graph.ma7Notices.refresh()
+                    }
                     "JOURNAL" -> graph.log.entries.value.takeLast(intent.getIntExtra("n", 12)).forEach { Log.i(TAG, "journal ${it.ts % 100000} ${it.message.take(110)}") }
                     "CLIP" -> {
                         context.getSystemService(android.content.ClipboardManager::class.java)

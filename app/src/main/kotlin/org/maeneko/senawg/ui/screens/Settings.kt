@@ -80,11 +80,12 @@ fun SettingsScreen(
     onOpenVpnSettings: () -> Unit,
     onAskNotifications: () -> Unit,
     onAllowBackground: () -> Unit = {},
+    onReport: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     if (tab == SettingsTab.Diagnostics) {
         // The journal takes the whole height and scrolls on its own.
-        LogsPanel(logs, onClearLogs, modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp))
+        LogsPanel(logs, onClearLogs, modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), onReport)
         return
     }
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {

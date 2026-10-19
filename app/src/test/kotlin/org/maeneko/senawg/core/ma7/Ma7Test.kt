@@ -131,6 +131,13 @@ class Ma7Test {
         assertEquals(listOf("ma7-a-2"), forgotten(listOf("ma7-a-1", "ma7-a-2", "ma7-b-9", "sen-revoked-1"), "a", fresh))
     }
 
+    @Test fun noticeIdsNeverCarryTheToken() {
+        val n = Ma7Notice("1", "x", Tone.INFO, Priority.LOW, "t", null, 1)
+        val id = toAppNotices(mapOf("ma7_abc123.SECRETTOKEN" to listOf(n)))[0].id
+        assertEquals("ma7-ma7_abc123-1", id)
+        assertEquals(listOf("ma7-ma7_abc123-2"), forgotten(listOf(id, "ma7-ma7_abc123-2"), "ma7_abc123.SECRETTOKEN", listOf(n)))
+    }
+
     private fun profile(status: ProfileStatus, balance: Double = 100.0, until: Long? = 1000) = Profile(login, status, until, balance, 300.0, 3)
 
     @Test fun anApprovedPaymentIsSeenByTheMoneyOrTheDate() {

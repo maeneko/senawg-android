@@ -16,6 +16,15 @@ import org.maeneko.senawg.Graph
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.log.LogEntry
+import org.maeneko.senawg.core.ma7.AppNotice
+import org.maeneko.senawg.core.ma7.AppView
+import org.maeneko.senawg.core.ma7.NoticeAction
+import org.maeneko.senawg.core.ma7.Priority
+import org.maeneko.senawg.core.ma7.Tone
+import org.maeneko.senawg.core.ma7.toAppNotices
+import org.maeneko.senawg.core.sen.SubscriptionStatus
+import org.maeneko.senawg.core.settings.MAX_DISMISSED
+import kotlinx.coroutines.flow.map
 import org.maeneko.senawg.core.routing.routingKey
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.KeyDevices
@@ -35,9 +44,6 @@ data class PingModel(
     val text: String? get() = if (busy) "…" else if (!measured) null else ms?.let { "$it мс" } ?: "нет ответа"
 }
 
-/** A notification over the main screen. */
-data class AppNotice(val id: String, val title: String, val text: String)
-
 class AppViewModel(private val graph: Graph) : ViewModel() {
     val state: StateFlow<AppState> = graph.manager.state
     val settings: StateFlow<UiSettings> = graph.settings.flow
@@ -46,21 +52,35 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     /** The master keys (sen://): their state for the «Ключ» screen and the groups of the server list. */
     val keys: StateFlow<SenState> = graph.sen.state
 
-    private val dismissed = MutableStateFlow(emptySet<String>())
-
-    /** The keys the server revoked since the start (the key itself is gone by then), newest first, until closed. */
-    val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, dismissed) { sen, closed ->
-        sen.revoked.sortedByDescending { it.at }.map {
+    /** What the main screen shows: the keys the server revoked and what MA7 says to each account, minus what was closed; the subscription first. */
+    val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, graph.ma7Notices.notices, graph.settings.flow) { sen, ma7, s ->
+        val revoked = sen.revoked.map {
             AppNotice(
-                id = "sen-revoked-${it.id}",
+                id = "sen-revoked-${it.id}", tone = Tone.ERROR, priority = Priority.HIGH,
                 title = "Мастер-ключ «${it.name}» отозван",
                 text = if (sen.accounts.isNotEmpty()) "Его серверы убраны с телефона. Если подписка оплачена, получите новый ключ в Telegram-боте MA7."
                 else "Его серверы убраны с телефона. Чтобы снова подключиться, нужен новый ключ.",
+                action = if (sen.accounts.isNotEmpty()) NoticeAction("Профиль", AppView.PROFILE) else null, at = it.at,
             )
-        }.filter { it.id !in closed }
+        }
+        val own = toAppNotices(ma7.filterKeys { it in sen.accounts })
+        (revoked + own).filter { it.id !in s.dismissedNotices }
+            .sortedWith(compareBy<AppNotice> { it.priority.ordinal }.thenByDescending { it.at })
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    fun dismissNotice(id: String) { dismissed.value += id }
+    fun dismissNotice(id: String) {
+        if (notices.value.any { it.id == id && it.dismissible }) graph.settings.update { it.copy(dismissedNotices = (it.dismissedNotices + id).takeLast(MAX_DISMISSED)) }
+    }
+
+    /** The app came to the front: MA7's notices are looked at again, unless that was done a moment ago. */
+    fun poke() = graph.ma7Notices.poke()
+
+    /** The MA7 accounts for «Профиль», and the ones whose key is gone from this phone. */
+    val accounts: StateFlow<List<String>> = graph.sen.state.map { it.accounts }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    val keyless: StateFlow<List<String>> = graph.sen.state.map { sen -> sen.accounts.filter { a -> sen.subscriptions.none { it.login == a && it.status != SubscriptionStatus.REVOKED } } }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val profile = ProfileApi(graph)
 
     private val devicesCache = HashMap<String, KeyDevices>()
     fun cachedDevices(id: String): KeyDevices? = devicesCache[id]

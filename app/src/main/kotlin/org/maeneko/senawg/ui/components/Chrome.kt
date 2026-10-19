@@ -36,6 +36,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import org.maeneko.senawg.core.config.Tunnel
+import androidx.compose.runtime.key
+import org.maeneko.senawg.core.ma7.Tone
+import org.maeneko.senawg.core.ma7.AppView
+import org.maeneko.senawg.core.ma7.AppNotice
 import org.maeneko.senawg.core.config.detectAwgVersion
 import org.maeneko.senawg.core.format.endpointHost
 import org.maeneko.senawg.ui.theme.sen
@@ -135,22 +139,38 @@ fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier, 
     }
 }
 
-/** A notification with a title and its story, closable: «Мастер-ключ отозван». */
+/** A notification with a title and its story, closable when it may be: «Мастер-ключ отозван», «Подписка заканчивается». */
 @Composable
-fun NoticeCard(title: String, text: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(
-        modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.small,
-        color = MaterialTheme.colorScheme.errorContainer,
-        contentColor = MaterialTheme.colorScheme.onErrorContainer,
-    ) {
-        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            SenIconImage(SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
+fun NoticeCard(notice: AppNotice, onClose: () -> Unit, onAction: ((AppView) -> Unit)?, modifier: Modifier = Modifier) {
+    val (bg, fg) = when (notice.tone) {
+        Tone.ERROR -> MaterialTheme.sen.errorBg to MaterialTheme.sen.errorFg
+        Tone.WARN -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        Tone.SUCCESS -> MaterialTheme.sen.okBg to MaterialTheme.sen.okFg
+        Tone.INFO -> MaterialTheme.sen.neutralBg to MaterialTheme.sen.neutralFg
+    }
+    Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = bg, contentColor = fg) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = if (notice.dismissible) 4.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            SenIconImage(if (notice.tone == Tone.SUCCESS) SenIcon.Check else if (notice.tone == Tone.INFO) SenIcon.Info else SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.labelLarge)
-                if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodySmall)
+                Text(notice.title, style = MaterialTheme.typography.labelLarge)
+                if (!notice.text.isNullOrEmpty()) Text(notice.text, style = MaterialTheme.typography.bodySmall)
+                val action = notice.action
+                if (action != null && onAction != null) SenButton(action.label, { onAction(action.view) }, Modifier.padding(top = 6.dp), variant = BtnVariant.Tonal)
             }
-            SenIconButton(SenIcon.Close, "Закрыть уведомление", onClose, Modifier.offset(y = (-6).dp))
+            if (notice.dismissible) SenIconButton(SenIcon.Close, "Закрыть уведомление", onClose, Modifier.offset(y = (-6).dp))
+        }
+    }
+}
+
+/** The notices over the main screen: the first in full, the rest behind «Ещё N» so a pile of them never pushes the ring away. */
+@Composable
+fun NoticeList(notices: List<AppNotice>, onDismiss: (String) -> Unit, onAction: ((AppView) -> Unit)?) {
+    var all by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+    val shown = if (all) notices else notices.take(1)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        shown.forEach { key(it.id) { NoticeCard(it, { onDismiss(it.id) }, onAction) } }
+        if (notices.size > 1) {
+            SenButton(if (all) "Свернуть" else "Ещё ${notices.size - 1}", { all = !all }, variant = BtnVariant.Text)
         }
     }
 }

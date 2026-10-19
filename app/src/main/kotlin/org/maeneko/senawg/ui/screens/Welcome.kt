@@ -42,8 +42,8 @@ import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import org.maeneko.senawg.ImportResult
-import org.maeneko.senawg.ui.AppNotice
-import org.maeneko.senawg.ui.components.NoticeCard
+import org.maeneko.senawg.core.ma7.AppNotice
+import org.maeneko.senawg.ui.components.NoticeList
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.ui.components.BAR_MS
 import org.maeneko.senawg.R
@@ -87,7 +87,7 @@ fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, onPeek: s
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 // A key revoked while it was the only one leaves the list empty: this is where the person lands, and should hear why.
-                notices.forEach { NoticeCard(it.title, it.text, { onDismissNotice(it.id) }) }
+                if (notices.isNotEmpty()) NoticeList(notices, onDismissNotice, onAction = null)
                 Image(painterResource(R.drawable.logo), null, Modifier.padding(bottom = 12.dp).size(52.dp).clip(RoundedCornerShape(14.dp)))
                 Text("Приветствую вас!", style = MaterialTheme.typography.headlineMedium)
                 Text(

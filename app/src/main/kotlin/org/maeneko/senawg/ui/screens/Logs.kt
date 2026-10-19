@@ -61,7 +61,7 @@ private val FILTERS = listOf(LogFilter.ALL to "Все", LogFilter.APP to "При
 
 /** The journal: a source filter, a count, copy and clear, and the lines in a panel that follows the newest. */
 @Composable
-fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier = Modifier) {
+fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier = Modifier, onReport: (() -> Unit)? = null) {
     val ctx = LocalContext.current
     var filter by rememberSaveable { mutableStateOf(LogFilter.ALL) }
     var copied by remember { mutableStateOf(false) }
@@ -93,6 +93,7 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
             )
             SenIconButton(SenIcon.Trash, "Очистить журнал", onClear, danger = true, enabled = entries.isNotEmpty())
         }
+        if (onReport != null) SenButton("Репорт", onReport, variant = BtnVariant.Tonal, icon = SenIcon.Up, block = true)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Surface(
                 Modifier.fillMaxSize().border(1.dp, MaterialTheme.sen.outlineVariant, MaterialTheme.shapes.small),

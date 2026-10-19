@@ -47,4 +47,28 @@ class FormatTest {
         assertEquals("2001:db8::1", endpointHost("2001:db8::1"))
         assertEquals("vpn.example.com", endpointHost("vpn.example.com:443"))
     }
+
+    @Test
+    fun rubles() {
+        assertEquals("1\u00A0250", formatAmount(1250.0))
+        assertEquals("99,5", formatAmount(99.5))
+        assertEquals("33,33", formatAmount(33.333))
+        assertEquals("0", formatAmount(0.0))
+        assertEquals("1\u00A0250\u00A0₽", formatRubles(1250.0))
+        assertEquals("3 дня", pluralDays(3))
+        assertEquals("21 день", pluralDays(21))
+        assertEquals("5 устройств", pluralDevices(5))
+        assertEquals("1 устройство", pluralDevices(1))
+    }
+
+    @Test
+    fun dates() {
+        val tz = java.util.TimeZone.getDefault()
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
+        try {
+            assertEquals("28 ноября 2026", formatDate(1_795_867_200_000L))
+        } finally {
+            java.util.TimeZone.setDefault(tz)
+        }
+    }
 }

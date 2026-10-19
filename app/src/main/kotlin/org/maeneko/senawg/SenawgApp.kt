@@ -19,6 +19,10 @@ import org.maeneko.senawg.core.config.detectAwgVersion
 import org.maeneko.senawg.core.config.parseImport
 import org.maeneko.senawg.core.log.LogStore
 import org.maeneko.senawg.core.settings.resolveDns
+import org.maeneko.senawg.core.ma7.Ma7Accounts
+import org.maeneko.senawg.core.ma7.Ma7Client
+import org.maeneko.senawg.core.ma7.Ma7Notices
+import org.maeneko.senawg.core.ma7.Ma7NoticesHost
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.MasterKeyPreview
 import org.maeneko.senawg.core.sen.SenClient
@@ -31,6 +35,8 @@ import org.maeneko.senawg.core.tunnel.TunnelHooks
 import org.maeneko.senawg.core.tunnel.TunnelManager
 import org.maeneko.senawg.data.FileSubscriptionStore
 import org.maeneko.senawg.data.KeystoreCipher
+import org.maeneko.senawg.data.Ma7FileStore
+import org.maeneko.senawg.vpn.HttpMa7Transport
 import org.maeneko.senawg.data.SecretStore
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.TunnelStore
@@ -58,7 +64,7 @@ class SenawgApp : Application() {
 }
 
 /** The app's long-lived objects: they outlive the screen, because the tunnel does. */
-class Graph(private val app: Application) {
+class Graph(val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val log = LogStore()
     val engineLog = EngineLog(log)
@@ -71,6 +77,11 @@ class Graph(private val app: Application) {
     val appliedRouting = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private val backend = ServiceBackend(app, network)
     private val subscriptions = FileSubscriptionStore(app.filesDir)
+
+    private val ma7Client = Ma7Client(HttpMa7Transport())
+
+    /** The MA7 accounts' profiles (cached) and their payment requests. */
+    val accounts = Ma7Accounts(ma7Client, Ma7FileStore(app.filesDir), scope)
 
     val manager: TunnelManager = TunnelManager(
         scope = scope,
@@ -112,7 +123,22 @@ class Graph(private val app: Application) {
         ),
     ).also { it.start() }
 
+    /** What MA7's notice center says to each account. */
+    val ma7Notices = Ma7Notices(
+        scope,
+        object : Ma7NoticesHost {
+            override fun accounts() = sen.state.value.accounts
+            override suspend fun fetch(login: String) = ma7Client.notices(login)
+            override fun dismissed() = settings.current().dismissedNotices
+            override fun forget(ids: List<String>) = settings.update { s -> s.copy(dismissedNotices = s.dismissedNotices.filter { it !in ids }) }
+            override fun log(message: String) = this@Graph.log.warn(message)
+        },
+    )
+
+    val ma7 get() = ma7Client
+
     init {
+        ma7Notices.start()
         // The tunnel list changes under a master key's refresh; the screens read it through the tunnel manager.
         scope.launch { sen.state.collect { manager.refresh() } }
         // The background job runs while there is a key to refresh or a tunnel the system may take down.

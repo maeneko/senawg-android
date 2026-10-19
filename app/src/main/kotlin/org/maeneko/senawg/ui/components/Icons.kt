@@ -40,6 +40,10 @@ enum class SenIcon(val path: String) {
     Refresh("M19.5 12a7.5 7.5 0 1 1-2.2-5.3M19.5 4.5v4h-4"),
     Qr("M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18h2M18 18h2v2"),
     File("M7 3h7l4 4v14H7zM14 3v4h4"),
+    Minus("M5 12h14"),
+    Card("M5 5.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM3 10h18M7 15h3"),
+    Logout("M13 4.5H6.5a1.5 1.5 0 0 0-1.5 1.5v12a1.5 1.5 0 0 0 1.5 1.5H13M10 12h10M16.5 8.5L20 12l-3.5 3.5"),
+    Ticket("M4 6.5h16v3.5a2 2 0 0 0 0 4v3.5H4V14a2 2 0 0 0 0-4zM14.5 6.5v2M14.5 11v2M14.5 15.5v2"),
 }
 
 private val cache = HashMap<SenIcon, ImageVector>()

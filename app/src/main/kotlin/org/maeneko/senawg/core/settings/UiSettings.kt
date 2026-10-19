@@ -48,11 +48,14 @@ data class UiSettings(
     val wantedUp: Boolean = false,
     /** «Маршрутизация»: what goes through the VPN and what around it (same shape as the desktop's). */
     val routing: RoutingSettings = ROUTING_DEFAULTS,
+    /** Notices the person closed (their ids), so they do not come back; MA7's own that it stopped sending are dropped from here. */
+    val dismissedNotices: List<String> = emptyList(),
 )
 
 private val WITH_DEFAULTS = Json { encodeDefaults = true }
 
 const val MAX_CUSTOM_DNS = 2
+const val MAX_DISMISSED = 500
 val RECHECK_PRESETS = listOf(0, 30, 60, 300)
 const val RECHECK_MIN = 10
 const val RECHECK_MAX = 3600
@@ -79,6 +82,7 @@ fun isIpAddress(value: String): Boolean {
 fun UiSettings.sanitized(): UiSettings = copy(
     dnsCustom = if (dnsCustom.all(::isIpAddress)) dnsCustom.distinct().take(MAX_CUSTOM_DNS) else emptyList(),
     recheckSec = if (validRecheck(recheckSec)) recheckSec else 60,
+    dismissedNotices = dismissedNotices.filter { it.length <= 200 }.distinct().takeLast(MAX_DISMISSED),
     // The lists end up in the engine's matcher and in the system's routing: only text that parses, as typed.
     routing = sanitizeRouting(WITH_DEFAULTS.encodeToJsonElement(RoutingSettings.serializer(), routing)) ?: ROUTING_DEFAULTS,
 )

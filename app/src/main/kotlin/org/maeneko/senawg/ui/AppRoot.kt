@@ -59,7 +59,12 @@ import kotlinx.coroutines.launch
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.routing.ANDROID_CAPABILITIES
 import org.maeneko.senawg.core.routing.routingSummary
+import org.maeneko.senawg.core.ma7.AppView
+import org.maeneko.senawg.core.ma7.REPORT_LOGS_WINDOW_MS
 import org.maeneko.senawg.core.sen.KeyBindings
+import org.maeneko.senawg.core.sen.hasAccessToken
+import org.maeneko.senawg.ui.screens.ProfileScreen
+import org.maeneko.senawg.ui.screens.ReportDialog
 import org.maeneko.senawg.ui.components.BAR_MS
 import org.maeneko.senawg.R
 import org.maeneko.senawg.core.config.Tunnel
@@ -84,7 +89,7 @@ import org.maeneko.senawg.ui.theme.SenTheme
 import org.maeneko.senawg.ui.theme.sen
 import org.maeneko.senawg.mobile.Mobile
 
-private enum class View { Tunnels, Key, Settings }
+private enum class View { Tunnels, Key, Profile, Settings }
 
 @Composable
 fun AppRoot(vm: AppViewModel) {
@@ -95,12 +100,16 @@ fun AppRoot(vm: AppViewModel) {
     val keys by vm.keys.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
     val routingStale by vm.routingStale.collectAsStateWithLifecycle()
+    val accounts by vm.accounts.collectAsStateWithLifecycle()
+    val keyless by vm.keyless.collectAsStateWithLifecycle()
+    val logEntries by vm.logs.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
     var view by rememberSaveable { mutableStateOf(View.Tunnels) }
     var tab by rememberSaveable { mutableStateOf(SettingsTab.App) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
+    var reporting by rememberSaveable { mutableStateOf(false) }
     var removingId by rememberSaveable { mutableStateOf<String?>(null) }
     var welcomeHold by remember { mutableStateOf(false) }
     var notificationsAsked by rememberSaveable { mutableStateOf(false) }
@@ -109,12 +118,14 @@ fun AppRoot(vm: AppViewModel) {
     var notificationsGranted by remember { mutableStateOf(notificationsAllowed(ctx)) }
     var batteryUnrestricted by remember { mutableStateOf(batteryUnrestricted(ctx)) }
     // The person may change it in the system's own screen and come back.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = batteryUnrestricted(ctx); notificationsGranted = notificationsAllowed(ctx) }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = batteryUnrestricted(ctx); notificationsGranted = notificationsAllowed(ctx); vm.poke() }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // The uptime in «подключено 12 мин» only needs a clock while a tunnel is up.
     // The last key unbound (or revoked): nothing left to show on its tab.
+    // Only the accounts a key still names keep their cached profile; a new one is fetched in the background.
+    LaunchedEffect(accounts) { vm.profile.accounts.sync(accounts); if (accounts.isEmpty() && view == View.Profile) view = View.Tunnels }
     LaunchedEffect(keys.subscriptions.isEmpty()) { if (keys.subscriptions.isEmpty() && view == View.Key) view = View.Tunnels }
     LaunchedEffect(app.activeId) { while (app.activeId != null) { nowMs = System.currentTimeMillis(); delay(1000) } }
 
@@ -149,6 +160,8 @@ fun AppRoot(vm: AppViewModel) {
             return@SenTheme
         }
         val current = vm.current(app, settings)
+        // A report goes from an account that has the access token.
+        val reportLogins = accounts.filter(::hasAccessToken)
         BackHandler(enabled = view != View.Tunnels) { view = View.Tunnels }
 
         Scaffold(
@@ -167,6 +180,9 @@ fun AppRoot(vm: AppViewModel) {
                     if (keys.subscriptions.isNotEmpty()) {
                         NavigationBarItem(view == View.Key, { view = View.Key }, { SenIconImage(SenIcon.Key, size = 24.dp) }, label = { label("Ключ", view == View.Key) }, colors = colors)
                     }
+                    if (accounts.isNotEmpty()) {
+                        NavigationBarItem(view == View.Profile, { view = View.Profile }, { SenIconImage(SenIcon.User, size = 24.dp) }, label = { label("Профиль", view == View.Profile) }, colors = colors)
+                    }
                     NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { label("Настройки", view == View.Settings) }, colors = colors)
                 }
             },
@@ -181,6 +197,13 @@ fun AppRoot(vm: AppViewModel) {
                         onPing = vm::checkPing,
                         header = { TopBar(view, appVersion(ctx), onAdd = { adding = true }) },
                         notices = notices, onDismissNotice = vm::dismissNotice,
+                        onOpenView = { target ->
+                            when (target) {
+                                AppView.PROFILE -> if (accounts.isNotEmpty()) view = View.Profile
+                                AppView.KEY -> if (keys.subscriptions.isNotEmpty()) view = View.Key
+                                AppView.SETTINGS -> view = View.Settings
+                            }
+                        },
                         routing = routingSummary(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingSummary(settings.routing, ANDROID_CAPABILITIES).on,
                         onOpenRouting = { tab = SettingsTab.Network; view = View.Settings },
                         routingStale = routingStale, onReconnect = vm::reconnect,
@@ -192,6 +215,10 @@ fun AppRoot(vm: AppViewModel) {
                             subscriptions = keys.subscriptions, runningSubIds = setOfNotNull(runningKey), nowMs = nowMs,
                             cached = vm::cachedDevices, load = vm::loadDevices, refresh = vm::refreshKey, unbind = vm::unbindKey,
                         )
+                    }
+                    View.Profile -> {
+                        TopBar(view, appVersion(ctx), onAdd = {})
+                        ProfileScreen(accounts, keyless, vm.profile, nowMs)
                     }
                     View.Settings -> {
                         TopBar(view, appVersion(ctx), onAdd = {})
@@ -207,6 +234,7 @@ fun AppRoot(vm: AppViewModel) {
                             onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
                             onAskNotifications = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
                             onAllowBackground = { allowBackground(ctx) },
+                            onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
                         )
                     }
                 }
@@ -220,6 +248,13 @@ fun AppRoot(vm: AppViewModel) {
                 onAdd = { listOpen = false; adding = true },
                 onRemove = { removingId = it.id },
                 onDismiss = { listOpen = false },
+            )
+        }
+        if (reporting && reportLogins.isNotEmpty()) {
+            val since = System.currentTimeMillis() - REPORT_LOGS_WINDOW_MS
+            ReportDialog(
+                reportLogins, app.tunnels, current?.id, logEntries.count { it.ts >= since }, appVersion(ctx), vm.profile,
+                onClose = { reporting = false },
             )
         }
         if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import, onPeek = vm::peek)
@@ -236,7 +271,7 @@ private fun TopBar(view: View, version: String, onAdd: () -> Unit) {
         Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).heightIn(min = 35.dp), verticalArrangement = Arrangement.Center) {
-            Text(when (view) { View.Settings -> "Настройки"; View.Key -> "Ключ"; View.Tunnels -> "SenAWG" }, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
+            Text(when (view) { View.Settings -> "Настройки"; View.Key -> "Ключ"; View.Profile -> "Профиль"; View.Tunnels -> "SenAWG" }, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
             if (view == View.Tunnels) Text("v$version", style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = MaterialTheme.sen.onSurfaceMuted)
         }
         if (view == View.Tunnels) SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd, tint = MaterialTheme.colorScheme.primary)

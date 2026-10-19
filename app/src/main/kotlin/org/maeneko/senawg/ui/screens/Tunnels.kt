@@ -70,9 +70,10 @@ import org.maeneko.senawg.core.sen.SubscriptionView
 import org.maeneko.senawg.core.tunnel.AppState
 import org.maeneko.senawg.core.tunnel.TunnelState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
-import org.maeneko.senawg.ui.AppNotice
+import org.maeneko.senawg.core.ma7.AppNotice
+import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.ui.PingModel
-import org.maeneko.senawg.ui.components.NoticeCard
+import org.maeneko.senawg.ui.components.NoticeList
 import org.maeneko.senawg.ui.components.Notice
 import org.maeneko.senawg.ui.components.PowerRing
 import org.maeneko.senawg.ui.components.RingState
@@ -118,6 +119,7 @@ fun TunnelsScreen(
     header: @Composable () -> Unit,
     notices: List<AppNotice> = emptyList(),
     onDismissNotice: (String) -> Unit = {},
+    onOpenView: (AppView) -> Unit = {},
     routing: String = "",
     routingOn: Boolean = false,
     onOpenRouting: () -> Unit = {},
@@ -143,7 +145,7 @@ fun TunnelsScreen(
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val room = maxHeight
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        notices.forEach { NoticeCard(it.title, it.text, { onDismissNotice(it.id) }) }
+                        if (notices.isNotEmpty()) NoticeList(notices, onDismissNotice, onOpenView)
                         app.degraded?.let { Notice(it) }
                         if (routingStale && on) Notice("Правила маршрутизации изменились и пока не действуют.", action = "Переподключиться" to onReconnect)
                         Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null && notices.isEmpty() && !(routingStale && on)) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {

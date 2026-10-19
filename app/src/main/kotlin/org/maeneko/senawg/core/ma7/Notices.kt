@@ -38,7 +38,8 @@ const val NOTICES_FOCUS_MS = 2 * 60_000L
 /** These lead to «Профиль»: the subscription itself, not news about the service. `topup_rejected`: «Пополнить» in «Устройства». */
 private val PROFILE_KINDS = setOf("ending", "overdue", "payment_ok", "payment_rejected", "topup_rejected")
 
-private fun idOf(login: String, noticeId: String) = "ma7-$login-$noticeId"
+/** Ids are kept in the settings: the account's name goes in them, never its token (what follows the dot of a login). */
+private fun idOf(login: String, noticeId: String) = "ma7-${login.substringBefore('.')}-$noticeId"
 
 /** The notices of every account as the main screen shows them. A login in the id keeps two accounts apart. */
 fun toAppNotices(cache: Map<String, List<Ma7Notice>>): List<AppNotice> = cache.flatMap { (login, list) ->
@@ -55,7 +56,7 @@ fun toAppNotices(cache: Map<String, List<Ma7Notice>>): List<AppNotice> = cache.f
  * subscription period). Called only with a fresh answer — a failed one proves nothing.
  */
 fun forgotten(dismissed: List<String>, login: String, fresh: List<Ma7Notice>): List<String> {
-    val prefix = "ma7-$login-"
+    val prefix = "ma7-${login.substringBefore('.')}-"
     val live = fresh.map { idOf(login, it.id) }.toSet()
     return dismissed.filter { it.startsWith(prefix) && it !in live }
 }

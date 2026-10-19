@@ -40,6 +40,20 @@ fun plural(n: Int, one: String, few: String, many: String): String {
 
 fun pluralEntries(n: Int) = plural(n, "запись", "записи", "записей")
 fun pluralSites(n: Int) = plural(n, "сайт", "сайта", "сайтов")
+fun pluralDays(n: Int) = plural(n, "день", "дня", "дней")
+fun pluralDevices(n: Int) = plural(n, "устройство", "устройства", "устройств")
+
+/** «1 250», «99,5»: the sum without its sign, for a caller that writes «₽» itself. The group separator does not break a line. */
+fun formatAmount(amount: Double): String {
+    val symbols = DecimalFormatSymbols(Locale.ROOT).apply { decimalSeparator = ','; groupingSeparator = '\u00A0' }
+    return DecimalFormat("#,##0.##", symbols).format(amount)
+}
+
+/** «1 250 ₽», «99,5 ₽». */
+fun formatRubles(amount: Double) = "${formatAmount(amount)}\u00A0₽"
+
+/** «28 октября 2026». */
+fun formatDate(ms: Long): String = java.text.SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(java.util.Date(ms))
 
 /** Connection age as a short phrase: «меньше минуты», «12 мин», «1 ч 05 мин», «2 дн 3 ч». */
 fun formatUptime(sinceMs: Long, nowMs: Long): String {
