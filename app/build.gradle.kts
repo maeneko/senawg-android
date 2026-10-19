@@ -40,12 +40,19 @@ android {
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
+            // Phones only: x86 is for emulators, which run the debug build (every ABI).
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
     buildFeatures {
         compose = true
+    }
+
+    // The libraries (the Go engine, ML Kit) are stored compressed: a smaller download, extracted at install.
+    packaging {
+        jniLibs.useLegacyPackaging = true
     }
 }
 
