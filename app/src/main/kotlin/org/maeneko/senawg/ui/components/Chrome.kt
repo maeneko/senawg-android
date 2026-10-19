@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.Color
@@ -127,6 +128,26 @@ fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier) 
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             SenIconImage(SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
             Text(text, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** A notification with a title and its story, closable: «Мастер-ключ отозван». */
+@Composable
+fun NoticeCard(title: String, text: String, onClose: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer,
+    ) {
+        Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+            SenIconImage(SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.labelLarge)
+                if (text.isNotEmpty()) Text(text, style = MaterialTheme.typography.bodySmall)
+            }
+            SenIconButton(SenIcon.Close, "Закрыть уведомление", onClose, Modifier.offset(y = (-6).dp))
         }
     }
 }

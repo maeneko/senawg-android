@@ -30,12 +30,18 @@ class DebugReceiver : BroadcastReceiver() {
                         Log.i(TAG, "clip set")
                     }
                     "UDPTEST" -> Log.i(TAG, "udptest: " + udpTest(intent.getStringExtra("host") ?: "10.0.2.2", intent.getIntExtra("port", 51900), intent.getBooleanExtra("protect", true)))
+                    "SEN_REFRESH" -> {
+                        val id = graph.sen.state.value.subscriptions.firstOrNull()?.id
+                        Log.i(TAG, "sen refresh: " + (id?.let { graph.sen.refresh(it, force = intent.getBooleanExtra("force", false)) } ?: "no keys"))
+                    }
+                    "SEN_UNBIND" -> graph.sen.state.value.subscriptions.firstOrNull()?.let { graph.sen.removeSubscription(it.id) }
                     "REMOVE_ALL" -> graph.tunnels.tunnels().forEach { graph.removeTunnel(it.id) }
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "failed: ${e.message}")
             }
             val s = graph.manager.state.value
+            graph.sen.state.value.let { Log.i(TAG, "sen: keys=${it.subscriptions} accounts=${it.accounts} revoked=${it.revoked}") }
             Log.i(TAG, "state: active=${s.activeId} busy=${s.busy} degraded=${s.degraded}")
             s.states.values.forEach { Log.i(TAG, "  ${it.id.take(8)} ${it.status} err=${it.error} stats=${it.stats} since=${it.since}") }
             formatEntries(graph.log.list().takeLast(40)).lines().forEach { Log.i(TAG, "  | $it") }

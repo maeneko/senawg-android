@@ -4,8 +4,9 @@
 Kotlin, Jetpack Compose, ядро — тот же `amneziawg-go`, что в десктопной версии
 ([SenAWG](https://github.com/maeneko/SenAmneziaWG)), собранное через gomobile.
 
-Статус: **этап 1 из 5** — ядро VPN. Работают ключи `vpn://` и `.conf`, подключение, статистика, журнал, смена сети, плитка
-быстрых настроек. Ключи `sen://`, маршрутизация по сайтам и приложениям, профиль MA7 и самообновление — следующие этапы.
+Статус: **этап 2 из 5** — мастер-ключи. Работают ключи `vpn://`, `.conf` и `sen://` (регистрация устройства, обновление настроек
+раз в 15 минут и перед подключением, смена ключа устройства, список устройств, отвязка, отзыв), подключение, статистика, журнал,
+смена сети, плитка быстрых настроек. Маршрутизация по сайтам и приложениям, профиль MA7 и самообновление — следующие этапы.
 
 ## Что внутри
 
@@ -49,9 +50,11 @@ node scripts/dump-golden.mjs ../senawg-android/app/src/test/resources/golden.jso
 (cd tools/testserver && go run . -gen legacy -endpoint 10.0.2.2:51820 -out /tmp/e2e)   # client.vpn, client.conf
 ```
 
-`-gen` — `wireguard`, `legacy` или `2.0`; `-selftest` проверяет сам сервер. В debug-сборке есть приёмник команд для adb
+`-gen` — `wireguard`, `legacy` или `2.0`; `-selftest` проверяет сам сервер. С `-sen-port 40123 -sen-host 10.0.2.2` (и `-sen-tls`
+для самоподписанного сертификата с пином в ссылке) сервер заодно отвечает по `/sub/v1` и пишет `sen.link`; `/ctl/bump`, `/ctl/rekey?device=N`,
+`/ctl/revoke?device=N` на том же порту меняют ответы сервера. В debug-сборке есть приёмник команд для adb
 (`app/src/debug`): `adb shell am broadcast -n org.maeneko.senawg/.DebugReceiver -a org.maeneko.senawg.debug.CONNECT`
-(`IMPORT --es link …`, `CONNECT`, `DISCONNECT`, `STATE`, …). Он закрыт разрешением `DUMP`: его есть только у adb shell.
+(`IMPORT --es link …`, `CONNECT`, `DISCONNECT`, `SEN_REFRESH`, `SEN_UNBIND`, `STATE`, …). Он закрыт разрешением `DUMP`: его есть только у adb shell.
 
 ## Коммиты
 

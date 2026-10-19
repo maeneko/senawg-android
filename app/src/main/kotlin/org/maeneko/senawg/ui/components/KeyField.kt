@@ -21,7 +21,11 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -33,20 +37,45 @@ import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.parseImport
 import org.maeneko.senawg.core.format.endpointHost
+import org.maeneko.senawg.core.sen.KeyBindings
+import org.maeneko.senawg.core.sen.MasterKeyPreview
+import org.maeneko.senawg.core.sen.addrString
+import org.maeneko.senawg.core.sen.decodeSenLink
+import org.maeneko.senawg.core.sen.isSenLink
 import org.maeneko.senawg.ui.theme.sen
 
 /** What a pasted key shows before it is saved. */
 sealed interface ImportPreview {
     data class Ok(val tunnel: Tunnel) : ImportPreview
+
+    /** A sen:// link is only read, not registered (registering takes one of the key's device slots): its name and where it asks. */
+    data class Master(val key: MasterKeyPreview) : ImportPreview
     data class Error(val message: String) : ImportPreview
+
+    val valid: Boolean get() = this is Ok || this is Master
 }
 
 fun previewOf(text: String, name: String?): ImportPreview? =
     if (text.isBlank()) null else try {
-        ImportPreview.Ok(parseImport(text, name).tunnel)
+        if (isSenLink(text)) {
+            val l = decodeSenLink(text)
+            ImportPreview.Master(MasterKeyPreview(l.name, addrString(l.addrs[0]), l.tls))
+        } else {
+            ImportPreview.Ok(parseImport(text, name).tunnel)
+        }
     } catch (e: Exception) {
         ImportPreview.Error(e.message ?: "Не удалось разобрать ссылку")
     }
+
+/** What the key's server said about its slots while a pasted master key waits to be added. */
+private sealed interface Peek {
+    data object Asking : Peek
+    data object Unknown : Peek
+    data class Known(val bindings: KeyBindings) : Peek
+}
+
+/** How long the bar of a master key's slots stays on screen after the key is added. */
+const val BAR_MS = 1500L
 
 private const val MAX_FILE = 160 * 1024
 
@@ -55,9 +84,30 @@ private const val MAX_FILE = 160 * 1024
  * «Сменить ключ» button that brings the empty field back. A vpn:// link is pasted or its .conf file picked.
  */
 @Composable
-fun KeyField(link: String, onLink: (String) -> Unit, fileName: String?, onFileName: (String?) -> Unit, locked: Boolean, modifier: Modifier = Modifier) {
+fun KeyField(
+    link: String,
+    onLink: (String) -> Unit,
+    fileName: String?,
+    onFileName: (String?) -> Unit,
+    locked: Boolean,
+    modifier: Modifier = Modifier,
+    /** Asks a pasted master key's server how many slots are taken; null is «cannot say». */
+    peek: (suspend (String) -> KeyBindings?)? = null,
+    /** A master key was just registered: the slot it took, shown as a bar that grows by one. */
+    registered: KeyBindings? = null,
+) {
     val ctx = LocalContext.current
     val preview = remember(link, fileName) { previewOf(link, fileName) }
+    // Asked as the link is pasted, before anything is registered; the bar then stands at the number it found.
+    var asked by remember { mutableStateOf<Peek>(Peek.Asking) }
+    var waited by remember { mutableStateOf(false) }
+    val master = preview as? ImportPreview.Master
+    LaunchedEffect(link, master != null) {
+        if (master == null || peek == null) return@LaunchedEffect
+        asked = Peek.Asking
+        waited = true
+        asked = peek(link)?.let { Peek.Known(it) } ?: Peek.Unknown
+    }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_FILE).toString(Charsets.UTF_8) } }.getOrNull()
@@ -70,14 +120,27 @@ fun KeyField(link: String, onLink: (String) -> Unit, fileName: String?, onFileNa
     }
 
     AnimatedContent(
-        targetState = preview is ImportPreview.Ok,
+        targetState = preview?.valid == true,
         modifier = modifier.fillMaxWidth(),
         transitionSpec = { fadeIn(tween(220, easing = StandardEasing)) togetherWith fadeOut(tween(150)) },
         label = "key-face",
     ) { server ->
-        if (server && preview is ImportPreview.Ok) {
+        if (server && preview != null && preview.valid) {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                KeyTable(preview.tunnel)
+                when (preview) {
+                    is ImportPreview.Ok -> KeyTable(listOf("Название" to preview.tunnel.name, "IP" to endpointHost(preview.tunnel.endpoint)))
+                    is ImportPreview.Master -> {
+                        KeyTable(listOf("Мастер-ключ" to preview.key.name.ifEmpty { "Без названия" }, "Сервер" to preview.key.address))
+                        val known = (asked as? Peek.Known)?.bindings
+                        when {
+                            // Registered: the bar grows by the slot just taken.
+                            registered != null -> BindingsBar(from = known?.used ?: maxOf(0, registered.used - 1), to = registered.used, limit = registered.limit)
+                            known != null -> BindingsBar(from = if (waited) 0 else known.used, to = known.used, limit = known.limit)
+                            peek != null && (locked || asked == Peek.Asking) -> PendingBindingsBar(if (locked) "Регистрирую устройство" else "Спрашиваю сервер")
+                        }
+                    }
+                    is ImportPreview.Error -> Unit
+                }
                 SenButton("Сменить ключ", { onLink(""); onFileName(null) }, variant = BtnVariant.Tonal, block = true, enabled = !locked)
             }
         } else {
@@ -113,7 +176,7 @@ private fun pasteFrom(ctx: Context): String? =
 
 /** The desktop's key–value table: a label column, a value column, hairlines between the rows. */
 @Composable
-private fun KeyTable(tunnel: Tunnel) {
+private fun KeyTable(rows: List<Pair<String, String>>) {
     androidx.compose.material3.Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
@@ -121,15 +184,16 @@ private fun KeyTable(tunnel: Tunnel) {
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.sen.outline),
     ) {
         Column {
-            @Composable fun row(label: String, content: @Composable () -> Unit) {
+            rows.forEachIndexed { i, (label, value) ->
+                if (i > 0) androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.sen.outline)
                 Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(label, color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(112.dp))
-                    Box(Modifier.weight(1f)) { content() }
+                    Box(Modifier.weight(1f)) {
+                        if (i == 0) Text(value, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        else Text(value, style = MaterialTheme.typography.labelLarge, fontFamily = Mono)
+                    }
                 }
             }
-            row("Название") { Text(tunnel.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.sen.outline)
-            row("IP") { Text(endpointHost(tunnel.endpoint), style = MaterialTheme.typography.labelLarge, fontFamily = Mono) }
         }
     }
 }

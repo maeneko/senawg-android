@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.ImportResult
+import org.maeneko.senawg.core.sen.KeyBindings
+import org.maeneko.senawg.ui.components.BAR_MS
 import org.maeneko.senawg.R
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.ui.components.BtnVariant
@@ -67,6 +69,7 @@ import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SenIconImage
 import org.maeneko.senawg.ui.components.previewOf
 import org.maeneko.senawg.ui.screens.AppFacts
+import org.maeneko.senawg.ui.screens.KeyScreen
 import org.maeneko.senawg.ui.screens.ServerSheet
 import org.maeneko.senawg.ui.screens.SettingsScreen
 import org.maeneko.senawg.ui.screens.SettingsTab
@@ -77,7 +80,7 @@ import org.maeneko.senawg.ui.theme.SenTheme
 import org.maeneko.senawg.ui.theme.sen
 import org.maeneko.senawg.mobile.Mobile
 
-private enum class View { Tunnels, Settings }
+private enum class View { Tunnels, Key, Settings }
 
 @Composable
 fun AppRoot(vm: AppViewModel) {
@@ -85,6 +88,8 @@ fun AppRoot(vm: AppViewModel) {
     val settings by vm.settings.collectAsStateWithLifecycle()
     val ping by vm.ping.collectAsStateWithLifecycle()
     val logs by vm.logs.collectAsStateWithLifecycle()
+    val keys by vm.keys.collectAsStateWithLifecycle()
+    val notices by vm.notices.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
     var view by rememberSaveable { mutableStateOf(View.Tunnels) }
@@ -101,6 +106,8 @@ fun AppRoot(vm: AppViewModel) {
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
     // The uptime in «подключено 12 мин» only needs a clock while a tunnel is up.
+    // The last key unbound (or revoked): nothing left to show on its tab.
+    LaunchedEffect(keys.subscriptions.isEmpty()) { if (keys.subscriptions.isEmpty() && view == View.Key) view = View.Tunnels }
     LaunchedEffect(app.activeId) { while (app.activeId != null) { nowMs = System.currentTimeMillis(); delay(1000) } }
 
     // The system's consent to run a VPN (shown once per install), then the connect it was asked for.
@@ -130,7 +137,7 @@ fun AppRoot(vm: AppViewModel) {
 
     SenTheme(settings.theme, settings.dynamicColor) {
         if (app.tunnels.isEmpty() || welcomeHold) {
-            WelcomeScreen(onImport = vm::import, hold = { welcomeHold = it })
+            WelcomeScreen(onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it })
             return@SenTheme
         }
         val current = vm.current(app, settings)
@@ -149,6 +156,9 @@ fun AppRoot(vm: AppViewModel) {
                     @Composable fun label(text: String, on: Boolean) =
                         Text(text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal))
                     NavigationBarItem(view == View.Tunnels, { view = View.Tunnels }, { SenIconImage(SenIcon.Tunnel, size = 24.dp) }, label = { label("Туннели", view == View.Tunnels) }, colors = colors)
+                    if (keys.subscriptions.isNotEmpty()) {
+                        NavigationBarItem(view == View.Key, { view = View.Key }, { SenIconImage(SenIcon.Key, size = 24.dp) }, label = { label("Ключ", view == View.Key) }, colors = colors)
+                    }
                     NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { label("Настройки", view == View.Settings) }, colors = colors)
                 }
             },
@@ -162,7 +172,16 @@ fun AppRoot(vm: AppViewModel) {
                         onOpenList = { listOpen = true },
                         onPing = vm::checkPing,
                         header = { TopBar(view, appVersion(ctx), onAdd = { adding = true }) },
+                        notices = notices, onDismissNotice = vm::dismissNotice,
                     )
+                    View.Key -> {
+                        TopBar(view, appVersion(ctx), onAdd = {})
+                        val runningKey = app.tunnels.find { it.id == app.activeId }?.source?.subId
+                        KeyScreen(
+                            subscriptions = keys.subscriptions, runningSubIds = setOfNotNull(runningKey), nowMs = nowMs,
+                            cached = vm::cachedDevices, load = vm::loadDevices, refresh = vm::refreshKey, unbind = vm::unbindKey,
+                        )
+                    }
                     View.Settings -> {
                         TopBar(view, appVersion(ctx), onAdd = {})
                         SettingsTabs(tab, { tab = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
@@ -183,14 +202,14 @@ fun AppRoot(vm: AppViewModel) {
 
         if (listOpen) {
             ServerSheet(
-                app, current?.id,
+                app, keys.subscriptions, current?.id,
                 onPick = { id -> vm.pick(id); if (app.activeId == null) listOpen = false },
                 onAdd = { listOpen = false; adding = true },
                 onRemove = { removingId = it.id },
                 onDismiss = { listOpen = false },
             )
         }
-        if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import)
+        if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import, onPeek = vm::peek)
         app.tunnels.find { it.id == removingId }?.let { t ->
             RemoveDialog(t, onClose = { removingId = null }, onRemove = { removingId = null; vm.remove(t.id) })
         }
@@ -204,7 +223,7 @@ private fun TopBar(view: View, version: String, onAdd: () -> Unit) {
         Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).heightIn(min = 35.dp), verticalArrangement = Arrangement.Center) {
-            Text(if (view == View.Settings) "Настройки" else "SenAWG", style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
+            Text(when (view) { View.Settings -> "Настройки"; View.Key -> "Ключ"; View.Tunnels -> "SenAWG" }, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
             if (view == View.Tunnels) Text("v$version", style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = MaterialTheme.sen.onSurfaceMuted)
         }
         if (view == View.Tunnels) SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd, tint = MaterialTheme.colorScheme.primary)
@@ -212,29 +231,37 @@ private fun TopBar(view: View, version: String, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun AddServerDialog(onClose: () -> Unit, onAdd: suspend (String, String?) -> ImportResult) {
+private fun AddServerDialog(onClose: () -> Unit, onAdd: suspend (String, String?) -> ImportResult, onPeek: suspend (String) -> KeyBindings?) {
     val scope = rememberCoroutineScope()
     var link by rememberSaveable { mutableStateOf("") }
     var fileName by rememberSaveable { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
-    val valid = remember(link, fileName) { previewOf(link, fileName) is ImportPreview.Ok }
+    var saving by remember { mutableStateOf(false) }
+    var registered by remember { mutableStateOf<KeyBindings?>(null) }
+    val valid = remember(link, fileName) { previewOf(link, fileName)?.valid == true }
     SenDialog(
         title = "Добавить сервер",
         onClose = onClose,
         actions = {
-            SenButton("Отмена", onClose, variant = BtnVariant.Tonal)
-            SenButton("Добавить", {
+            SenButton("Отмена", onClose, variant = BtnVariant.Tonal, enabled = !saving)
+            SenButton(if (saving) "Добавляю…" else "Добавить", {
+                saving = true
+                error = null
                 scope.launch {
                     when (val r = onAdd(link, fileName)) {
-                        is ImportResult.Ok -> onClose()
-                        is ImportResult.Failed -> error = r.error
+                        is ImportResult.Ok -> {
+                            // A master key took a slot: let the bar be seen growing before the window goes.
+                            if (r.bindings != null) { registered = r.bindings; delay(BAR_MS) }
+                            onClose()
+                        }
+                        is ImportResult.Failed -> { error = r.error; saving = false }
                     }
                 }
-            }, icon = SenIcon.Plus, enabled = valid)
+            }, icon = SenIcon.Plus, enabled = valid && !saving)
         },
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            KeyField(link, { link = it; error = null }, fileName, { fileName = it }, locked = false)
+            KeyField(link, { link = it; error = null }, fileName, { fileName = it }, locked = saving, peek = onPeek, registered = registered)
             error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
         }
     }

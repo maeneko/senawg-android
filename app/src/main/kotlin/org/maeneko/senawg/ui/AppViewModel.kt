@@ -3,6 +3,9 @@ package org.maeneko.senawg.ui
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -13,6 +16,9 @@ import org.maeneko.senawg.Graph
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.log.LogEntry
+import org.maeneko.senawg.core.sen.KeyBindings
+import org.maeneko.senawg.core.sen.KeyDevices
+import org.maeneko.senawg.core.sen.SenState
 import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.settings.resolveDns
 import org.maeneko.senawg.core.tunnel.AppState
@@ -28,10 +34,40 @@ data class PingModel(
     val text: String? get() = if (busy) "…" else if (!measured) null else ms?.let { "$it мс" } ?: "нет ответа"
 }
 
+/** A notification over the main screen. */
+data class AppNotice(val id: String, val title: String, val text: String)
+
 class AppViewModel(private val graph: Graph) : ViewModel() {
     val state: StateFlow<AppState> = graph.manager.state
     val settings: StateFlow<UiSettings> = graph.settings.flow
     val logs: StateFlow<List<LogEntry>> = graph.log.entries
+
+    /** The master keys (sen://): their state for the «Ключ» screen and the groups of the server list. */
+    val keys: StateFlow<SenState> = graph.sen.state
+
+    private val dismissed = MutableStateFlow(emptySet<String>())
+
+    /** The keys the server revoked since the start (the key itself is gone by then), newest first, until closed. */
+    val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, dismissed) { sen, closed ->
+        sen.revoked.sortedByDescending { it.at }.map {
+            AppNotice(
+                id = "sen-revoked-${it.id}",
+                title = "Мастер-ключ «${it.name}» отозван",
+                text = if (sen.accounts.isNotEmpty()) "Его серверы убраны с телефона. Если подписка оплачена, получите новый ключ в Telegram-боте MA7."
+                else "Его серверы убраны с телефона. Чтобы снова подключиться, нужен новый ключ.",
+            )
+        }.filter { it.id !in closed }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    fun dismissNotice(id: String) { dismissed.value += id }
+
+    private val devicesCache = HashMap<String, KeyDevices>()
+    fun cachedDevices(id: String): KeyDevices? = devicesCache[id]
+
+    /** Asks the key's server for its devices; the last answer stands in until the next one comes. */
+    suspend fun loadDevices(id: String): KeyDevices = graph.sen.devices(id).also { devicesCache[id] = it }
+    suspend fun refreshKey(id: String) { graph.sen.refresh(id) }
+    suspend fun unbindKey(id: String) { graph.sen.removeSubscription(id); devicesCache.remove(id) }
 
     private val _ping = MutableStateFlow(PingModel())
     val ping: StateFlow<PingModel> = _ping.asStateFlow()
@@ -60,6 +96,8 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     suspend fun import(text: String, name: String? = null): ImportResult = graph.importLink(text, name).also {
         if (it is ImportResult.Ok) graph.settings.update { s -> s.copy(lastTunnelId = it.tunnel.id) }
     }
+
+    suspend fun peek(link: String): KeyBindings? = graph.peekKey(link)
 
     fun checkPing() {
         val s = state.value

@@ -21,6 +21,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
@@ -61,10 +65,14 @@ import org.maeneko.senawg.core.format.formatBytes
 import org.maeneko.senawg.core.format.formatUptime
 import org.maeneko.senawg.core.settings.TrafficView
 import org.maeneko.senawg.core.settings.UiSettings
+import org.maeneko.senawg.core.sen.SubscriptionStatus
+import org.maeneko.senawg.core.sen.SubscriptionView
 import org.maeneko.senawg.core.tunnel.AppState
 import org.maeneko.senawg.core.tunnel.TunnelState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
+import org.maeneko.senawg.ui.AppNotice
 import org.maeneko.senawg.ui.PingModel
+import org.maeneko.senawg.ui.components.NoticeCard
 import org.maeneko.senawg.ui.components.Notice
 import org.maeneko.senawg.ui.components.PowerRing
 import org.maeneko.senawg.ui.components.RingState
@@ -108,6 +116,8 @@ fun TunnelsScreen(
     onPing: () -> Unit,
     listOpen: Boolean,
     header: @Composable () -> Unit,
+    notices: List<AppNotice> = emptyList(),
+    onDismissNotice: (String) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val st = app.states[tunnel.id] ?: TunnelState(tunnel.id, TunnelStatus.DOWN)
@@ -128,8 +138,9 @@ fun TunnelsScreen(
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val room = maxHeight
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        notices.forEach { NoticeCard(it.title, it.text, { onDismissNotice(it.id) }) }
                         app.degraded?.let { Notice(it) }
-                        Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
+                        Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null && notices.isEmpty()) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 PowerRing(
                                     text = text,
@@ -156,17 +167,72 @@ fun TunnelsScreen(
     }
 }
 
+/** What a master key's group says under its name: the state the person can act on, if any. */
+private fun groupNote(sub: SubscriptionView?): String? = when {
+    sub == null -> null
+    sub.status == SubscriptionStatus.REVOKED -> "отозван"
+    sub.pendingRev -> "есть новые настройки"
+    sub.status == SubscriptionStatus.OFFLINE -> "нет связи с сервером ключа"
+    else -> null
+}
+
+private sealed interface ListItem {
+    data class Row(val tunnel: Tunnel) : ListItem
+    data class Group(val subId: String, val tunnels: List<Tunnel>) : ListItem
+}
+
+/** Servers of one master key sit together, in a block of their own under the key's name, wherever the first of them stood. */
+private fun listItems(tunnels: List<Tunnel>): List<ListItem> {
+    val items = ArrayList<ListItem>()
+    val groups = LinkedHashMap<String, MutableList<Tunnel>>()
+    for (t in tunnels) {
+        val subId = t.source?.subId
+        if (subId == null) {
+            items += ListItem.Row(t)
+            continue
+        }
+        groups.getOrPut(subId) { ArrayList<Tunnel>().also { items += ListItem.Group(subId, it) } } += t
+    }
+    return items
+}
+
 /** Servers to pick from. With nothing running a row only selects the server for the ring; with a tunnel up it switches. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ServerSheet(
     app: AppState,
+    keys: List<SubscriptionView>,
     currentId: String?,
     onPick: (String) -> Unit,
     onAdd: () -> Unit,
     onRemove: (Tunnel) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    @Composable
+    fun ServerRow(t: Tunnel, grouped: Boolean) {
+        val state = app.states[t.id] ?: TunnelState(t.id, TunnelStatus.DOWN)
+        val current = t.id == currentId
+        Surface(
+            shape = MaterialTheme.shapes.small,
+            color = if (current) MaterialTheme.colorScheme.secondaryContainer else if (grouped) MaterialTheme.sen.surfaceBright else MaterialTheme.colorScheme.surfaceContainer,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(
+                    Modifier.weight(1f).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+                ) {
+                    Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    ServerSubline(t)
+                }
+                // A card of a master key cannot be told apart from the key: removing it unbinds the whole key (Key tab).
+                if (!grouped) SenIconButton(
+                    SenIcon.Trash, if (isOn(state)) "Сначала отключите" else "Удалить ${t.name}", { onRemove(t) },
+                    danger = true, enabled = !isOn(state), modifier = Modifier.padding(end = 4.dp),
+                ) else Box(Modifier.size(8.dp))
+            }
+        }
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -177,26 +243,35 @@ fun ServerSheet(
             Text("Серверы", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd)
         }
+        val items = remember(app.tunnels) { listItems(app.tunnels) }
         LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(app.tunnels, key = { it.id }) { t ->
-                val state = app.states[t.id] ?: TunnelState(t.id, TunnelStatus.DOWN)
-                val current = t.id == currentId
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = if (current) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(
-                            Modifier.weight(1f).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+            items(items, key = { if (it is ListItem.Row) it.tunnel.id else (it as ListItem.Group).subId }) { item ->
+                when (item) {
+                    is ListItem.Row -> ServerRow(item.tunnel, grouped = false)
+                    is ListItem.Group -> {
+                        val sub = keys.find { it.id == item.subId }
+                        val note = groupNote(sub)
+                        Surface(
+                            Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            color = MaterialTheme.sen.surfaceBright,
+                            border = BorderStroke(1.dp, MaterialTheme.sen.outline),
                         ) {
-                            Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            ServerSubline(t)
+                            Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    SenIconImage(SenIcon.Key, size = 14.dp, tint = MaterialTheme.sen.onSurfaceMuted)
+                                    Text(
+                                        sub?.name ?: item.tunnels.first().name, Modifier.weight(1f, fill = false),
+                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (note != null) {
+                                        Spacer(Modifier.weight(1f))
+                                        Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 1)
+                                    }
+                                }
+                                item.tunnels.forEach { ServerRow(it, grouped = true) }
+                            }
                         }
-                        SenIconButton(
-                            SenIcon.Trash, if (isOn(state)) "Сначала отключите" else "Удалить ${t.name}", { onRemove(t) },
-                            danger = true, enabled = !isOn(state), modifier = Modifier.padding(end = 4.dp),
-                        )
                     }
                 }
             }

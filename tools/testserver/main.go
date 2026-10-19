@@ -45,6 +45,9 @@ func main() {
 	gen := flag.String("gen", "legacy", "protocol generation: wireguard, legacy, 2.0")
 	routes := flag.String("allowed", "10.8.1.0/24", "AllowedIPs of the client config")
 	out := flag.String("out", ".", "directory for client.conf and client.vpn")
+	senPort := flag.Int("sen-port", 0, "also serve the master-key protocol (/sub/v1) on this TCP port; writes sen.link to -out")
+	senHost := flag.String("sen-host", "10.0.2.2", "IPv4 address the sen:// link points at")
+	senTLS := flag.Bool("sen-tls", false, "serve the master-key protocol over TLS with a self-signed certificate pinned in the link")
 	selftest := flag.Bool("selftest", false, "connect a second device to the server over loopback, check it, and exit")
 	flag.Parse()
 
@@ -75,6 +78,9 @@ func main() {
 		log.Fatal(err)
 	}
 
+	if *senPort > 0 {
+		startSen(dev, serverPub, *endpoint, *gen, params, *senHost, *senPort, *senTLS, *out)
+	}
 	go serveHTTP(tnet)
 	go serveDNS(tnet)
 

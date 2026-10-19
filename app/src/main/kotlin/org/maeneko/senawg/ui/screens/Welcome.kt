@@ -42,6 +42,10 @@ import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import org.maeneko.senawg.ImportResult
+import org.maeneko.senawg.ui.AppNotice
+import org.maeneko.senawg.ui.components.NoticeCard
+import org.maeneko.senawg.core.sen.KeyBindings
+import org.maeneko.senawg.ui.components.BAR_MS
 import org.maeneko.senawg.R
 import org.maeneko.senawg.ui.components.ImportPreview
 import org.maeneko.senawg.ui.components.KeyField
@@ -58,13 +62,14 @@ private enum class Phase { Input, Saving, Done, Leaving }
 
 /** First run: one field for the first key; «Далее» appears once the key parses. */
 @Composable
-fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, hold: (Boolean) -> Unit) {
+fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, onPeek: suspend (String) -> KeyBindings?, notices: List<AppNotice>, onDismissNotice: (String) -> Unit, hold: (Boolean) -> Unit) {
     var link by rememberSaveable { mutableStateOf("") }
     var fileName by rememberSaveable { mutableStateOf<String?>(null) }
     var phase by remember { mutableStateOf(Phase.Input) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    var registered by remember { mutableStateOf<KeyBindings?>(null) }
     val scope = rememberCoroutineScope()
-    val valid = remember(link, fileName) { previewOf(link, fileName) is ImportPreview.Ok }
+    val valid = remember(link, fileName) { previewOf(link, fileName)?.valid == true }
 
     LaunchedEffect(phase) {
         when (phase) {
@@ -81,13 +86,15 @@ fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, hold: (Bo
                 Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
+                // A key revoked while it was the only one leaves the list empty: this is where the person lands, and should hear why.
+                notices.forEach { NoticeCard(it.title, it.text, { onDismissNotice(it.id) }) }
                 Image(painterResource(R.drawable.logo), null, Modifier.padding(bottom = 12.dp).size(52.dp).clip(RoundedCornerShape(14.dp)))
                 Text("Приветствую вас!", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     if (valid) "Ваш первый сервер:" else "Вставьте ваш первый ключ:",
                     style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(top = 4.dp),
                 )
-                KeyField(link, { link = it; saveError = null }, fileName, { fileName = it }, locked = phase != Phase.Input)
+                KeyField(link, { link = it; saveError = null }, fileName, { fileName = it }, locked = phase != Phase.Input, peek = onPeek, registered = registered)
                 saveError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
             Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.BottomCenter) {
@@ -99,7 +106,11 @@ fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, hold: (Bo
                             hold(true) // the screen must outlive the moment the list stops being empty, or the note is never seen
                             scope.launch {
                                 when (val r = onImport(link, fileName)) {
-                                    is ImportResult.Ok -> phase = Phase.Done
+                                    is ImportResult.Ok -> {
+                                        // A master key took a slot: let the bar be seen growing before the note.
+                                        if (r.bindings != null) { registered = r.bindings; delay(BAR_MS) }
+                                        phase = Phase.Done
+                                    }
                                     is ImportResult.Failed -> { saveError = r.error; phase = Phase.Input; hold(false) }
                                 }
                             }
