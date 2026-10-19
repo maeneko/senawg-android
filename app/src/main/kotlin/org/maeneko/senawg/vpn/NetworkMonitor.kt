@@ -68,7 +68,7 @@ class NetworkMonitor(context: Context) {
 
     /** The network's DNS is encrypted and pinned to a host name (Private DNS, strict mode): a question never reaches a resolver of ours. */
     fun strictPrivateDns(): Boolean {
-        val lp = cm.getLinkProperties(cm.activeNetwork ?: return false) ?: return false
+        val lp = cm.getLinkProperties(best() ?: return false) ?: return false
         return Build.VERSION.SDK_INT >= 28 && lp.isPrivateDnsActive && lp.privateDnsServerName != null
     }
 

@@ -39,6 +39,7 @@ import org.maeneko.senawg.core.routing.builderRoutes
 import org.maeneko.senawg.core.routing.engineOptions
 import org.maeneko.senawg.core.routing.parseRouteSpec
 import org.maeneko.senawg.core.routing.planRouting
+import org.maeneko.senawg.core.routing.routingKey
 import org.maeneko.senawg.core.settings.isIpAddress
 import org.maeneko.senawg.core.tunnel.ActiveTunnel
 import org.maeneko.senawg.core.tunnel.AppState
@@ -165,6 +166,7 @@ class AwgVpnService : VpnService() {
             engine?.stop()
             engine = started
             activeName = tunnel.name
+            graph.appliedRouting.value = routingKey(graph.settings.current().routing)
             lastNetwork = graph.network.best()
             setUnderlyingNetworks(lastNetwork?.let { arrayOf(it) })
             return ActiveTunnel(tunnel.id, "tun", endpointIp, System.currentTimeMillis())
@@ -187,6 +189,7 @@ class AwgVpnService : VpnService() {
         engine = null
         session = null
         activeName = null
+        graph.appliedRouting.value = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }

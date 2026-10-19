@@ -118,6 +118,11 @@ fun TunnelsScreen(
     header: @Composable () -> Unit,
     notices: List<AppNotice> = emptyList(),
     onDismissNotice: (String) -> Unit = {},
+    routing: String = "",
+    routingOn: Boolean = false,
+    onOpenRouting: () -> Unit = {},
+    routingStale: Boolean = false,
+    onReconnect: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val st = app.states[tunnel.id] ?: TunnelState(tunnel.id, TunnelStatus.DOWN)
@@ -140,7 +145,8 @@ fun TunnelsScreen(
                     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         notices.forEach { NoticeCard(it.title, it.text, { onDismissNotice(it.id) }) }
                         app.degraded?.let { Notice(it) }
-                        Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null && notices.isEmpty()) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
+                        if (routingStale && on) Notice("Правила маршрутизации изменились и пока не действуют.", action = "Переподключиться" to onReconnect)
+                        Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null && notices.isEmpty() && !(routingStale && on)) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 PowerRing(
                                     text = text,
@@ -149,6 +155,7 @@ fun TunnelsScreen(
                                     description = if (on) "Отключить ${tunnel.name}" else "Подключить ${tunnel.name}",
                                     onClick = onPower,
                                 )
+                                if (routing.isNotEmpty()) RoutingChip(routing, routingOn, onOpenRouting)
                                 st.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
                             }
                         }
@@ -277,5 +284,18 @@ fun ServerSheet(
             }
         }
         Box(Modifier.heightIn(min = 16.dp))
+    }
+}
+
+/** What the rules do now, under the ring; a tap opens the editor. */
+@Composable
+private fun RoutingChip(text: String, on: Boolean, onClick: () -> Unit) {
+    Surface(
+        Modifier.clip(org.maeneko.senawg.ui.theme.PillShape).clickable(role = Role.Button, onClick = onClick),
+        shape = org.maeneko.senawg.ui.theme.PillShape,
+        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.sen.onSurfaceMuted,
+    ) {
+        Text(text, Modifier.heightIn(min = 32.dp).padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

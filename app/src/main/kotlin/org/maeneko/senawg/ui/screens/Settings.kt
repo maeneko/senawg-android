@@ -33,6 +33,7 @@ import org.maeneko.senawg.core.settings.validRecheck
 import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.Choice
 import org.maeneko.senawg.ui.components.Mono
+import org.maeneko.senawg.ui.components.RoutingEditor
 import org.maeneko.senawg.ui.components.Segmented
 import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenTextField
@@ -57,6 +58,8 @@ class AppFacts(
     val dynamicColorAvailable: Boolean,
     /** The system does not hold the app back to save battery: the VPN and the keys' refresh run as they should. */
     val batteryUnrestricted: Boolean = true,
+    /** Private DNS pinned to a host name: the system asks its own resolver, around ours. */
+    val strictPrivateDns: Boolean = false,
 )
 
 @Composable
@@ -87,7 +90,7 @@ fun SettingsScreen(
     Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (tab) {
             SettingsTab.Interface -> InterfaceTab(settings, facts, onChange)
-            SettingsTab.Network -> NetworkTab(settings, keyDns, onChange)
+            SettingsTab.Network -> NetworkTab(settings, keyDns, facts, onChange)
             SettingsTab.App -> AppTab(facts, onOpenVpnSettings, onAskNotifications, onAllowBackground)
             SettingsTab.Diagnostics -> Unit
         }
@@ -116,7 +119,10 @@ private fun InterfaceTab(s: UiSettings, facts: AppFacts, onChange: ((UiSettings)
 }
 
 @Composable
-private fun NetworkTab(s: UiSettings, keyDns: List<String>, onChange: ((UiSettings) -> UiSettings) -> Unit) {
+private fun NetworkTab(s: UiSettings, keyDns: List<String>, facts: AppFacts, onChange: ((UiSettings) -> UiSettings) -> Unit) {
+    SettingsGroup("Маршрутизация", "Какие сайты и приложения идут через VPN, а какие мимо него. Действует со следующего подключения.") {
+        RoutingEditor(s.routing, { change -> onChange { it.copy(routing = change(it.routing)) } }, facts.strictPrivateDns)
+    }
     SettingsGroup(
         "Проверка соединения",
         "Как часто, пока VPN включён, проверять, что через туннель проходит трафик. Если проверка не удалась два раза подряд, на главном экране появится предупреждение.",

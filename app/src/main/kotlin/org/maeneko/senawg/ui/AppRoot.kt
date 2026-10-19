@@ -57,6 +57,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.ImportResult
+import org.maeneko.senawg.core.routing.ANDROID_CAPABILITIES
+import org.maeneko.senawg.core.routing.routingSummary
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.ui.components.BAR_MS
 import org.maeneko.senawg.R
@@ -92,6 +94,7 @@ fun AppRoot(vm: AppViewModel) {
     val logs by vm.logs.collectAsStateWithLifecycle()
     val keys by vm.keys.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
+    val routingStale by vm.routingStale.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
     var view by rememberSaveable { mutableStateOf(View.Tunnels) }
@@ -178,6 +181,9 @@ fun AppRoot(vm: AppViewModel) {
                         onPing = vm::checkPing,
                         header = { TopBar(view, appVersion(ctx), onAdd = { adding = true }) },
                         notices = notices, onDismissNotice = vm::dismissNotice,
+                        routing = routingSummary(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingSummary(settings.routing, ANDROID_CAPABILITIES).on,
+                        onOpenRouting = { tab = SettingsTab.Network; view = View.Settings },
+                        routingStale = routingStale, onReconnect = vm::reconnect,
                     )
                     View.Key -> {
                         TopBar(view, appVersion(ctx), onAdd = {})
@@ -195,6 +201,7 @@ fun AppRoot(vm: AppViewModel) {
                             facts = AppFacts(
                                 version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
                                 canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
+                                strictPrivateDns = vm.strictPrivateDns(),
                             ),
                             onChange = vm::update, onClearLogs = vm::clearLogs,
                             onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },

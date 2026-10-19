@@ -16,6 +16,7 @@ import org.maeneko.senawg.Graph
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.log.LogEntry
+import org.maeneko.senawg.core.routing.routingKey
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.KeyDevices
 import org.maeneko.senawg.core.sen.SenState
@@ -109,6 +110,14 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
             _ping.value = PingModel(ms = ms, measured = true)
         }
     }
+
+    /** The routing the running tunnel was started with differs from the settings: it shows on the next connection. */
+    val routingStale: StateFlow<Boolean> = combine(graph.appliedRouting, graph.settings.flow) { applied, s ->
+        applied != null && applied != routingKey(s.routing)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun strictPrivateDns() = graph.network.strictPrivateDns()
+    fun reconnect() = run { graph.manager.reconnect() }
 
     fun update(change: (UiSettings) -> UiSettings) = graph.settings.update(change)
     fun clearLogs() = graph.log.clear()

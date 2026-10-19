@@ -118,7 +118,7 @@ fun UsageLine(items: List<String>?, modifier: Modifier = Modifier) {
 
 /** A message above the ring: something is wrong but the tunnel is still there. */
 @Composable
-fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier) {
+fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier, action: Pair<String, () -> Unit>? = null) {
     Surface(
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
@@ -127,7 +127,10 @@ fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier) 
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
             SenIconImage(SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
-            Text(text, style = MaterialTheme.typography.bodySmall)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(text, style = MaterialTheme.typography.bodySmall)
+                if (action != null) SenButton(action.first, action.second, variant = BtnVariant.Tonal)
+            }
         }
     }
 }

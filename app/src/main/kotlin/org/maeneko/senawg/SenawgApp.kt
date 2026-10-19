@@ -66,6 +66,9 @@ class Graph(private val app: Application) {
     private val secrets = SecretStore(File(app.filesDir, "secrets.bin"), KeystoreCipher())
     val tunnels = TunnelStore(app.filesDir, secrets)
     val network = NetworkMonitor(app).also { it.start() }
+
+    /** The routing key the running tunnel was started with; null with nothing running. A different key in the settings needs a reconnect. */
+    val appliedRouting = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private val backend = ServiceBackend(app, network)
     private val subscriptions = FileSubscriptionStore(app.filesDir)
 
