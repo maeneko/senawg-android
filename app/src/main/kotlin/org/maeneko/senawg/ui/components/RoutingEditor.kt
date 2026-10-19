@@ -33,6 +33,7 @@ import org.maeneko.senawg.core.routing.LineIssue
 import org.maeneko.senawg.core.routing.MAX_ADVANCED_RULES
 import org.maeneko.senawg.core.routing.MAX_ROUTING_NAME
 import org.maeneko.senawg.core.routing.MAX_ROUTING_TEXT
+import org.maeneko.senawg.core.routing.MAX_SIMPLE_APPS
 import org.maeneko.senawg.core.routing.RouteAction
 import org.maeneko.senawg.core.routing.RoutingMode
 import org.maeneko.senawg.core.routing.RoutingSettings
@@ -74,7 +75,7 @@ fun RoutingEditor(value: RoutingSettings, onChange: ((RoutingSettings) -> Routin
         }
 
         when (value.mode) {
-            RoutingMode.SIMPLE -> Simple(value, parsed.siteErrors, onChange)
+            RoutingMode.SIMPLE -> Simple(value, parsed.siteErrors, onChange) { add -> picking = add }
             RoutingMode.LISTS -> Lists(value, parsed.errors, onChange) { add -> picking = add }
             RoutingMode.RULES -> Rules(value, parsed.ruleErrors, onChange) { add -> picking = add }
         }
@@ -91,7 +92,7 @@ fun RoutingEditor(value: RoutingSettings, onChange: ((RoutingSettings) -> Routin
 }
 
 @Composable
-private fun Simple(value: RoutingSettings, errors: List<LineIssue>, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit) {
+private fun Simple(value: RoutingSettings, errors: List<LineIssue>, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, pickApp: (((String) -> Unit)) -> Unit) {
     val kind = value.simple.kind
     Column {
         Choice(kind == SimpleKind.EXCEPT, "Все сайты через VPN, кроме этих", { onChange { it.copy(simple = it.simple.copy(kind = SimpleKind.EXCEPT)) } })
@@ -102,6 +103,28 @@ private fun Simple(value: RoutingSettings, errors: List<LineIssue>, onChange: ((
         label = "Сайты, по одному в строке", value = value.simple.sites, errors = errors,
         placeholder = "example.com\nvideo.example.org", onValue = { t -> onChange { it.copy(simple = it.simple.copy(sites = t)) } },
     )
+    if (kind != SimpleKind.BLOCK) {
+        val pm = LocalContext.current.packageManager
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(if (kind == SimpleKind.ONLY) "Приложения через VPN" else "Приложения мимо VPN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
+            value.simple.apps.forEach { pkg ->
+                val label = remember(pkg) { runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull() }
+                Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(label ?: pkg, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                        if (label != null) Text(pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono, maxLines = 1)
+                        else Text("не установлено", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
+                    }
+                    SenIconButton(SenIcon.Trash, "Убрать", { onChange { s -> s.copy(simple = s.simple.copy(apps = s.simple.apps - pkg)) } }, danger = true)
+                }
+            }
+            SenButton(
+                "Добавить приложение",
+                { pickApp { pkg -> onChange { s -> if (pkg in s.simple.apps || s.simple.apps.size >= MAX_SIMPLE_APPS) s else s.copy(simple = s.simple.copy(apps = s.simple.apps + pkg)) } } },
+                variant = BtnVariant.Text, icon = SenIcon.Plus,
+            )
+        }
+    }
 }
 
 @Composable

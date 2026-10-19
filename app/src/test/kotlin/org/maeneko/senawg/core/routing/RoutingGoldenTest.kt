@@ -123,7 +123,15 @@ class RoutingGoldenTest {
             val e = c.obj()["result"]
             val actual = sanitizeRouting(c.obj()["input"])
             if (e == null || e is JsonNull) assertEquals("sanitize #$i", null, actual)
-            else assertEquals("sanitize #$i", e, toJson(actual))
+            else assertEquals("sanitize #$i", e, withoutEmptyApps(toJson(actual)))
         }
+    }
+
+    /** `apps` of «Простой» exists on Android only: the desktop's golden has none, so an empty one is not compared. */
+    private fun withoutEmptyApps(json: JsonElement): JsonElement {
+        val obj = json.jsonObject
+        val simple = obj["simple"]?.jsonObject ?: return json
+        if (simple["apps"]?.jsonArray?.isEmpty() != true) return json
+        return JsonObject(obj + ("simple" to JsonObject(simple - "apps")))
     }
 }

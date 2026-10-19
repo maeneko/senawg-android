@@ -57,7 +57,24 @@ enum class SimpleKind {
 }
 
 @Serializable
-data class SimpleRouting(val kind: SimpleKind = SimpleKind.EXCEPT, val sites: String = "")
+data class SimpleRouting(
+    val kind: SimpleKind = SimpleKind.EXCEPT,
+    val sites: String = "",
+    /** Android only: packages that stay out of the VPN («Кроме»), or the only ones that go through it («Только»); not used by «Блок». */
+    val apps: List<String> = emptyList(),
+)
+
+/** The action the apps of «Простой» get; null for «Блок»: an application cannot be blocked here. */
+fun simpleAppsAction(kind: SimpleKind): RouteAction? = when (kind) {
+    SimpleKind.EXCEPT -> RouteAction.DIRECT
+    SimpleKind.ONLY -> RouteAction.PROXY
+    SimpleKind.BLOCK -> null
+}
+
+private val PACKAGE = Regex("^[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+$")
+fun validPackage(value: String) = value.length <= 255 && PACKAGE.matches(value)
+
+const val MAX_SIMPLE_APPS = 200
 
 /** One rule of the `rules` view: a name, an action and lines, as typed. */
 @Serializable
@@ -321,6 +338,7 @@ fun parseRouting(settings: RoutingSettings): ParsedRouting {
             final = f
             siteErrors = parsed.errors
             parsed.sites.mapTo(rules) { RoutingRule(action, RuleKind.SUFFIX, it) }
+            simpleAppsAction(settings.simple.kind)?.let { a -> settings.simple.apps.mapTo(rules) { RoutingRule(a, RuleKind.PROCESS_NAME, it) } }
         }
         RoutingMode.RULES -> settings.rules.forEachIndexed { i, r ->
             val parsed = parseRoutingText(r.lines, r.action)
@@ -350,8 +368,9 @@ fun listsFromSimple(settings: RoutingSettings): RoutingSettings? {
     if (listOf(settings.proxy, settings.direct, settings.block).any { it.isNotBlank() }) return null
     val (final, action) = simpleKindOf(settings.simple.kind)
     val sites = parseSites(settings.simple.sites).sites
-    if (sites.isEmpty()) return null
-    val text = sites.joinToString("\n") { "suffix:$it" }
+    val apps = if (simpleAppsAction(settings.simple.kind) != null) settings.simple.apps else emptyList()
+    if (sites.isEmpty() && apps.isEmpty()) return null
+    val text = (sites.map { "suffix:$it" } + apps.map { "processName:$it" }).joinToString("\n")
     return settings.copy(
         `final` = final,
         proxy = if (action == RouteAction.PROXY) text else "",
@@ -404,7 +423,7 @@ fun routingKey(r: RoutingSettings): String {
     fun q(s: String) = Json.encodeToString(String.serializer(), s)
     val serial = { a: RouteAction -> a.name.lowercase() }
     return if (r.mode == RoutingMode.SIMPLE) {
-        "[\"simple\",[\"${r.simple.kind.name.lowercase()}\",${q(r.simple.sites)}]]"
+        "[\"simple\",[\"${r.simple.kind.name.lowercase()}\",${q(r.simple.sites)}" + (if (r.simple.apps.isEmpty()) "" else ",[" + r.simple.apps.joinToString(",") { q(it) } + "]") + "]]"
     } else if (r.mode == RoutingMode.RULES) {
         "[\"rules\",[\"${r.`final`.name.lowercase()}\",[" +
             r.rules.joinToString(",") { "[\"${serial(it.action)}\",${q(it.lines)},${it.enabled}]" } + "]]]"
@@ -420,13 +439,15 @@ fun routingSummary(settings: RoutingSettings, caps: RoutingCapabilities = NO_CAP
     val config = resolveRouting(settings, caps) ?: return RoutingSummary("Всё через VPN", false)
     inertRouting(config)?.let { return if (it == Final.PROXY) RoutingSummary("Всё через VPN", false) else RoutingSummary("Всё напрямую", true) }
     if (settings.mode == RoutingMode.SIMPLE) {
-        val n = config.rules.size
+        val apps = config.rules.count { it.kind == RuleKind.PROCESS_NAME }
+        val n = config.rules.size - apps
+        if (n == 0) return RoutingSummary((if (settings.simple.kind == SimpleKind.ONLY) "Через VPN: " else "Мимо VPN: ") + plural(apps, "приложение", "приложения", "приложений"), true)
         val what = when (settings.simple.kind) {
             SimpleKind.ONLY -> "Только"
             SimpleKind.BLOCK -> "Блок"
             SimpleKind.EXCEPT -> "Кроме"
         }
-        return RoutingSummary("$what ${plural(n, "сайт", "сайта", "сайтов")}", true)
+        return RoutingSummary("$what ${plural(n, "сайт", "сайта", "сайтов")}" + if (apps > 0) ", ${plural(apps, "приложение", "приложения", "приложений")}" else "", true)
     }
     return RoutingSummary("${settings.name} · ${plural(config.rules.size, "правило", "правила", "правил")}", true)
 }
@@ -481,7 +502,17 @@ fun sanitizeRouting(input: JsonElement?): RoutingSettings? {
         if (sites.length > MAX_ROUTING_TEXT) return null
         val parsed = parseSites(sites)
         if (parsed.errors.isNotEmpty() || parsed.sites.size > MAX_ROUTING_RULES) return null
-        simple = SimpleRouting(kind, sites)
+        val apps = LinkedHashSet<String>()
+        if (sm.containsKey("apps")) {
+            val arr = sm["apps"] as? JsonArray ?: return null
+            if (arr.size > MAX_SIMPLE_APPS) return null
+            for (item in arr) {
+                val pkg = item.str() ?: return null
+                if (!validPackage(pkg)) return null
+                apps += pkg
+            }
+        }
+        simple = SimpleRouting(kind, sites, apps.toList())
     }
     val lists = HashMap<RouteAction, String>()
     var simpleTotal = 0
