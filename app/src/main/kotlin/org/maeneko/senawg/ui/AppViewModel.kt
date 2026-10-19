@@ -55,15 +55,9 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
         if (state.value.activeId != null) connect(id) else graph.settings.update { it.copy(lastTunnelId = id) }
     }
 
-    fun remove(id: String) {
-        try {
-            graph.removeTunnel(id)
-        } catch (e: Exception) {
-            _messages.tryEmit(e.message ?: "Не удалось удалить")
-        }
-    }
+    fun remove(id: String) = run { graph.removeTunnel(id) }
 
-    fun import(text: String, name: String? = null): ImportResult = graph.importLink(text, name).also {
+    suspend fun import(text: String, name: String? = null): ImportResult = graph.importLink(text, name).also {
         if (it is ImportResult.Ok) graph.settings.update { s -> s.copy(lastTunnelId = it.tunnel.id) }
     }
 

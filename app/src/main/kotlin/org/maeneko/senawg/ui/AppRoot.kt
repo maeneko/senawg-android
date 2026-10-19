@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -52,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.R
 import org.maeneko.senawg.core.config.Tunnel
@@ -210,7 +212,8 @@ private fun TopBar(view: View, version: String, onAdd: () -> Unit) {
 }
 
 @Composable
-private fun AddServerDialog(onClose: () -> Unit, onAdd: (String, String?) -> ImportResult) {
+private fun AddServerDialog(onClose: () -> Unit, onAdd: suspend (String, String?) -> ImportResult) {
+    val scope = rememberCoroutineScope()
     var link by rememberSaveable { mutableStateOf("") }
     var fileName by rememberSaveable { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -221,9 +224,11 @@ private fun AddServerDialog(onClose: () -> Unit, onAdd: (String, String?) -> Imp
         actions = {
             SenButton("Отмена", onClose, variant = BtnVariant.Tonal)
             SenButton("Добавить", {
-                when (val r = onAdd(link, fileName)) {
-                    is ImportResult.Ok -> onClose()
-                    is ImportResult.Failed -> error = r.error
+                scope.launch {
+                    when (val r = onAdd(link, fileName)) {
+                        is ImportResult.Ok -> onClose()
+                        is ImportResult.Failed -> error = r.error
+                    }
                 }
             }, icon = SenIcon.Plus, enabled = valid)
         },

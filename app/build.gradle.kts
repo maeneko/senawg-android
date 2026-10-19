@@ -64,6 +64,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     testImplementation("junit:junit:4.13.2")
+    // Ed25519 and X25519 on the JVM for the unit tests; the app itself takes them from the Go engine.
+    testImplementation("org.bouncycastle:bcprov-jdk18on:1.80")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2")
 
     // engine.aar собирается scripts/build-engine.sh (gomobile bind).

@@ -11,6 +11,7 @@ import javax.crypto.spec.GCMParameterSpec
 import kotlinx.serialization.builtins.MapSerializer
 import kotlinx.serialization.builtins.serializer
 import org.maeneko.senawg.core.config.TunnelSecrets
+import org.maeneko.senawg.core.sen.SenSecrets
 
 /** Encrypts the secrets file. The key never leaves the Android Keystore. */
 interface SecretCipher {
@@ -50,7 +51,7 @@ class KeystoreCipher(private val alias: String = "senawg-secrets") : SecretCiphe
  * Private and preshared keys of the tunnels (and, later, the Ed25519 seeds of master keys), by id. One encrypted
  * file; a file that cannot be decrypted (the Keystore key is gone) reads as empty, and the tunnels ask to be imported again.
  */
-class SecretStore(private val file: File, private val cipher: SecretCipher) {
+class SecretStore(private val file: File, private val cipher: SecretCipher) : SenSecrets {
     private val serializer = MapSerializer(String.serializer(), TunnelSecrets.serializer())
     private var cache: Map<String, TunnelSecrets>? = null
 
@@ -74,13 +75,13 @@ class SecretStore(private val file: File, private val cipher: SecretCipher) {
         cache = map
     }
 
-    fun get(id: String): TunnelSecrets? = load()[id]
+    override fun get(id: String): TunnelSecrets? = load()[id]
 
     @Synchronized
-    fun put(id: String, secrets: TunnelSecrets) = save(load() + (id to secrets))
+    override fun put(id: String, secrets: TunnelSecrets) = save(load() + (id to secrets))
 
     @Synchronized
-    fun remove(id: String) {
+    override fun remove(id: String) {
         val current = load()
         if (id in current) save(current - id)
     }

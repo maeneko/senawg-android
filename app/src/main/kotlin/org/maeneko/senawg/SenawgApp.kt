@@ -1,29 +1,46 @@
 package org.maeneko.senawg
 
 import android.app.Application
-import android.net.VpnService
+import android.os.Build
+import android.provider.Settings
 import java.io.File
+import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.maeneko.senawg.core.config.Tunnel
-import org.maeneko.senawg.core.config.VpnLinkError
+import org.maeneko.senawg.core.config.toHex
 import org.maeneko.senawg.core.config.detectAwgVersion
 import org.maeneko.senawg.core.config.parseImport
 import org.maeneko.senawg.core.log.LogStore
 import org.maeneko.senawg.core.settings.resolveDns
+import org.maeneko.senawg.core.sen.KeyBindings
+import org.maeneko.senawg.core.sen.MasterKeyPreview
+import org.maeneko.senawg.core.sen.SenClient
+import org.maeneko.senawg.core.sen.SenHost
+import org.maeneko.senawg.core.sen.SenManager
+import org.maeneko.senawg.core.sen.TunnelControl
+import org.maeneko.senawg.core.sen.isSenLink
+import org.maeneko.senawg.core.sen.sha256
+import org.maeneko.senawg.core.tunnel.TunnelHooks
 import org.maeneko.senawg.core.tunnel.TunnelManager
+import org.maeneko.senawg.data.FileSubscriptionStore
 import org.maeneko.senawg.data.KeystoreCipher
 import org.maeneko.senawg.data.SecretStore
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.TunnelStore
+import org.maeneko.senawg.vpn.EngineCrypto
 import org.maeneko.senawg.vpn.EngineLog
+import org.maeneko.senawg.vpn.HttpSenTransport
 import org.maeneko.senawg.vpn.NetworkMonitor
 import org.maeneko.senawg.vpn.ServiceBackend
 import org.maeneko.senawg.vpn.probeTunnel
 
 sealed interface ImportResult {
-    data class Ok(val tunnel: Tunnel) : ImportResult
+    /** [bindings]: only for a master key, and only when its server could say how many device slots are taken. */
+    data class Ok(val tunnel: Tunnel, val bindings: KeyBindings? = null) : ImportResult
     data class Failed(val error: String) : ImportResult
 }
 
@@ -47,6 +64,7 @@ class Graph(app: Application) {
     val tunnels = TunnelStore(app.filesDir, secrets)
     val network = NetworkMonitor(app).also { it.start() }
     private val backend = ServiceBackend(app, network)
+    private val subscriptions = FileSubscriptionStore(app.filesDir)
 
     val manager: TunnelManager = TunnelManager(
         scope = scope,
@@ -59,18 +77,63 @@ class Graph(app: Application) {
             probeTunnel(stats, active?.allowedIps.orEmpty(), active?.let { resolveDns(it.dns, settings.current()).firstOrNull() })
         },
         settings = settings::current,
+        hooks = TunnelHooks(beforeConnect = { sen.beforeConnect(it) }, onStale = { sen.onStale(it) }),
     )
 
-    fun importLink(link: String, name: String? = null): ImportResult = try {
-        val parsed = parseImport(link, name)
-        val tunnel = tunnels.add(parsed)
-        log.info("Добавлен сервер «${tunnel.name}» (${tunnel.endpoint}, ${detectAwgVersion(tunnel.awg).label})")
-        manager.refresh()
-        ImportResult.Ok(tunnel)
-    } catch (e: VpnLinkError) {
-        ImportResult.Failed(e.message ?: "Не удалось разобрать ссылку")
+    /** The master keys (sen://). Their requests leave by the physical network, around the tunnel. */
+    val sen: SenManager = SenManager(
+        scope,
+        SenHost(
+            request = SenClient(HttpSenTransport { network.best() }, EngineCrypto)::request,
+            crypto = EngineCrypto,
+            subs = subscriptions,
+            tunnels = tunnels,
+            secrets = secrets,
+            control = object : TunnelControl {
+                override fun isActive(id: String) = manager.isActive(id)
+                override suspend fun connect(id: String) = manager.connect(id)
+                override suspend fun disconnect(id: String) = manager.disconnect(id)
+                override suspend fun reconnect() = manager.reconnect()
+                override fun forget(id: String) = manager.forget(id)
+            },
+            log = log,
+            version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "0",
+            deviceId = { signPub -> deviceId(app, signPub) },
+            deviceName = { Build.MODEL.trim().take(64).ifEmpty { "Android" } },
+        ),
+    ).also { it.start() }
+
+    init {
+        // The tunnel list changes under a master key's refresh; the screens read it through the tunnel manager.
+        scope.launch { sen.state.collect { manager.refresh() } }
+    }
+
+    suspend fun importLink(link: String, name: String? = null): ImportResult = try {
+        if (isSenLink(link)) {
+            val key = sen.import(link)
+            manager.refresh()
+            ImportResult.Ok(key.tunnel, key.bindings)
+        } else {
+            val parsed = parseImport(link, name)
+            val tunnel = tunnels.add(parsed)
+            log.info("Добавлен сервер «${tunnel.name}» (${tunnel.endpoint}, ${detectAwgVersion(tunnel.awg).label})")
+            manager.refresh()
+            ImportResult.Ok(tunnel)
+        }
+    } catch (e: CancellationException) {
+        throw e
     } catch (e: Exception) {
         ImportResult.Failed(e.message ?: "Не удалось сохранить туннель")
+    }
+
+    /** How many slots of a pasted master key are taken; null for anything else, or when the server cannot say. */
+    suspend fun peekKey(link: String): KeyBindings? = if (isSenLink(link)) sen.peek(link) else null
+
+    /** What a pasted link is, before it is saved: a master key says only its name and address. */
+    fun previewKey(link: String): MasterKeyPreview? = try {
+        if (isSenLink(link)) sen.preview(link) else null
+    } catch (_: Exception) {
+        null
     }
 
     suspend fun connect(id: String) {
@@ -91,11 +154,27 @@ class Graph(app: Application) {
         runCatching { manager.connect(id) }.onFailure { log.warn("Не удалось подключиться автоматически: ${it.message}") }
     }
 
-    fun removeTunnel(id: String) {
+    suspend fun removeTunnel(id: String) {
         check(!manager.isActive(id)) { "Сначала отключите туннель" }
-        val name = tunnels.tunnels().find { it.id == id }?.name
+        val tunnel = tunnels.tunnels().find { it.id == id }
+        // A card of a master key cannot be told apart from the key: the next refresh would bring it back.
+        tunnel?.source?.let { return sen.removeSubscription(it.subId) }
         tunnels.remove(id)
-        log.info("Удалён сервер «${name ?: id}»")
+        log.info("Удалён сервер «${tunnel?.name ?: id}»")
         manager.forget(id)
     }
+}
+
+/**
+ * The id under which this phone registers with a master key. It survives a reinstall (ANDROID_ID stays with the
+ * signing key), so the server takes a repeat for the same device instead of spending another slot, and it is hashed
+ * with the key's own signing key, so it means nothing outside that one server.
+ */
+private fun deviceId(app: Application, signPub: ByteArray): String {
+    val androidId = Settings.Secure.getString(app.contentResolver, Settings.Secure.ANDROID_ID)?.takeIf { it.isNotEmpty() && it != "9774d56d682e549c" }
+    val base = androidId ?: File(app.filesDir, "device.id").let { f ->
+        runCatching { f.readText().trim() }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: UUID.randomUUID().toString().also { runCatching { f.writeText(it) } }
+    }
+    return sha256("senawg:$base:${signPub.toHex()}".toByteArray(Charsets.UTF_8)).toHex().take(32)
 }

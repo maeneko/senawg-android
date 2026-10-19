@@ -1,4 +1,1461 @@
 {
+  "sen": {
+    "seedHex": "0505050505050505050505050505050505050505050505050505050505050505",
+    "signPubHex": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+    "links": {
+      "plain": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNw",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "Семья",
+            "login": null
+          }
+        }
+      },
+      "tls": {
+        "input": "sen://AQEBBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8TMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzMzCtCh0LXQvNGM0Y9i3Osc",
+        "result": {
+          "ok": {
+            "tls": true,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": "3333333333333333333333333333333333333333333333333333333333333333",
+            "name": "Семья",
+            "login": null
+          }
+        }
+      },
+      "threeAddrs": {
+        "input": "sen://AQADBMsAcQecuwYgAQ24AAAAAAAAAAAAAAABAbtEEGtleXMuZXhhbXBsZS5jb20g-xERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLk_zug",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              },
+              {
+                "host": "2001:db8::1",
+                "port": 443
+              },
+              {
+                "host": "keys.example.com",
+                "port": 8443
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "Семья",
+            "login": null
+          }
+        }
+      },
+      "v6Folding": {
+        "input": "sen://AQADBgAAAAAAAAAAAAAAAAAAAAEAAQYgAQAAAAAAAQAAAAAAAAACAAIGAAEAAgADAAQABQAGAAcACAADEREREREREREREREREREREW56HN0psLeP0Tr0xVmP7_TvKpcWbjym8uT7_M2AUFvxCtCh0LXQvNGM0Y_FoMPp",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "::1",
+                "port": 1
+              },
+              {
+                "host": "2001:0:0:1::2",
+                "port": 2
+              },
+              {
+                "host": "1:2:3:4:5:6:7:8",
+                "port": 3
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "Семья",
+            "login": null
+          }
+        }
+      },
+      "emptyName": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QAC3NA8",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "",
+            "login": null
+          }
+        }
+      },
+      "longestName": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8UB4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4i-Zcrg",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "login": null
+          }
+        }
+      },
+      "withLogin": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNw#ma7_3f9a1c",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "Семья",
+            "login": "ma7_3f9a1c"
+          }
+        }
+      },
+      "withToken": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNw#ma7_3f9a1c.7K3MQX9P2HWDR4TN",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "Семья",
+            "login": "ma7_3f9a1c.7K3MQX9P2HWDR4TN"
+          }
+        }
+      },
+      "emptyLogin": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNw#",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "Семья",
+            "login": null
+          }
+        }
+      },
+      "spacedAndUpper": {
+        "input": "  SEN://AQABBMsAcQecuxER\nERERERERERERERER\nERFuehzdKbC3j9E6\n9MVZj-_07yqXFm48\npvLk-_zNgFBb8QrQ\nodC10LzRjNGPLbTB\nNw  ",
+        "result": {
+          "ok": {
+            "tls": false,
+            "addrs": [
+              {
+                "host": "203.0.113.7",
+                "port": 40123
+              }
+            ],
+            "secret": "11111111111111111111111111111111",
+            "signPub": "6e7a1cdd29b0b78fd13af4c5598feff4ef2a97166e3ca6f2e4fbfccd80505bf1",
+            "tlsPin": null,
+            "name": "Семья",
+            "login": null
+          }
+        }
+      },
+      "badLoginChars": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNw#bad login!",
+        "result": {
+          "error": "Неверный логин после # в ссылке"
+        }
+      },
+      "badCrc": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNg",
+        "result": {
+          "error": "Ссылка повреждена: не сошлась контрольная сумма"
+        }
+      },
+      "noPrefix": {
+        "input": "vpn://AAAA",
+        "result": {
+          "error": "Ссылка должна начинаться с sen://"
+        }
+      },
+      "badChars": {
+        "input": "sen://!!!!",
+        "result": {
+          "error": "Ссылка повреждена: недопустимые символы"
+        }
+      },
+      "tooShort": {
+        "input": "sen://AAAA",
+        "result": {
+          "error": "Ссылка слишком короткая"
+        }
+      },
+      "unknownVersion": {
+        "input": "sen://AgABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPicpD8g",
+        "result": {
+          "error": "Неизвестная версия ссылки: 2. Обновите SenAWG"
+        }
+      },
+      "unknownFlags": {
+        "input": "sen://AQIBBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGP58_xcw",
+        "result": {
+          "error": "Неизвестные флаги ссылки. Обновите SenAWG"
+        }
+      },
+      "zeroAddrs": {
+        "input": "sen://AQAAEREREREREREREREREREREW56HN0psLeP0Tr0xVmP7_TvKpcWbjym8uT7_M2AUFvxCtCh0LXQvNGM0Y8oSAx8",
+        "result": {
+          "error": "Неверное число адресов"
+        }
+      },
+      "fourAddrs": {
+        "input": "sen://AQAEBAEBAQEAAQQBAQECAAIEAQEBAwADBAEBAQQABBERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPDZV8oA",
+        "result": {
+          "error": "Неверное число адресов"
+        }
+      },
+      "portZero": {
+        "input": "sen://AQABBAEBAQEAABERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPtKZzHQ",
+        "result": {
+          "error": "Порт 0"
+        }
+      },
+      "emptyDomain": {
+        "input": "sen://AQABRAAAUBERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPmgPI-A",
+        "result": {
+          "error": "Пустой домен"
+        }
+      },
+      "badDomain": {
+        "input": "sen://AQABRAtiYWQgZG9tYWluIQBQEREREREREREREREREREREW56HN0psLeP0Tr0xVmP7_TvKpcWbjym8uT7_M2AUFvxCtCh0LXQvNGM0Y_Tfgq6",
+        "result": {
+          "error": "Неверный домен"
+        }
+      },
+      "unknownAddrType": {
+        "input": "sen://AQABBQECAwQAUBERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPYkyA4A",
+        "result": {
+          "error": "Неизвестный тип адреса: 5"
+        }
+      },
+      "trailingBytes": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPAR2VztU",
+        "result": {
+          "error": "Лишние данные в конце ссылки"
+        }
+      },
+      "truncated": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdSlC2VA",
+        "result": {
+          "error": "Ссылка обрезана"
+        }
+      },
+      "nameTooLong": {
+        "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8UF4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4ePTQ0y8",
+        "result": {
+          "error": "Имя длиннее 64 байт"
+        }
+      }
+    },
+    "configs": {
+      "one": {
+        "input": {
+          "rev": "abc",
+          "rekey": false,
+          "endpoints": [
+            "203.0.113.7:40123"
+          ],
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "ok": {
+            "rev": "abc",
+            "rekey": false,
+            "endpoints": [
+              "203.0.113.7:40123"
+            ],
+            "servers": [
+              {
+                "id": 0,
+                "name": "VPN",
+                "endpoint": "203.0.113.7:47619",
+                "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "keepalive": "25",
+                "mtu": 1376,
+                "gen": "3.1",
+                "awg": {
+                  "Jc": "4",
+                  "Jmin": "40",
+                  "Jmax": "70",
+                  "S1": "0",
+                  "S2": "0",
+                  "H1": "1",
+                  "H2": "2",
+                  "H3": "3",
+                  "H4": "4",
+                  "I1": "<b 0xf6ab>"
+                }
+              }
+            ]
+          }
+        },
+        "tunnels": [
+          {
+            "ok": {
+              "tunnel": {
+                "id": "",
+                "name": "Key · VPN",
+                "endpoint": "203.0.113.7:47619",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "mtu": 1376,
+                "allowedIps": [
+                  "0.0.0.0/0",
+                  "::/0"
+                ],
+                "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "keepalive": 25,
+                "awg": {
+                  "jc": 4,
+                  "jmin": 40,
+                  "jmax": 70,
+                  "s1": 0,
+                  "s2": 0,
+                  "h1": "1",
+                  "h2": "2",
+                  "h3": "3",
+                  "h4": "4",
+                  "extra": {
+                    "i1": "<b 0xf6ab>"
+                  }
+                }
+              },
+              "secrets": {
+                "privateKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "presharedKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+              }
+            }
+          }
+        ]
+      },
+      "two": {
+        "input": {
+          "rev": "def",
+          "rekey": true,
+          "endpoints": [
+            "a:1",
+            "bad endpoint",
+            "b:2",
+            "[2001:db8::1]:3",
+            "noport"
+          ],
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            },
+            {
+              "id": 3,
+              "name": "DE",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "",
+              "gen": "3.1",
+              "awg": {
+                "Jc": "3",
+                "S1": ""
+              }
+            }
+          ]
+        },
+        "result": {
+          "ok": {
+            "rev": "def",
+            "rekey": true,
+            "endpoints": [
+              "a:1",
+              "b:2",
+              "[2001:db8::1]:3"
+            ],
+            "servers": [
+              {
+                "id": 0,
+                "name": "VPN",
+                "endpoint": "203.0.113.7:47619",
+                "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "keepalive": "25",
+                "mtu": 1376,
+                "gen": "3.1",
+                "awg": {
+                  "Jc": "4",
+                  "Jmin": "40",
+                  "Jmax": "70",
+                  "S1": "0",
+                  "S2": "0",
+                  "H1": "1",
+                  "H2": "2",
+                  "H3": "3",
+                  "H4": "4",
+                  "I1": "<b 0xf6ab>"
+                }
+              },
+              {
+                "id": 3,
+                "name": "DE",
+                "endpoint": "203.0.113.7:47619",
+                "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "psk": "",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "keepalive": "",
+                "gen": "3.1",
+                "awg": {
+                  "Jc": "3"
+                }
+              }
+            ]
+          }
+        },
+        "tunnels": [
+          {
+            "ok": {
+              "tunnel": {
+                "id": "",
+                "name": "Key · VPN",
+                "endpoint": "203.0.113.7:47619",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "mtu": 1376,
+                "allowedIps": [
+                  "0.0.0.0/0",
+                  "::/0"
+                ],
+                "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "keepalive": 25,
+                "awg": {
+                  "jc": 4,
+                  "jmin": 40,
+                  "jmax": 70,
+                  "s1": 0,
+                  "s2": 0,
+                  "h1": "1",
+                  "h2": "2",
+                  "h3": "3",
+                  "h4": "4",
+                  "extra": {
+                    "i1": "<b 0xf6ab>"
+                  }
+                }
+              },
+              "secrets": {
+                "privateKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "presharedKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+              }
+            }
+          },
+          {
+            "ok": {
+              "tunnel": {
+                "id": "",
+                "name": "Key · DE",
+                "endpoint": "203.0.113.7:47619",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "allowedIps": [
+                  "0.0.0.0/0",
+                  "::/0"
+                ],
+                "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "awg": {
+                  "jc": 3,
+                  "jmin": 0,
+                  "jmax": 0,
+                  "s1": 0,
+                  "s2": 0,
+                  "h1": "1",
+                  "h2": "2",
+                  "h3": "3",
+                  "h4": "4",
+                  "extra": {}
+                }
+              },
+              "secrets": {
+                "privateKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+              }
+            }
+          }
+        ]
+      },
+      "defaults": {
+        "input": {
+          "rev": "x",
+          "servers": [
+            {
+              "endpoint": "h:1",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "address": "10.0.0.2/32",
+              "id": "seven"
+            }
+          ]
+        },
+        "result": {
+          "ok": {
+            "rev": "x",
+            "rekey": false,
+            "endpoints": [],
+            "servers": [
+              {
+                "id": 0,
+                "name": "AmneziaWG",
+                "endpoint": "h:1",
+                "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "psk": "",
+                "address": "10.0.0.2/32",
+                "dns": [],
+                "keepalive": "",
+                "gen": "2",
+                "awg": {}
+              }
+            ]
+          }
+        },
+        "tunnels": [
+          {
+            "ok": {
+              "tunnel": {
+                "id": "",
+                "name": "Key · AmneziaWG",
+                "endpoint": "h:1",
+                "address": "10.0.0.2/32",
+                "dns": [],
+                "allowedIps": [
+                  "0.0.0.0/0",
+                  "::/0"
+                ],
+                "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "awg": {
+                  "jc": 0,
+                  "jmin": 0,
+                  "jmax": 0,
+                  "s1": 0,
+                  "s2": 0,
+                  "h1": "1",
+                  "h2": "2",
+                  "h3": "3",
+                  "h4": "4",
+                  "extra": {}
+                }
+              },
+              "secrets": {
+                "privateKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM="
+              }
+            }
+          }
+        ]
+      },
+      "noRev": {
+        "input": {
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: rev"
+        },
+        "tunnels": []
+      },
+      "emptyRev": {
+        "input": {
+          "rev": "",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: rev"
+        },
+        "tunnels": []
+      },
+      "noServers": {
+        "input": {
+          "rev": "a"
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: servers"
+        },
+        "tunnels": []
+      },
+      "notObject": {
+        "input": "nope",
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: нет config"
+        },
+        "tunnels": []
+      },
+      "nullConfig": {
+        "input": null,
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: нет config"
+        },
+        "tunnels": []
+      },
+      "duplicateIds": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            },
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: повторяющиеся id серверов"
+        },
+        "tunnels": []
+      },
+      "newlineInName": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "a\nb",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "ok": {
+            "rev": "a",
+            "rekey": false,
+            "endpoints": [],
+            "servers": [
+              {
+                "id": 0,
+                "name": "AmneziaWG",
+                "endpoint": "203.0.113.7:47619",
+                "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "keepalive": "25",
+                "mtu": 1376,
+                "gen": "3.1",
+                "awg": {
+                  "Jc": "4",
+                  "Jmin": "40",
+                  "Jmax": "70",
+                  "S1": "0",
+                  "S2": "0",
+                  "H1": "1",
+                  "H2": "2",
+                  "H3": "3",
+                  "H4": "4",
+                  "I1": "<b 0xf6ab>"
+                }
+              }
+            ]
+          }
+        },
+        "tunnels": [
+          {
+            "ok": {
+              "tunnel": {
+                "id": "",
+                "name": "Key · AmneziaWG",
+                "endpoint": "203.0.113.7:47619",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "mtu": 1376,
+                "allowedIps": [
+                  "0.0.0.0/0",
+                  "::/0"
+                ],
+                "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "keepalive": 25,
+                "awg": {
+                  "jc": 4,
+                  "jmin": 40,
+                  "jmax": 70,
+                  "s1": 0,
+                  "s2": 0,
+                  "h1": "1",
+                  "h2": "2",
+                  "h3": "3",
+                  "h4": "4",
+                  "extra": {
+                    "i1": "<b 0xf6ab>"
+                  }
+                }
+              },
+              "secrets": {
+                "privateKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "presharedKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+              }
+            }
+          }
+        ]
+      },
+      "newlineInEndpoint": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "h:1\nPostUp = x",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: servers[0].endpoint"
+        },
+        "tunnels": []
+      },
+      "missingAddress": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: servers[0].address"
+        },
+        "tunnels": []
+      },
+      "badAwgKey": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "bad key": "1"
+              }
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: servers[0].awg.bad key"
+        },
+        "tunnels": []
+      },
+      "badAwgValue": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": 4
+              }
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: servers[0].awg.Jc"
+        },
+        "tunnels": []
+      },
+      "awgNotObject": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": []
+            }
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: servers[0].awg"
+        },
+        "tunnels": []
+      },
+      "badDnsDropped": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "",
+                5,
+                "a\nb"
+              ],
+              "keepalive": "25",
+              "mtu": 1376,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "ok": {
+            "rev": "a",
+            "rekey": false,
+            "endpoints": [],
+            "servers": [
+              {
+                "id": 0,
+                "name": "VPN",
+                "endpoint": "203.0.113.7:47619",
+                "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1"
+                ],
+                "keepalive": "25",
+                "mtu": 1376,
+                "gen": "3.1",
+                "awg": {
+                  "Jc": "4",
+                  "Jmin": "40",
+                  "Jmax": "70",
+                  "S1": "0",
+                  "S2": "0",
+                  "H1": "1",
+                  "H2": "2",
+                  "H3": "3",
+                  "H4": "4",
+                  "I1": "<b 0xf6ab>"
+                }
+              }
+            ]
+          }
+        },
+        "tunnels": [
+          {
+            "ok": {
+              "tunnel": {
+                "id": "",
+                "name": "Key · VPN",
+                "endpoint": "203.0.113.7:47619",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1"
+                ],
+                "mtu": 1376,
+                "allowedIps": [
+                  "0.0.0.0/0",
+                  "::/0"
+                ],
+                "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "keepalive": 25,
+                "awg": {
+                  "jc": 4,
+                  "jmin": 40,
+                  "jmax": 70,
+                  "s1": 0,
+                  "s2": 0,
+                  "h1": "1",
+                  "h2": "2",
+                  "h3": "3",
+                  "h4": "4",
+                  "extra": {
+                    "i1": "<b 0xf6ab>"
+                  }
+                }
+              },
+              "secrets": {
+                "privateKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "presharedKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+              }
+            }
+          }
+        ]
+      },
+      "zeroMtu": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            {
+              "id": 0,
+              "name": "VPN",
+              "endpoint": "203.0.113.7:47619",
+              "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+              "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+              "address": "10.9.0.5/32",
+              "dns": [
+                "1.1.1.1",
+                "1.0.0.1"
+              ],
+              "keepalive": "25",
+              "mtu": 0,
+              "gen": "3.1",
+              "awg": {
+                "Jc": "4",
+                "Jmin": "40",
+                "Jmax": "70",
+                "S1": "0",
+                "S2": "0",
+                "H1": "1",
+                "H2": "2",
+                "H3": "3",
+                "H4": "4",
+                "I1": "<b 0xf6ab>"
+              }
+            }
+          ]
+        },
+        "result": {
+          "ok": {
+            "rev": "a",
+            "rekey": false,
+            "endpoints": [],
+            "servers": [
+              {
+                "id": 0,
+                "name": "VPN",
+                "endpoint": "203.0.113.7:47619",
+                "server_pub": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "psk": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "keepalive": "25",
+                "gen": "3.1",
+                "awg": {
+                  "Jc": "4",
+                  "Jmin": "40",
+                  "Jmax": "70",
+                  "S1": "0",
+                  "S2": "0",
+                  "H1": "1",
+                  "H2": "2",
+                  "H3": "3",
+                  "H4": "4",
+                  "I1": "<b 0xf6ab>"
+                }
+              }
+            ]
+          }
+        },
+        "tunnels": [
+          {
+            "ok": {
+              "tunnel": {
+                "id": "",
+                "name": "Key · VPN",
+                "endpoint": "203.0.113.7:47619",
+                "address": "10.9.0.5/32",
+                "dns": [
+                  "1.1.1.1",
+                  "1.0.0.1"
+                ],
+                "allowedIps": [
+                  "0.0.0.0/0",
+                  "::/0"
+                ],
+                "peerPublicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+                "keepalive": 25,
+                "awg": {
+                  "jc": 4,
+                  "jmin": 40,
+                  "jmax": 70,
+                  "s1": 0,
+                  "s2": 0,
+                  "h1": "1",
+                  "h2": "2",
+                  "h3": "3",
+                  "h4": "4",
+                  "extra": {
+                    "i1": "<b 0xf6ab>"
+                  }
+                }
+              },
+              "secrets": {
+                "privateKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+                "presharedKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ="
+              }
+            }
+          }
+        ]
+      },
+      "serverNotObject": {
+        "input": {
+          "rev": "a",
+          "servers": [
+            1
+          ]
+        },
+        "result": {
+          "error": "Сервер подписки прислал неверные данные: servers[0]"
+        },
+        "tunnels": []
+      }
+    },
+    "signatures": [
+      {
+        "method": "GET",
+        "path": "/sub/v1/config",
+        "ts": 1700000000,
+        "body": "",
+        "message": "GET\n/sub/v1/config\n1700000000\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "sig": "mWbUliv-iA-eE5ufLy6RtOafYfsxv3LvusG28klx4A_Gv3IOgxZskkDK7_t8BfKwk5fvYdGWQ7k-BAYqx95zCw"
+      },
+      {
+        "method": "post",
+        "path": "/sub/v1/rekey",
+        "ts": 1700000001,
+        "body": "{\"pub_key\":\"abc\"}",
+        "message": "POST\n/sub/v1/rekey\n1700000001\na1eeacdd2444f151f33d6648dfd1aa259de00a9922f2ef5fc51a06eb99211e89",
+        "sig": "P4jlS125Dl1NdAvQdWOBW0C9fGeotP_6L_QAjGvmQ-78JYBwOcWE2b_GuUv9jUgN96_UmDkI6Sd0SRPBTn7ECQ"
+      },
+      {
+        "method": "DELETE",
+        "path": "/sub/v1/device",
+        "ts": 1700000002,
+        "body": "",
+        "message": "DELETE\n/sub/v1/device\n1700000002\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "sig": "d5HbHBRKxxM4235wNxS5w_6U7lzvkLXOCwUQO-KYxk9WwE6lfXZQsEMnuPfLAlF7RWZ3Dc-WLatEJl4we6MaBA"
+      },
+      {
+        "method": "POST",
+        "path": "/sub/v1/register",
+        "ts": 1700000003,
+        "body": "{\"имя\":\"Семья\"}",
+        "message": "POST\n/sub/v1/register\n1700000003\nbb44d74e3875d553f8b14c626961641ec7b802378920b3544baaadbce6fcb5e7",
+        "sig": "qJJ_ID1CKoPnc-Q7aJzyVTNEmlM5qazgKQoHuNvVcY_EnYjtcKWeXAwrDNlzzE2TaxqHxKLjDtYcwLZk8OJlBg"
+      }
+    ],
+    "responses": {
+      "valid": {
+        "body": "{\"ts\":1700000000,\"device\":7,\"config\":{\"rev\":\"abc\"}}",
+        "sig": "yeWQaqBXWBKrq_SeFmwDV3jSAGxWZAkIIUjjcWHkKK50I5CN36yxCQ1Z1fC3lgANGgM2FdgdeQqabry2YQsyCw",
+        "valid": true
+      },
+      "validUnicode": {
+        "body": "{\"name\":\"Семья\"}",
+        "sig": "oxwMGXqlB-DHOJy2GV1bDaMWXzT39BtbrMgA_A653sz5RINOApEtBYDRgwbR8FOLj-1i-8uI-vsCcn_4kQubDg",
+        "valid": true
+      },
+      "tampered": {
+        "body": "{\"ts\":1700000000,\"device\":7,\"config\":{\"rev\":\"abd\"}}",
+        "sig": "yeWQaqBXWBKrq_SeFmwDV3jSAGxWZAkIIUjjcWHkKK50I5CN36yxCQ1Z1fC3lgANGgM2FdgdeQqabry2YQsyCw",
+        "valid": false
+      },
+      "otherKey": {
+        "body": "{\"ts\":1700000000,\"device\":7,\"config\":{\"rev\":\"abc\"}}",
+        "sig": "zE7qLkaloGOQUXOsFNsSbwRZKSomphbkVrVdPXFmXNq1kyRbkZgkcz0QMNJ5wYpf2C7I4O4eLswh3v1on8nKCg",
+        "valid": false
+      },
+      "sigNotString": {
+        "body": "{\"ts\":1700000000,\"device\":7,\"config\":{\"rev\":\"abc\"}}",
+        "sig": 5,
+        "valid": false
+      },
+      "bodyNotString": {
+        "body": {
+          "a": 1
+        },
+        "sig": "HGiPeRT4LlE25TRw06NHV3bvJ7H-3o8sWW2h8_VkBaEezQiXbWxZtef1h73J8F6CmotxvOCQT0oRclid6Au2Dg",
+        "valid": false
+      },
+      "sigGarbage": {
+        "body": "{\"ts\":1700000000,\"device\":7,\"config\":{\"rev\":\"abc\"}}",
+        "sig": "!!!",
+        "valid": false
+      },
+      "sigShort": {
+        "body": "{\"ts\":1700000000,\"device\":7,\"config\":{\"rev\":\"abc\"}}",
+        "sig": "AAAA",
+        "valid": false
+      }
+    },
+    "accounts": [
+      {
+        "login": "ma7_3f9a1c",
+        "name": "ma7_3f9a1c",
+        "token": false
+      },
+      {
+        "login": "ma7_3f9a1c.7K3MQX9P2HWDR4TN",
+        "name": "ma7_3f9a1c",
+        "token": true
+      },
+      {
+        "login": ".x",
+        "name": ".x",
+        "token": false
+      },
+      {
+        "login": "a.b.c",
+        "name": "a",
+        "token": true
+      },
+      {
+        "login": "",
+        "name": "",
+        "token": false
+      }
+    ]
+  },
   "confs": {
     "wireguard": {
       "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",

@@ -34,7 +34,8 @@ class ImportTest {
     @Test
     fun messagesAreTheDesktops() {
         assertEquals("Ссылка должна начинаться с vpn://", assertThrows(VpnLinkError::class.java) { parseImport("hello") }.message)
-        assertTrue(assertThrows(VpnLinkError::class.java) { parseImport("sen://AAAA") }.message!!.contains("sen://"))
+        // A master key is not a tunnel: it goes through the SenManager, and the plain import refuses it.
+        assertThrows(VpnLinkError::class.java) { parseImport("sen://AAAA") }
         assertEquals("В конфиге нет секций [Interface] и [Peer]", assertThrows(VpnLinkError::class.java) { parseImport("[Interface]\nAddress = 1.2.3.4/32") }.message)
     }
 }

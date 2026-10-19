@@ -28,6 +28,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -56,11 +58,12 @@ private enum class Phase { Input, Saving, Done, Leaving }
 
 /** First run: one field for the first key; «Далее» appears once the key parses. */
 @Composable
-fun WelcomeScreen(onImport: (String, String?) -> ImportResult, hold: (Boolean) -> Unit) {
+fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, hold: (Boolean) -> Unit) {
     var link by rememberSaveable { mutableStateOf("") }
     var fileName by rememberSaveable { mutableStateOf<String?>(null) }
     var phase by remember { mutableStateOf(Phase.Input) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    val scope = rememberCoroutineScope()
     val valid = remember(link, fileName) { previewOf(link, fileName) is ImportPreview.Ok }
 
     LaunchedEffect(phase) {
@@ -94,9 +97,11 @@ fun WelcomeScreen(onImport: (String, String?) -> ImportResult, hold: (Boolean) -
                         onClick = {
                             phase = Phase.Saving
                             hold(true) // the screen must outlive the moment the list stops being empty, or the note is never seen
-                            when (val r = onImport(link, fileName)) {
-                                is ImportResult.Ok -> phase = Phase.Done
-                                is ImportResult.Failed -> { saveError = r.error; phase = Phase.Input; hold(false) }
+                            scope.launch {
+                                when (val r = onImport(link, fileName)) {
+                                    is ImportResult.Ok -> phase = Phase.Done
+                                    is ImportResult.Failed -> { saveError = r.error; phase = Phase.Input; hold(false) }
+                                }
                             }
                         },
                         block = true,
