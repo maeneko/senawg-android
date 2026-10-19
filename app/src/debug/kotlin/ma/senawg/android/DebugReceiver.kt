@@ -24,6 +24,12 @@ class DebugReceiver : BroadcastReceiver() {
                         if (id == null) Log.e(TAG, "connect: no tunnels") else graph.connect(id)
                     }
                     "DISCONNECT" -> graph.disconnect()
+                    "CLIP" -> {
+                        context.getSystemService(android.content.ClipboardManager::class.java)
+                            .setPrimaryClip(android.content.ClipData.newPlainText("test", intent.getStringExtra("text").orEmpty()))
+                        Log.i(TAG, "clip set")
+                    }
+                    "UDPTEST" -> Log.i(TAG, "udptest: " + udpTest(intent.getStringExtra("host") ?: "10.0.2.2", intent.getIntExtra("port", 51900), intent.getBooleanExtra("protect", true)))
                     "REMOVE_ALL" -> graph.tunnels.tunnels().forEach { graph.removeTunnel(it.id) }
                 }
             } catch (e: Exception) {
@@ -34,6 +40,25 @@ class DebugReceiver : BroadcastReceiver() {
             s.states.values.forEach { Log.i(TAG, "  ${it.id.take(8)} ${it.status} err=${it.error} stats=${it.stats} since=${it.since}") }
             formatEntries(graph.log.list().takeLast(40)).lines().forEach { Log.i(TAG, "  | $it") }
             result.finish()
+        }
+    }
+
+    /** One UDP round trip from this app's own socket, optionally protected from the VPN, as the engine's is. */
+    private suspend fun udpTest(host: String, port: Int, protect: Boolean): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            java.net.DatagramSocket().use { socket ->
+                val vpn = ma.senawg.android.vpn.AwgVpnService.instance.value
+                val protected = if (protect && vpn != null) vpn.protect(socket) else false
+                socket.soTimeout = 3000
+                val out = "hello".toByteArray()
+                socket.send(java.net.DatagramPacket(out, out.size, java.net.InetAddress.getByName(host), port))
+                val buf = ByteArray(100)
+                val p = java.net.DatagramPacket(buf, buf.size)
+                socket.receive(p)
+                "protected=$protected reply=${String(buf, 0, p.length).trim()} from ${p.address}:${p.port} local=${socket.localAddress}:${socket.localPort}"
+            }
+        } catch (e: Exception) {
+            "protect=$protect FAILED ${e.javaClass.simpleName}: ${e.message}"
         }
     }
 

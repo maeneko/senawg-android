@@ -2,7 +2,9 @@ package mobile
 
 import (
 	"errors"
+	"fmt"
 	"strings"
+	"sync/atomic"
 
 	"github.com/amnezia-vpn/amneziawg-go/v3/conn"
 )
@@ -32,7 +34,13 @@ type protectBind struct {
 	conn.Bind
 	peek    socketPeeker
 	protect func(fd int) bool
+	// trace, when set, is told about the first packets that arrive after each Open: whether the server's answers
+	// reach the engine at all is the first question of every «handshake never completes».
+	trace func(string)
 }
+
+// traceFirst is how many packets per Open are reported.
+const traceFirst = 12
 
 func (b *protectBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 	fns, actual, err := b.Bind.Open(port)
@@ -48,6 +56,20 @@ func (b *protectBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 		if !b.protect(fd) {
 			_ = b.Bind.Close()
 			return nil, 0, errors.New("система не дала исключить сокет туннеля из VPN")
+		}
+	}
+	if b.trace != nil {
+		var seen atomic.Int32
+		for i, fn := range fns {
+			fn := fn
+			fns[i] = func(packets [][]byte, sizes []int, eps []conn.Endpoint) (int, error) {
+				n, err := fn(packets, sizes, eps)
+				for j := 0; j < n && seen.Load() < traceFirst; j++ {
+					seen.Add(1)
+					b.trace(fmt.Sprintf("пакет из сети: %d Б от %s", sizes[j], eps[j].DstToString()))
+				}
+				return n, err
+			}
 		}
 	}
 	return fns, actual, nil

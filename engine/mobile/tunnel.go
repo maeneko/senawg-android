@@ -54,6 +54,9 @@ func Start(tunFd int32, uapi string, verbose bool, cb Callbacks) (*Tunnel, error
 		return nil, errors.New("amneziawg-go: unexpected default bind")
 	}
 	bind := &protectBind{Bind: std, peek: std, protect: func(fd int) bool { return cb.Protect(int32(fd)) }}
+	if verbose {
+		bind.trace = func(line string) { cb.Log(0, line) }
+	}
 
 	dev := device.NewDevice(tdev, bind, logger)
 	// Mobile networks change the source address under a running tunnel; learning the peer's address from

@@ -9,7 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import ma.senawg.android.core.config.Tunnel
 import ma.senawg.android.core.config.VpnLinkError
 import ma.senawg.android.core.config.detectAwgVersion
-import ma.senawg.android.core.config.parseVpnLink
+import ma.senawg.android.core.config.parseImport
 import ma.senawg.android.core.log.LogStore
 import ma.senawg.android.core.settings.resolveDns
 import ma.senawg.android.core.tunnel.TunnelManager
@@ -62,7 +62,7 @@ class Graph(app: Application) {
     )
 
     fun importLink(link: String, name: String? = null): ImportResult = try {
-        val parsed = parseVpnLink(link, name)
+        val parsed = parseImport(link, name)
         val tunnel = tunnels.add(parsed)
         log.info("Добавлен сервер «${tunnel.name}» (${tunnel.endpoint}, ${detectAwgVersion(tunnel.awg).label})")
         manager.refresh()

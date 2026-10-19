@@ -115,3 +115,30 @@ class RepeatFilter(private val windowMs: Long = REPEAT_WINDOW_MS) {
         return out
     }
 }
+
+enum class LogFilter { ALL, APP, TUNNEL }
+
+fun filterLogs(entries: List<LogEntry>, filter: LogFilter): List<LogEntry> = when (filter) {
+    LogFilter.ALL -> entries
+    LogFilter.APP -> entries.filter { it.source == LogSource.APP }
+    LogFilter.TUNNEL -> entries.filter { it.source == LogSource.TUNNEL }
+}
+
+fun formatTime(ts: Long): String = SimpleDateFormat("HH:mm:ss", Locale.ROOT).format(Date(ts))
+
+/** The first entry of a run of identical ones and how many there were. */
+class LogRun(val entry: LogEntry, val count: Int)
+
+/** Consecutive entries with the same source, level and message become one run with a counter. */
+fun collapseRepeats(entries: List<LogEntry>): List<LogRun> {
+    val runs = ArrayList<LogRun>()
+    for (e in entries) {
+        val last = runs.lastOrNull()
+        if (last != null && last.entry.source == e.source && last.entry.level == e.level && last.entry.message == e.message) {
+            runs[runs.lastIndex] = LogRun(last.entry, last.count + 1)
+        } else {
+            runs += LogRun(e, 1)
+        }
+    }
+    return runs
+}
