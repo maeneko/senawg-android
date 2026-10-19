@@ -82,16 +82,16 @@ fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean
     ) {
         Box {
             Column(
-                Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = Role.Button, onClick = onToggle).padding(start = 20.dp, top = 8.dp, bottom = 8.dp, end = 88.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                Modifier.fillMaxWidth().heightIn(min = 72.dp).clickable(role = Role.Button, onClick = onToggle).padding(start = 24.dp, top = 14.dp, bottom = 14.dp, end = 96.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
             ) {
                 Text(tunnel.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 ServerSubline(tunnel, ping)
             }
-            SenIconImage(SenIcon.Chevron, Modifier.align(Alignment.CenterEnd).padding(end = 18.dp).rotate(turn), size = 22.dp, tint = MaterialTheme.sen.onSurfaceMuted)
+            SenIconImage(SenIcon.Chevron, Modifier.align(Alignment.CenterEnd).padding(end = 22.dp).rotate(turn), size = 22.dp, tint = MaterialTheme.sen.onSurfaceMuted)
             SenIconButton(
                 SenIcon.Pulse, if (canPing) "Проверить задержку" else "Задержку можно проверить, когда VPN подключён", onPing,
-                enabled = canPing, tint = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 46.dp).size(36.dp),
+                enabled = canPing, tint = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 54.dp).size(36.dp),
             )
         }
     }

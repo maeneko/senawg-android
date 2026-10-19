@@ -3,6 +3,7 @@ package org.maeneko.senawg.ui.screens
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -127,18 +128,22 @@ fun TunnelsScreen(
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Column(Modifier.fillMaxSize()) {
                 header()
-                Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    app.degraded?.let { Notice(it) }
-                    Box(Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(min = 320.dp), contentAlignment = Alignment.Center) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                            PowerRing(
-                                text = text,
-                                state = when { spinning -> RingState.Spinning; st.status == TunnelStatus.UP -> RingState.Up; else -> RingState.Idle },
-                                enabled = !app.busy,
-                                description = if (on) "Отключить ${tunnel.name}" else "Подключить ${tunnel.name}",
-                                onClick = onPower,
-                            )
-                            st.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                // The ring is centred in what is left under the header, as the desktop's hero is; a notice above it scrolls the page a little.
+                BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+                    val room = maxHeight
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        app.degraded?.let { Notice(it) }
+                        Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                                PowerRing(
+                                    text = text,
+                                    state = when { spinning -> RingState.Spinning; st.status == TunnelStatus.UP -> RingState.Up; else -> RingState.Idle },
+                                    enabled = !app.busy,
+                                    description = if (on) "Отключить ${tunnel.name}" else "Подключить ${tunnel.name}",
+                                    onClick = onPower,
+                                )
+                                st.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                            }
                         }
                     }
                 }
@@ -161,7 +166,7 @@ fun TunnelsScreen(
             UsageLine(usageItems(st, settings, nowMs)?.takeIf { !listOpen })
             ServerBar(
                 tunnel, expanded = listOpen, ping = ping.text, canPing = st.status == TunnelStatus.UP && !ping.busy,
-                onToggle = if (listOpen) onCloseList else onOpenList, onPing = onPing, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                onToggle = if (listOpen) onCloseList else onOpenList, onPing = onPing, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
             )
         }
     }
@@ -221,8 +226,8 @@ fun ServerSheet(
                     ) {
                         Box {
                             Column(
-                                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 56.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+                                Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 56.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
                             ) {
                                 Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 ServerSubline(t, tint = if (current) ink.copy(alpha = 0.8f) else MaterialTheme.sen.onSurfaceMuted)
