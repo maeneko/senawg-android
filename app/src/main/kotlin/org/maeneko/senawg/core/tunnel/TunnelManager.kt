@@ -19,6 +19,10 @@ import org.maeneko.senawg.core.settings.resolveDns
 
 const val POLL_MS = 1000L
 
+/** While the first handshake is awaited the tunnel is asked more often: it usually comes in well under a second, and the screen should not lag behind it. */
+const val FAST_POLL_MS = 150L
+const val FAST_POLL_WINDOW_MS = 10_000L
+
 /** Consecutive failed probes before the card says the tunnel carries nothing: one timeout is just a bad second. */
 const val RECHECK_FAILS = 2
 
@@ -289,7 +293,7 @@ class TunnelManager(
         pollJob = scope.launch {
             while (isActive) {
                 poll()
-                delay(POLL_MS)
+                delay(if (!hadHandshake && now() - connectedAt < FAST_POLL_WINDOW_MS) FAST_POLL_MS else POLL_MS)
             }
         }
     }

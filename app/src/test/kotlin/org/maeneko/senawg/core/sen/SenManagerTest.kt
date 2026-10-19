@@ -368,8 +368,20 @@ class SenManagerTest {
         val t = r.manager.import(r.server.link()).tunnel
         r.server.rev = "r2"
         r.server.serverNames = listOf("Франция")
+        r.clock += 2 * 60_000
         r.manager.beforeConnect(t.id)
         assertEquals("Франция", r.tunnels.tunnels.single().name)
+    }
+
+    @Test
+    fun beforeConnectDoesNotAskAKeyCheckedAMomentAgo() = runTest {
+        val r = rig()
+        val t = r.manager.import(r.server.link()).tunnel
+        r.server.rev = "r2"
+        r.server.serverNames = listOf("Франция")
+        r.clock += 30_000
+        r.manager.beforeConnect(t.id)
+        assertEquals("Германия", r.tunnels.tunnels.single().name)
     }
 
     @Test
@@ -377,6 +389,7 @@ class SenManagerTest {
         val r = rig()
         val t = r.manager.import(r.server.link()).tunnel
         r.server.down = true
+        r.clock += 2 * 60_000
         r.manager.beforeConnect(t.id)
         assertEquals(SubscriptionStatus.OFFLINE, r.sub.status)
     }

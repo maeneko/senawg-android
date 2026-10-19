@@ -37,6 +37,9 @@ private const val PEEK_MS = 4_000
 /** Before a connect the answer is worth having, but not worth keeping the person waiting for. */
 private const val BEFORE_CONNECT_MS = 5_000L
 
+/** A key that was checked this recently is not asked again before a connect: the settings it has are the server's. */
+private const val FRESH_MS = 60_000L
+
 /** A dead tunnel is fixed by fetching the settings, but not by hammering the server. */
 private const val STALE_RETRY_MS = 2 * 60_000L
 
@@ -483,6 +486,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
     suspend fun beforeConnect(tunnelId: String) {
         val sub = subscriptionOf(tunnelId) ?: return
         if (sub.status == SubscriptionStatus.REVOKED) return
+        if (sub.status == SubscriptionStatus.OK && host.now() - sub.checkedAt < FRESH_MS) return
         // The refresh goes on in the background past the wait: a rekey cut off halfway would lose the device its key.
         val work = scope.async { refresh(sub.id, force = true) }
         withTimeoutOrNull(BEFORE_CONNECT_MS) { work.await() }

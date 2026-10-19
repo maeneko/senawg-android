@@ -24,6 +24,7 @@ class DebugReceiver : BroadcastReceiver() {
                         if (id == null) Log.e(TAG, "connect: no tunnels") else graph.connect(id)
                     }
                     "DISCONNECT" -> graph.disconnect()
+                    "JOURNAL" -> graph.log.entries.value.takeLast(intent.getIntExtra("n", 12)).forEach { Log.i(TAG, "journal ${it.ts % 100000} ${it.message.take(110)}") }
                     "CLIP" -> {
                         context.getSystemService(android.content.ClipboardManager::class.java)
                             .setPrimaryClip(android.content.ClipData.newPlainText("test", intent.getStringExtra("text").orEmpty()))
