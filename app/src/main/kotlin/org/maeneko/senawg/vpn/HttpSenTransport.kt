@@ -44,9 +44,20 @@ class HttpSenTransport(private val network: () -> Network?) : SenTransport {
         val conn = java.util.concurrent.atomic.AtomicReference<HttpURLConnection?>()
         val pin = PinTrust(server.tlsPin)
         val work = async(Dispatchers.IO) {
+            fun attempt(net: Network?): RawResponse {
+                val c = open(server, addr, path, pin, net).also { conn.set(it) }
+                return exchange(c, method, headers, payload, timeoutMs)
+            }
             try {
-                val c = open(server, addr, path, pin).also { conn.set(it) }
-                exchange(c, method, headers, payload, timeoutMs)
+                val net = network()
+                try {
+                    attempt(net)
+                } catch (e: IOException) {
+                    // Another VPN that lets no app around it refuses the binding to the physical network. Then the request
+                    // goes where the system sends it — through that VPN, as for every other app.
+                    if (net == null || !bindingDenied(e)) throw e
+                    attempt(null)
+                }
             } catch (e: IOException) {
                 if (pin.mismatch) throw SenError(SenErrorCode.PIN_MISMATCH)
                 throw SenError(SenErrorCode.NETWORK, e.message ?: e.javaClass.simpleName)
@@ -61,10 +72,10 @@ class HttpSenTransport(private val network: () -> Network?) : SenTransport {
         }
     }
 
-    private fun open(server: SenServer, addr: SenAddr, path: String, pin: PinTrust): HttpURLConnection {
+    private fun open(server: SenServer, addr: SenAddr, path: String, pin: PinTrust, net: Network?): HttpURLConnection {
         val host = if (addr.host.contains(':')) "[${addr.host}]" else addr.host
         val url = URL("${if (server.tls) "https" else "http"}://$host:${addr.port}$path")
-        val conn = (network()?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
+        val conn = (net?.openConnection(url) ?: url.openConnection()) as HttpURLConnection
         if (conn is HttpsURLConnection) {
             val ctx = SSLContext.getInstance("TLS").apply { init(null, arrayOf(pin), SecureRandom()) }
             conn.sslSocketFactory = ctx.socketFactory
@@ -106,6 +117,9 @@ class HttpSenTransport(private val network: () -> Network?) : SenTransport {
         }
     }
 }
+
+/** «Binding socket to network 107 failed: EPERM (Operation not permitted)»: the system will not let this app leave by that network. */
+internal fun bindingDenied(e: IOException): Boolean = e.message.orEmpty().let { "Binding socket to network" in it && "EPERM" in it }
 
 /** Accepts exactly the certificate whose SPKI hashes to [pin]; with no pin (a plain-HTTP key) nothing is accepted. */
 private class PinTrust(private val pin: ByteArray?) : X509TrustManager {
