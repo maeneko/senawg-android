@@ -9,6 +9,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.toHex
@@ -55,7 +58,7 @@ class SenawgApp : Application() {
 }
 
 /** The app's long-lived objects: they outlive the screen, because the tunnel does. */
-class Graph(app: Application) {
+class Graph(private val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val log = LogStore()
     val engineLog = EngineLog(log)
@@ -92,7 +95,10 @@ class Graph(app: Application) {
             control = object : TunnelControl {
                 override fun isActive(id: String) = manager.isActive(id)
                 override suspend fun connect(id: String) = manager.connect(id)
-                override suspend fun disconnect(id: String) = manager.disconnect(id)
+                override suspend fun disconnect(id: String) {
+                    manager.disconnect(id)
+                    settings.update { it.copy(wantedUp = false) }
+                }
                 override suspend fun reconnect() = manager.reconnect()
                 override fun forget(id: String) = manager.forget(id)
             },
@@ -106,6 +112,11 @@ class Graph(app: Application) {
     init {
         // The tunnel list changes under a master key's refresh; the screens read it through the tunnel manager.
         scope.launch { sen.state.collect { manager.refresh() } }
+        // The background job runs while there is a key to refresh or a tunnel the system may take down.
+        scope.launch {
+            combine(sen.state.map { it.subscriptions.isNotEmpty() }, settings.flow.map { it.wantedUp }) { keys, up -> keys || up }
+                .distinctUntilChanged().collect { SenRefreshWorker.schedule(app, it) }
+        }
     }
 
     suspend fun importLink(link: String, name: String? = null): ImportResult = try {
@@ -138,12 +149,23 @@ class Graph(app: Application) {
 
     suspend fun connect(id: String) {
         settings.update { it.copy(lastTunnelId = id) }
-        manager.connect(id)
+        try {
+            manager.connect(id)
+        } catch (e: Exception) {
+            settings.update { it.copy(wantedUp = false) }
+            throw e
+        }
+        // From here, a process the system kills is brought back up by the service (AwgVpnService.restore).
+        settings.update { it.copy(wantedUp = true) }
     }
 
     suspend fun disconnect() {
+        settings.update { it.copy(wantedUp = false) }
         manager.state.value.activeId?.let { manager.disconnect(it) }
     }
+
+    /** The system took the VPN away (another VPN, or the permission withdrawn): nothing to bring back. */
+    fun revoked() = settings.update { it.copy(wantedUp = false) }
 
     /** Always-on VPN and the quick tile: the last server used, without a screen to ask on. */
     suspend fun connectLast() {
@@ -151,7 +173,7 @@ class Graph(app: Application) {
         val id = settings.current().lastTunnelId?.takeIf { wanted -> tunnels.tunnels().any { it.id == wanted } }
             ?: tunnels.tunnels().firstOrNull()?.id
             ?: return
-        runCatching { manager.connect(id) }.onFailure { log.warn("Не удалось подключиться автоматически: ${it.message}") }
+        runCatching { connect(id) }.onFailure { log.warn("Не удалось подключиться автоматически: ${it.message}") }
     }
 
     suspend fun removeTunnel(id: String) {

@@ -34,6 +34,19 @@ class DebugReceiver : BroadcastReceiver() {
                         val id = graph.sen.state.value.subscriptions.firstOrNull()?.id
                         Log.i(TAG, "sen refresh: " + (id?.let { graph.sen.refresh(it, force = intent.getBooleanExtra("force", false)) } ?: "no keys"))
                     }
+                    "QR_IMAGE" -> {
+                        // QR pictures in the app's files dir (adb push, then run-as cp): read as «Из фото» does.
+                        val files = intent.getStringExtra("files").orEmpty().split(',').map { java.io.File(context.filesDir, it) }
+                        val codes = kotlinx.coroutines.suspendCancellableCoroutine<List<String>> { c ->
+                            org.maeneko.senawg.ui.components.readQrPictures(context, files.map { android.net.Uri.fromFile(it) }) { c.resume(it) {} }
+                        }
+                        val assembler = org.maeneko.senawg.core.qr.QrKeyAssembler()
+                        Log.i(TAG, "qr: read ${codes.size} codes -> " + codes.map { assembler.add(it) }.lastOrNull()?.toString()?.take(120))
+                    }
+                    "SEN_WORK" -> {
+                        androidx.work.WorkManager.getInstance(context).enqueue(androidx.work.OneTimeWorkRequestBuilder<org.maeneko.senawg.SenRefreshWorker>().build())
+                        Log.i(TAG, "work enqueued")
+                    }
                     "SEN_UNBIND" -> graph.sen.state.value.subscriptions.firstOrNull()?.let { graph.sen.removeSubscription(it.id) }
                     "REMOVE_ALL" -> graph.tunnels.tunnels().forEach { graph.removeTunnel(it.id) }
                 }

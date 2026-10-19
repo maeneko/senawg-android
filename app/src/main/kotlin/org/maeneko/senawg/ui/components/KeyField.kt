@@ -108,6 +108,8 @@ fun KeyField(
         waited = true
         asked = peek(link)?.let { Peek.Known(it) } ?: Peek.Unknown
     }
+    var scanning by remember { mutableStateOf(false) }
+    if (scanning) QrScannerDialog(onResult = { onFileName(null); onLink(it); scanning = false }, onClose = { scanning = false })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_FILE).toString(Charsets.UTF_8) } }.getOrNull()
@@ -164,7 +166,10 @@ fun KeyField(
                 if (preview is ImportPreview.Error) {
                     Text(preview.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
-                SenButton("Из файла", { picker.launch(arrayOf("*/*")) }, variant = BtnVariant.Tonal, icon = SenIcon.File, enabled = !locked, block = true)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SenButton("QR-код", { scanning = true }, Modifier.weight(1f), variant = BtnVariant.Tonal, icon = SenIcon.Qr, enabled = !locked)
+                    SenButton("Из файла", { picker.launch(arrayOf("*/*")) }, Modifier.weight(1f), variant = BtnVariant.Tonal, icon = SenIcon.File, enabled = !locked)
+                }
             }
         }
     }

@@ -36,6 +36,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -102,6 +104,9 @@ fun AppRoot(vm: AppViewModel) {
     var pendingConnect by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     var notificationsGranted by remember { mutableStateOf(notificationsAllowed(ctx)) }
+    var batteryUnrestricted by remember { mutableStateOf(batteryUnrestricted(ctx)) }
+    // The person may change it in the system's own screen and come back.
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = batteryUnrestricted(ctx); notificationsGranted = notificationsAllowed(ctx) }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -189,11 +194,12 @@ fun AppRoot(vm: AppViewModel) {
                             tab = tab, settings = settings, keyDns = current?.dns.orEmpty(), logs = logs,
                             facts = AppFacts(
                                 version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
-                                canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31,
+                                canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
                             ),
                             onChange = vm::update, onClearLogs = vm::clearLogs,
                             onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
                             onAskNotifications = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            onAllowBackground = { allowBackground(ctx) },
                         )
                     }
                 }
@@ -286,3 +292,17 @@ private fun notificationsAllowed(ctx: android.content.Context) =
 
 private fun appVersion(ctx: android.content.Context): String =
     runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
+
+private fun batteryUnrestricted(ctx: android.content.Context) =
+    ctx.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
+
+/** The system's own question «Разрешить работу без ограничений?»; the list of apps when a phone does not have it. */
+@android.annotation.SuppressLint("BatteryLife")
+private fun allowBackground(ctx: android.content.Context) {
+    val ask = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, android.net.Uri.parse("package:${ctx.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    try {
+        ctx.startActivity(ask)
+    } catch (_: Exception) {
+        ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+}

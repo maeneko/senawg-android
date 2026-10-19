@@ -519,6 +519,11 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
         }
     }
 
+    /** Asks every key that is not revoked for its settings, one after another: the background job's whole work. */
+    suspend fun refreshAll() {
+        for (s in host.subs.list()) if (s.status != SubscriptionStatus.REVOKED) refresh(s.id)
+    }
+
     fun dispose() {
         pollJob?.cancel()
         pollJob = null

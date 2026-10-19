@@ -82,11 +82,28 @@ class AwgVpnService : VpnService() {
             ACTION_DISCONNECT -> graph.scope.launch { graph.disconnect() }
             // Always-on VPN: the system starts us at boot or after a crash, with no screen to ask anything on.
             SERVICE_INTERFACE -> graph.scope.launch { graph.connectLast() }
+            // No intent at all: the system killed the process (memory, a battery saver) and is starting the service again.
+            null -> graph.scope.launch { restore() }
         }
-        return START_NOT_STICKY
+        return START_STICKY
+    }
+
+    /**
+     * After the process was killed with the tunnel up: bring it back if the person had not turned it off and the system's
+     * VPN permission is still ours; otherwise this service has nothing to do.
+     */
+    private suspend fun restore() {
+        if (graph.manager.state.value.activeId != null) return
+        if (!graph.settings.current().wantedUp || prepare(this) != null) {
+            shutdown()
+            return
+        }
+        graph.log.info("Система остановила SenAWG — поднимаю VPN снова")
+        graph.connectLast()
     }
 
     override fun onRevoke() {
+        graph.revoked()
         // Another VPN took over, or the user withdrew the permission: the interface is already gone.
         graph.manager.onRevoked("Система отключила VPN: другое приложение заняло его или разрешение отозвано")
         shutdown()

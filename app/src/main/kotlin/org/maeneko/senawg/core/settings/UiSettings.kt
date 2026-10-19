@@ -40,6 +40,8 @@ data class UiSettings(
     /** How often a connected tunnel is probed end to end again, in seconds; 0 = only once, at connect. */
     val recheckSec: Int = 60,
     val lastTunnelId: String? = null,
+    /** The tunnel was up and the person has not turned it off: if the system kills the process, the service brings it back. */
+    val wantedUp: Boolean = false,
 )
 
 const val MAX_CUSTOM_DNS = 2

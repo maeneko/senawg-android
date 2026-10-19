@@ -63,6 +63,13 @@ dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // Master keys are refreshed in the background even when the process is gone.
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
+    // QR scanner: CameraX for the picture, ML Kit's bundled model (no Google Play services needed) for the code.
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
     testImplementation("junit:junit:4.13.2")
     // Ed25519 and X25519 on the JVM for the unit tests; the app itself takes them from the Go engine.
     testImplementation("org.bouncycastle:bcprov-jdk18on:1.80")

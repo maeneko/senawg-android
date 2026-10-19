@@ -55,6 +55,8 @@ class AppFacts(
     val notificationsGranted: Boolean,
     val canAskNotifications: Boolean,
     val dynamicColorAvailable: Boolean,
+    /** The system does not hold the app back to save battery: the VPN and the keys' refresh run as they should. */
+    val batteryUnrestricted: Boolean = true,
 )
 
 @Composable
@@ -74,6 +76,7 @@ fun SettingsScreen(
     onClearLogs: () -> Unit,
     onOpenVpnSettings: () -> Unit,
     onAskNotifications: () -> Unit,
+    onAllowBackground: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (tab == SettingsTab.Diagnostics) {
@@ -85,7 +88,7 @@ fun SettingsScreen(
         when (tab) {
             SettingsTab.Interface -> InterfaceTab(settings, facts, onChange)
             SettingsTab.Network -> NetworkTab(settings, keyDns, onChange)
-            SettingsTab.App -> AppTab(facts, onOpenVpnSettings, onAskNotifications)
+            SettingsTab.App -> AppTab(facts, onOpenVpnSettings, onAskNotifications, onAllowBackground)
             SettingsTab.Diagnostics -> Unit
         }
     }
@@ -190,7 +193,7 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
 }
 
 @Composable
-private fun AppTab(facts: AppFacts, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit) {
+private fun AppTab(facts: AppFacts, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
     SettingsGroup("О SenAWG") {
         Text("Версия ${facts.version}", style = MaterialTheme.typography.bodyMedium)
         Text(facts.engine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono)
@@ -200,6 +203,11 @@ private fun AppTab(facts: AppFacts, onOpenVpnSettings: () -> Unit, onAskNotifica
         "Постоянный VPN",
         "Чтобы трафик не уходил мимо VPN, когда он оборвался, включите в системных настройках «Постоянный VPN» и «Блокировать соединения без VPN». Тогда после перезагрузки телефона SenAWG подключится сам, к последнему серверу.",
     ) { SenButton("Открыть настройки VPN", onOpenVpnSettings, variant = BtnVariant.Tonal) }
+    SettingsGroup(
+        "Работа в фоне",
+        if (facts.batteryUnrestricted) "Android не ограничивает SenAWG: VPN не отключится в фоне, а ключи sen:// обновляются, пока приложение закрыто."
+        else "Экономия заряда может остановить SenAWG в фоне: VPN оборвётся, а ключи sen:// перестанут обновляться, пока приложение закрыто. Разрешите работу без ограничений.",
+    ) { if (!facts.batteryUnrestricted) SenButton("Разрешить работу в фоне", onAllowBackground, variant = BtnVariant.Tonal) }
     if (facts.canAskNotifications && !facts.notificationsGranted) {
         SettingsGroup("Уведомления", "Пока VPN включён, Android показывает его уведомлением с кнопкой «Отключить». Без разрешения оно скрыто, но VPN работает.") {
             SenButton("Разрешить уведомления", onAskNotifications, variant = BtnVariant.Tonal)
