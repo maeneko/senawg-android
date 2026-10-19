@@ -166,7 +166,7 @@ fun TunnelsScreen(
             UsageLine(usageItems(st, settings, nowMs)?.takeIf { !listOpen })
             ServerBar(
                 tunnel, expanded = listOpen, ping = ping.text, canPing = st.status == TunnelStatus.UP && !ping.busy,
-                onToggle = if (listOpen) onCloseList else onOpenList, onPing = onPing, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 20.dp),
+                onToggle = if (listOpen) onCloseList else onOpenList, onPing = onPing, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
             )
         }
     }
@@ -226,8 +226,8 @@ fun ServerSheet(
                     ) {
                         Box {
                             Column(
-                                Modifier.fillMaxWidth().heightIn(min = 64.dp).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = 56.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                                Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 8.dp, bottom = 8.dp, end = 56.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
                             ) {
                                 Text(t.name, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 ServerSubline(t, tint = if (current) ink.copy(alpha = 0.8f) else MaterialTheme.sen.onSurfaceMuted)
