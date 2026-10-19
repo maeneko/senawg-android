@@ -11,11 +11,14 @@ fun isIpv4(s: String): Boolean = IPV4.matches(s) && s.split('.').all { it.toInt(
 
 private fun label(text: String): List<Int> = listOf(text.length) + text.map { it.code }
 
-/** A standard recursive A/IN query for <name>.example.com — the smallest thing a resolver will answer. */
-fun buildDnsQuery(id: Int, name: String): ByteArray =
+/** A standard recursive A/IN query for [fqdn]. */
+fun buildDnsQueryFor(id: Int, fqdn: String): ByteArray =
     (listOf(id shr 8, id and 0xff, 0x01, 0x00, 0x00, 0x01, 0, 0, 0, 0, 0, 0) +
-        label(name) + label("example") + label("com") + listOf(0x00, 0x00, 0x01, 0x00, 0x01))
+        fqdn.split('.').flatMap(::label) + listOf(0x00, 0x00, 0x01, 0x00, 0x01))
         .map { it.toByte() }.toByteArray()
+
+/** A query for <name>.example.com — the smallest thing a resolver will answer; a random [name] keeps every probe distinct. */
+fun buildDnsQuery(id: Int, name: String): ByteArray = buildDnsQueryFor(id, "$name.example.com")
 
 /** Ours only if it is a response and carries the id we sent. */
 fun isReplyTo(message: ByteArray, length: Int, id: Int): Boolean =

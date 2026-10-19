@@ -74,3 +74,14 @@ func TestProtectBindPassesOpenError(t *testing.T) {
 		t.Fatal("want the Open error")
 	}
 }
+
+func TestUapiBodyDropsTheOperationLine(t *testing.T) {
+	in := "set=1\nprivate_key=aa\nreplace_peers=true\npublic_key=bb\nallowed_ip=0.0.0.0/0\n\n"
+	want := "private_key=aa\nreplace_peers=true\npublic_key=bb\nallowed_ip=0.0.0.0/0\n\n"
+	if got := uapiBody(in); got != want {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if got := uapiBody(want); got != want {
+		t.Fatalf("a body without the line must pass unchanged, got %q", got)
+	}
+}

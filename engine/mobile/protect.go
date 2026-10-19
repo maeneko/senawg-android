@@ -52,3 +52,18 @@ func (b *protectBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
 	}
 	return fns, actual, nil
 }
+
+// uapiBody drops the `set=1` operation line. Over the UAPI socket it names the operation and the daemon strips it;
+// device.IpcSet, which the engine calls directly, takes only the key=value lines. The app builds one body for both
+// (the desktop's, byte for byte), so the difference is bridged here.
+func uapiBody(uapi string) string {
+	lines := strings.Split(uapi, "\n")
+	kept := lines[:0]
+	for _, l := range lines {
+		if l == "set=1" {
+			continue
+		}
+		kept = append(kept, l)
+	}
+	return strings.Join(kept, "\n")
+}

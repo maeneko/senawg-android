@@ -59,7 +59,7 @@ func Start(tunFd int32, uapi string, verbose bool, cb Callbacks) (*Tunnel, error
 	// Mobile networks change the source address under a running tunnel; learning the peer's address from
 	// its packets would follow a spoofed one.
 	dev.DisableSomeRoamingForBrokenMobileSemantics()
-	if err := dev.IpcSet(uapi); err != nil {
+	if err := dev.IpcSet(uapiBody(uapi)); err != nil {
 		dev.Close()
 		return nil, fmt.Errorf("UAPI: %w", err)
 	}

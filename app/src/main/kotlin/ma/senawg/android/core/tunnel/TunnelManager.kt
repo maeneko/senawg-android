@@ -253,7 +253,7 @@ class TunnelManager(
                 val result = probe { backend.stats(current) }
                 if (active?.id != current.id) return@launch
                 val wasDown = recheckFails >= RECHECK_FAILS
-                recheckFails = if (result.tcp == Outcome.OK) 0 else recheckFails + 1
+                recheckFails = if (result.carries) 0 else recheckFails + 1
                 if (recheckFails == RECHECK_FAILS) log.warn(NO_TRAFFIC_MESSAGE)
                 else if (wasDown && recheckFails == 0) log.info("Через туннель снова всё проходит")
                 push()
