@@ -3,6 +3,10 @@ package org.maeneko.senawg.core.settings
 import java.net.InetAddress
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import org.maeneko.senawg.core.routing.ROUTING_DEFAULTS
+import org.maeneko.senawg.core.routing.RoutingSettings
+import org.maeneko.senawg.core.routing.sanitizeRouting
 
 @Serializable
 enum class TrafficView {
@@ -42,7 +46,11 @@ data class UiSettings(
     val lastTunnelId: String? = null,
     /** The tunnel was up and the person has not turned it off: if the system kills the process, the service brings it back. */
     val wantedUp: Boolean = false,
+    /** «Маршрутизация»: what goes through the VPN and what around it (same shape as the desktop's). */
+    val routing: RoutingSettings = ROUTING_DEFAULTS,
 )
+
+private val WITH_DEFAULTS = Json { encodeDefaults = true }
 
 const val MAX_CUSTOM_DNS = 2
 val RECHECK_PRESETS = listOf(0, 30, 60, 300)
@@ -71,6 +79,8 @@ fun isIpAddress(value: String): Boolean {
 fun UiSettings.sanitized(): UiSettings = copy(
     dnsCustom = if (dnsCustom.all(::isIpAddress)) dnsCustom.distinct().take(MAX_CUSTOM_DNS) else emptyList(),
     recheckSec = if (validRecheck(recheckSec)) recheckSec else 60,
+    // The lists end up in the engine's matcher and in the system's routing: only text that parses, as typed.
+    routing = sanitizeRouting(WITH_DEFAULTS.encodeToJsonElement(RoutingSettings.serializer(), routing)) ?: ROUTING_DEFAULTS,
 )
 
 /** DNS servers the tunnel should use: the user's own when given, otherwise the key's, so a connection never ends up without DNS. */

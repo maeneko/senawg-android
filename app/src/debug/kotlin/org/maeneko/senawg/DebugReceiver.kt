@@ -47,6 +47,20 @@ class DebugReceiver : BroadcastReceiver() {
                         androidx.work.WorkManager.getInstance(context).enqueue(androidx.work.OneTimeWorkRequestBuilder<org.maeneko.senawg.SenRefreshWorker>().build())
                         Log.i(TAG, "work enqueued")
                     }
+                    // ROUTING --es json '{"final":"proxy",…}' (the desktop's shape; nothing: the default), then reconnect.
+                    "ROUTING" -> {
+                        val text = intent.getStringExtra("json")
+                        val routing = if (text == null) org.maeneko.senawg.core.routing.ROUTING_DEFAULTS
+                        else org.maeneko.senawg.data.appJson.decodeFromString(org.maeneko.senawg.core.routing.RoutingSettings.serializer(), text)
+                        graph.settings.update { it.copy(routing = routing) }
+                        Log.i(TAG, "routing: " + graph.settings.current().routing)
+                    }
+                    "SETTLE" -> org.maeneko.senawg.vpn.AwgVpnService.settleMs = intent.getIntExtra("ms", -1)
+                    "LEGACY_ROUTES" -> org.maeneko.senawg.vpn.AwgVpnService.forceLegacyRoutes = intent.getBooleanExtra("on", true)
+                    "RESOLVE" -> Log.i(TAG, "resolve: " + resolve(intent.getStringExtra("host").orEmpty()))
+                    // PERSIST: two requests over one TCP connection to the test server, [wait] ms apart: it must survive a rebuild of the interface between them.
+                    "PERSIST" -> Log.i(TAG, "persist: " + persist(intent.getIntExtra("wait", 8000)))
+                    "HTTP" -> Log.i(TAG, "http: " + http(intent.getStringExtra("url").orEmpty()))
                     "SEN_UNBIND" -> graph.sen.state.value.subscriptions.firstOrNull()?.let { graph.sen.removeSubscription(it.id) }
                     "REMOVE_ALL" -> graph.tunnels.tunnels().forEach { graph.removeTunnel(it.id) }
                 }
@@ -59,6 +73,58 @@ class DebugReceiver : BroadcastReceiver() {
             s.states.values.forEach { Log.i(TAG, "  ${it.id.take(8)} ${it.status} err=${it.error} stats=${it.stats} since=${it.since}") }
             formatEntries(graph.log.list().takeLast(40)).lines().forEach { Log.i(TAG, "  | $it") }
             result.finish()
+        }
+    }
+
+    /** What the system resolver (the VPN's DNS while one is up) says about a name. */
+    private suspend fun resolve(host: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            val t0 = System.nanoTime()
+            val out = java.net.InetAddress.getAllByName(host).joinToString { it.hostAddress.orEmpty() }
+            "$out in ${(System.nanoTime() - t0) / 1_000_000} ms"
+        } catch (e: Exception) {
+            "FAILED ${e.javaClass.simpleName}"
+        }
+    }
+
+    private suspend fun persist(waitMs: Int): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            java.net.Socket().use { s ->
+                s.connect(java.net.InetSocketAddress("10.8.1.1", 80), 5000)
+                s.soTimeout = waitMs + 10000
+                val out = s.getOutputStream()
+                val input = s.getInputStream().bufferedReader()
+                fun request(n: Int): String {
+                    out.write("GET /$n HTTP/1.1\r\nHost: x\r\n\r\n".toByteArray())
+                    out.flush()
+                    val status = input.readLine()
+                    var length = 0
+                    while (true) {
+                        val l = input.readLine() ?: break
+                        if (l.isEmpty()) break
+                        if (l.startsWith("Content-Length:", true)) length = l.substringAfter(':').trim().toInt()
+                    }
+                    val body = CharArray(length).also { input.read(it) }
+                    return "$status ${String(body).trim()}"
+                }
+                val first = request(1)
+                kotlinx.coroutines.delay(waitMs.toLong())
+                "$first | after ${waitMs}ms: ${request(2)}"
+            }
+        } catch (e: Exception) {
+            "FAILED ${e.javaClass.simpleName}: ${e.message}"
+        }
+    }
+
+    private suspend fun http(url: String): String = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try {
+            val c = java.net.URL(url).openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 5000
+            c.readTimeout = 5000
+            val body = c.inputStream.bufferedReader().readText().trim().take(60)
+            "${c.responseCode} $body"
+        } catch (e: Exception) {
+            "FAILED ${e.javaClass.simpleName}: ${e.message}"
         }
     }
 

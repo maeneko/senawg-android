@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.Build
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -52,6 +53,23 @@ class NetworkMonitor(context: Context) {
             .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
             .build()
         cm.registerNetworkCallback(request, callback)
+    }
+
+    /**
+     * The DNS servers the physical network hands out: where a name that goes around the VPN is asked. Loopback and link-local
+     * entries are dropped (they cannot be reached from here).
+     */
+    fun dnsServers(): List<String> {
+        val network = best() ?: return emptyList()
+        val servers = cm.getLinkProperties(network)?.dnsServers.orEmpty()
+        return servers.filter { !it.isLoopbackAddress && !it.isLinkLocalAddress && !it.isAnyLocalAddress && !it.isMulticastAddress }
+            .mapNotNull { it.hostAddress?.substringBefore('%') }
+    }
+
+    /** The network's DNS is encrypted and pinned to a host name (Private DNS, strict mode): a question never reaches a resolver of ours. */
+    fun strictPrivateDns(): Boolean {
+        val lp = cm.getLinkProperties(cm.activeNetwork ?: return false) ?: return false
+        return Build.VERSION.SDK_INT >= 28 && lp.isPrivateDnsActive && lp.privateDnsServerName != null
     }
 
     /** The network to prefer: validated first, then Wi-Fi and Ethernet over mobile data; null when there is none. */

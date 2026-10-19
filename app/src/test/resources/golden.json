@@ -1456,6 +1456,1461 @@
       }
     ]
   },
+  "routing": {
+    "lines": [
+      {
+        "input": "",
+        "result": {
+          "rule": null
+        }
+      },
+      {
+        "input": "   ",
+        "result": {
+          "rule": null
+        }
+      },
+      {
+        "input": "# comment",
+        "result": {
+          "rule": null
+        }
+      },
+      {
+        "input": "example.com",
+        "result": {
+          "rule": {
+            "kind": "suffix",
+            "value": "example.com"
+          }
+        }
+      },
+      {
+        "input": "EXAMPLE.com",
+        "result": {
+          "rule": {
+            "kind": "suffix",
+            "value": "example.com"
+          }
+        }
+      },
+      {
+        "input": "*.example.com",
+        "result": {
+          "rule": {
+            "kind": "suffix",
+            "value": "example.com"
+          }
+        }
+      },
+      {
+        "input": "suffix:Example.COM",
+        "result": {
+          "rule": {
+            "kind": "suffix",
+            "value": "example.com"
+          }
+        }
+      },
+      {
+        "input": "domain:www.example.com",
+        "result": {
+          "rule": {
+            "kind": "domain",
+            "value": "www.example.com"
+          }
+        }
+      },
+      {
+        "input": "keyword:adservice",
+        "result": {
+          "rule": {
+            "kind": "keyword",
+            "value": "adservice"
+          }
+        }
+      },
+      {
+        "input": "keyword:a",
+        "result": {
+          "rule": null,
+          "error": "Ключевое слово: 2–63 символа из a–z, 0–9, точки, дефиса и подчёркивания"
+        }
+      },
+      {
+        "input": "regex:\\.(ru|su)$",
+        "result": {
+          "rule": {
+            "kind": "regex",
+            "value": "\\.(ru|su)$"
+          }
+        }
+      },
+      {
+        "input": "regex:(?=a)b",
+        "result": {
+          "rule": null,
+          "error": "Регулярное выражение без просмотра вперёд/назад и обратных ссылок (движок RE2)"
+        }
+      },
+      {
+        "input": "regex:a\\1",
+        "result": {
+          "rule": null,
+          "error": "Регулярное выражение без просмотра вперёд/назад и обратных ссылок (движок RE2)"
+        }
+      },
+      {
+        "input": "regex:(",
+        "result": {
+          "rule": null,
+          "error": "Некорректное регулярное выражение"
+        }
+      },
+      {
+        "input": "ip:10.0.0.0/8",
+        "result": {
+          "rule": {
+            "kind": "ip",
+            "value": "10.0.0.0/8"
+          }
+        }
+      },
+      {
+        "input": "ip:10.0.0.0/7",
+        "result": {
+          "rule": null,
+          "error": "Сеть слишком широкая: длина не меньше 8"
+        }
+      },
+      {
+        "input": "8.8.8.8",
+        "result": {
+          "rule": {
+            "kind": "ip",
+            "value": "8.8.8.8"
+          }
+        }
+      },
+      {
+        "input": "1.1.1.0/24",
+        "result": {
+          "rule": {
+            "kind": "ip",
+            "value": "1.1.1.0/24"
+          }
+        }
+      },
+      {
+        "input": "ip:2001:db8::/32",
+        "result": {
+          "rule": {
+            "kind": "ip",
+            "value": "2001:db8::/32"
+          }
+        }
+      },
+      {
+        "input": "ip:2001:db8::/15",
+        "result": {
+          "rule": null,
+          "error": "Сеть слишком широкая: длина не меньше 16"
+        }
+      },
+      {
+        "input": "2001:db8::/32",
+        "result": {
+          "rule": null,
+          "error": "Неизвестный префикс «2001:». Допустимы: domain, suffix, keyword, regex, ip, ruleset, processName, processPath"
+        }
+      },
+      {
+        "input": "ip:::1",
+        "result": {
+          "rule": {
+            "kind": "ip",
+            "value": "::1"
+          }
+        }
+      },
+      {
+        "input": "ip:300.1.1.1",
+        "result": {
+          "rule": null,
+          "error": "Не похоже на IP-адрес или сеть вида 10.0.0.0/8"
+        }
+      },
+      {
+        "input": "processName:spotify",
+        "result": {
+          "rule": {
+            "kind": "processName",
+            "value": "spotify"
+          }
+        }
+      },
+      {
+        "input": "processName:a/b",
+        "result": {
+          "rule": null,
+          "error": "Имя процесса — имя исполняемого файла без пути (spotify, Telegram)"
+        }
+      },
+      {
+        "input": "processPath:/usr/bin/spotify",
+        "result": {
+          "rule": {
+            "kind": "processPath",
+            "value": "/usr/bin/spotify"
+          }
+        }
+      },
+      {
+        "input": "processPath:rel/path",
+        "result": {
+          "rule": null,
+          "error": "Путь к программе — полный, например /usr/bin/spotify"
+        }
+      },
+      {
+        "input": "ruleset:geoip-ru",
+        "result": {
+          "rule": {
+            "kind": "ruleset",
+            "value": "geoip-ru"
+          }
+        }
+      },
+      {
+        "input": "ruleset:https://example.com/x.srs",
+        "result": {
+          "rule": {
+            "kind": "ruleset",
+            "value": "https://example.com/x.srs"
+          }
+        }
+      },
+      {
+        "input": "ruleset:bad",
+        "result": {
+          "rule": null,
+          "error": "Набор: geoip-ru, geosite-ru или ссылка https://…"
+        }
+      },
+      {
+        "input": "nope:abc",
+        "result": {
+          "rule": null,
+          "error": "Неизвестный префикс «nope:». Допустимы: domain, suffix, keyword, regex, ip, ruleset, processName, processPath"
+        }
+      },
+      {
+        "input": "com",
+        "result": {
+          "rule": null,
+          "error": "Не похоже на доменное имя (нужно хотя бы две части, например example.com)"
+        }
+      },
+      {
+        "input": "bücher.de",
+        "result": {
+          "rule": {
+            "kind": "suffix",
+            "value": "xn--bcher-kva.de"
+          }
+        }
+      },
+      {
+        "input": "https://example.com",
+        "result": {
+          "rule": null,
+          "error": "Неизвестный префикс «https:». Допустимы: domain, suffix, keyword, regex, ip, ruleset, processName, processPath"
+        }
+      },
+      {
+        "input": "a.b",
+        "result": {
+          "rule": {
+            "kind": "suffix",
+            "value": "a.b"
+          }
+        }
+      },
+      {
+        "input": "xn--p1ai.xn--p1ai",
+        "result": {
+          "rule": {
+            "kind": "suffix",
+            "value": "xn--p1ai.xn--p1ai"
+          }
+        }
+      }
+    ],
+    "sites": [
+      {
+        "input": "example.com",
+        "result": {
+          "sites": [
+            "example.com"
+          ],
+          "errors": []
+        }
+      },
+      {
+        "input": "a.com, b.com;c.com d.com",
+        "result": {
+          "sites": [
+            "a.com",
+            "b.com",
+            "c.com",
+            "d.com"
+          ],
+          "errors": []
+        }
+      },
+      {
+        "input": "https://user@www.Example.com:8443/path?q=1",
+        "result": {
+          "sites": [
+            "www.example.com"
+          ],
+          "errors": []
+        }
+      },
+      {
+        "input": "# c\nx.org\n\nx.org",
+        "result": {
+          "sites": [
+            "x.org"
+          ],
+          "errors": []
+        }
+      },
+      {
+        "input": "suffix:example.com",
+        "result": {
+          "sites": [],
+          "errors": [
+            {
+              "line": 1,
+              "text": "suffix:example.com",
+              "message": "В простом режиме только сайты; префиксы — в продвинутом"
+            }
+          ]
+        }
+      },
+      {
+        "input": "localhost",
+        "result": {
+          "sites": [],
+          "errors": [
+            {
+              "line": 1,
+              "text": "localhost",
+              "message": "Не похоже на сайт (нужно хотя бы две части, например example.com)"
+            }
+          ]
+        }
+      },
+      {
+        "input": "1.2.3.4",
+        "result": {
+          "sites": [],
+          "errors": [
+            {
+              "line": 1,
+              "text": "1.2.3.4",
+              "message": "Не похоже на сайт (нужно хотя бы две части, например example.com)"
+            }
+          ]
+        }
+      },
+      {
+        "input": "*.k.io",
+        "result": {
+          "sites": [
+            "k.io"
+          ],
+          "errors": []
+        }
+      },
+      {
+        "input": "ünï.рф",
+        "result": {
+          "sites": [
+            "xn--n-nga1b.xn--p1ai"
+          ],
+          "errors": []
+        }
+      }
+    ],
+    "domains": [
+      {
+        "input": "example.com",
+        "result": "example.com"
+      },
+      {
+        "input": " Example.COM. ",
+        "result": "example.com"
+      },
+      {
+        "input": "*.example.com",
+        "result": "example.com"
+      },
+      {
+        "input": "a",
+        "result": null
+      },
+      {
+        "input": "a..b",
+        "result": null
+      },
+      {
+        "input": "-a.com",
+        "result": null
+      },
+      {
+        "input": "a-.com",
+        "result": null
+      },
+      {
+        "input": "a.com-",
+        "result": null
+      },
+      {
+        "input": "1.2.3.4",
+        "result": null
+      },
+      {
+        "input": "a.1",
+        "result": null
+      },
+      {
+        "input": "bücher.de",
+        "result": "xn--bcher-kva.de"
+      },
+      {
+        "input": "рф.рф",
+        "result": "xn--p1ai.xn--p1ai"
+      },
+      {
+        "input": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx.com",
+        "result": null
+      },
+      {
+        "input": "a b.com",
+        "result": null
+      },
+      {
+        "input": "a_b.com",
+        "result": null
+      },
+      {
+        "input": "",
+        "result": null
+      }
+    ],
+    "nets": [
+      {
+        "input": "10.0.0.0/8",
+        "result": {
+          "ok": true,
+          "value": "10.0.0.0/8"
+        }
+      },
+      {
+        "input": "10.0.0.0/7",
+        "result": {
+          "ok": false,
+          "error": "Сеть слишком широкая: длина не меньше 8"
+        }
+      },
+      {
+        "input": "10.0.0.1",
+        "result": {
+          "ok": true,
+          "value": "10.0.0.1"
+        }
+      },
+      {
+        "input": "2001:DB8::/32",
+        "result": {
+          "ok": true,
+          "value": "2001:db8::/32"
+        }
+      },
+      {
+        "input": "2001:db8::/15",
+        "result": {
+          "ok": false,
+          "error": "Сеть слишком широкая: длина не меньше 16"
+        }
+      },
+      {
+        "input": "::1",
+        "result": {
+          "ok": true,
+          "value": "::1"
+        }
+      },
+      {
+        "input": "1.2.3.4/33",
+        "result": {
+          "ok": false,
+          "error": "Длина сети не больше 32"
+        }
+      },
+      {
+        "input": "1.2.3.4/x",
+        "result": {
+          "ok": false,
+          "error": "Длина сети — число после «/»"
+        }
+      },
+      {
+        "input": "1.2.3.4/",
+        "result": {
+          "ok": false,
+          "error": "Длина сети — число после «/»"
+        }
+      },
+      {
+        "input": "abc",
+        "result": {
+          "ok": false,
+          "error": "Не похоже на IP-адрес или сеть вида 10.0.0.0/8"
+        }
+      },
+      {
+        "input": "256.1.1.1",
+        "result": {
+          "ok": false,
+          "error": "Не похоже на IP-адрес или сеть вида 10.0.0.0/8"
+        }
+      },
+      {
+        "input": "fe80::1%eth0",
+        "result": {
+          "ok": false,
+          "error": "Не похоже на IP-адрес или сеть вида 10.0.0.0/8"
+        }
+      },
+      {
+        "input": "192.168.0.0/16 ",
+        "result": {
+          "ok": true,
+          "value": "192.168.0.0/16"
+        }
+      }
+    ],
+    "settings": {
+      "defaults": {
+        "input": {
+          "name": "Default",
+          "mode": "simple",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "proxy",
+          "rules": [],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": null,
+        "unsupported": [],
+        "inert": null,
+        "summary": {
+          "text": "Всё через VPN",
+          "on": false
+        },
+        "key": "[\"simple\",[\"except\",\"\"]]",
+        "rulesFromLists": [],
+        "listsFromSimple": null
+      },
+      "simpleExcept": {
+        "input": {
+          "name": "Default",
+          "mode": "simple",
+          "simple": {
+            "kind": "except",
+            "sites": "ozon.ru\nhttps://www.ozone.ru/x"
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "direct",
+              "kind": "suffix",
+              "value": "ozon.ru"
+            },
+            {
+              "action": "direct",
+              "kind": "suffix",
+              "value": "www.ozone.ru"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "direct",
+              "kind": "suffix",
+              "value": "ozon.ru"
+            },
+            {
+              "action": "direct",
+              "kind": "suffix",
+              "value": "www.ozone.ru"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": null,
+        "summary": {
+          "text": "Кроме 2 сайта",
+          "on": true
+        },
+        "key": "[\"simple\",[\"except\",\"ozon.ru\\nhttps://www.ozone.ru/x\"]]",
+        "rulesFromLists": [],
+        "listsFromSimple": {
+          "final": "proxy",
+          "proxy": "",
+          "direct": "suffix:ozon.ru\nsuffix:www.ozone.ru",
+          "block": ""
+        }
+      },
+      "simpleOnly": {
+        "input": {
+          "name": "Default",
+          "mode": "simple",
+          "simple": {
+            "kind": "only",
+            "sites": "youtube.com, googlevideo.com"
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "youtube.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "googlevideo.com"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "youtube.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "googlevideo.com"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": null,
+        "summary": {
+          "text": "Только 2 сайта",
+          "on": true
+        },
+        "key": "[\"simple\",[\"only\",\"youtube.com, googlevideo.com\"]]",
+        "rulesFromLists": [],
+        "listsFromSimple": {
+          "final": "direct",
+          "proxy": "suffix:youtube.com\nsuffix:googlevideo.com",
+          "direct": "",
+          "block": ""
+        }
+      },
+      "simpleBlock": {
+        "input": {
+          "name": "Default",
+          "mode": "simple",
+          "simple": {
+            "kind": "block",
+            "sites": "doubleclick.net"
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "block",
+              "kind": "suffix",
+              "value": "doubleclick.net"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "block",
+              "kind": "suffix",
+              "value": "doubleclick.net"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": null,
+        "summary": {
+          "text": "Блок 1 сайт",
+          "on": true
+        },
+        "key": "[\"simple\",[\"block\",\"doubleclick.net\"]]",
+        "rulesFromLists": [],
+        "listsFromSimple": {
+          "final": "proxy",
+          "proxy": "",
+          "direct": "",
+          "block": "suffix:doubleclick.net"
+        }
+      },
+      "simpleEmpty": {
+        "input": {
+          "name": "Default",
+          "mode": "simple",
+          "simple": {
+            "kind": "only",
+            "sites": ""
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "direct",
+          "rules": [],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": null,
+        "unsupported": [],
+        "inert": null,
+        "summary": {
+          "text": "Всё через VPN",
+          "on": false
+        },
+        "key": "[\"simple\",[\"only\",\"\"]]",
+        "rulesFromLists": [],
+        "listsFromSimple": null
+      },
+      "lists": {
+        "input": {
+          "name": "Мой набор",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "direct",
+          "direct": "regex:\\.(ru|su)$",
+          "proxy": "suffix:youtube.com\ndomain:nura.eco\nsuffix:youtube.com",
+          "block": "keyword:adservice",
+          "rules": []
+        },
+        "parsed": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "youtube.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "domain",
+              "value": "nura.eco"
+            },
+            {
+              "action": "direct",
+              "kind": "regex",
+              "value": "\\.(ru|su)$"
+            },
+            {
+              "action": "block",
+              "kind": "keyword",
+              "value": "adservice"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "youtube.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "domain",
+              "value": "nura.eco"
+            },
+            {
+              "action": "direct",
+              "kind": "regex",
+              "value": "\\.(ru|su)$"
+            },
+            {
+              "action": "block",
+              "kind": "keyword",
+              "value": "adservice"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": null,
+        "summary": {
+          "text": "Мой набор · 4 правила",
+          "on": true
+        },
+        "key": "[\"lists\",[\"direct\",[\"suffix:youtube.com\\ndomain:nura.eco\\nsuffix:youtube.com\",\"regex:\\\\.(ru|su)$\",\"keyword:adservice\"]]]",
+        "rulesFromLists": [
+          {
+            "name": "Через VPN",
+            "action": "proxy",
+            "lines": "suffix:youtube.com\ndomain:nura.eco\nsuffix:youtube.com",
+            "enabled": true
+          },
+          {
+            "name": "Напрямую",
+            "action": "direct",
+            "lines": "regex:\\.(ru|su)$",
+            "enabled": true
+          },
+          {
+            "name": "Блокировать",
+            "action": "block",
+            "lines": "keyword:adservice",
+            "enabled": true
+          }
+        ],
+        "listsFromSimple": null
+      },
+      "listsInert": {
+        "input": {
+          "name": "Default",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "suffix:a.com",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "a.com"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "a.com"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": "proxy",
+        "summary": {
+          "text": "Всё через VPN",
+          "on": false
+        },
+        "key": "[\"lists\",[\"proxy\",[\"suffix:a.com\",\"\",\"\"]]]",
+        "rulesFromLists": [
+          {
+            "name": "Через VPN",
+            "action": "proxy",
+            "lines": "suffix:a.com",
+            "enabled": true
+          }
+        ],
+        "listsFromSimple": null
+      },
+      "listsInertDirect": {
+        "input": {
+          "name": "Default",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "direct",
+          "direct": "suffix:a.com",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "direct",
+              "kind": "suffix",
+              "value": "a.com"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "direct",
+              "kind": "suffix",
+              "value": "a.com"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": "direct",
+        "summary": {
+          "text": "Всё напрямую",
+          "on": true
+        },
+        "key": "[\"lists\",[\"direct\",[\"\",\"suffix:a.com\",\"\"]]]",
+        "rulesFromLists": [
+          {
+            "name": "Напрямую",
+            "action": "direct",
+            "lines": "suffix:a.com",
+            "enabled": true
+          }
+        ],
+        "listsFromSimple": null
+      },
+      "apps": {
+        "input": {
+          "name": "Default",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "direct",
+          "direct": "",
+          "proxy": "processName:org.telegram.messenger\nprocessPath:/x/y\nruleset:geoip-ru\nip:203.0.113.0/24",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "processName",
+              "value": "org.telegram.messenger"
+            },
+            {
+              "action": "proxy",
+              "kind": "processPath",
+              "value": "/x/y"
+            },
+            {
+              "action": "proxy",
+              "kind": "ruleset",
+              "value": "geoip-ru"
+            },
+            {
+              "action": "proxy",
+              "kind": "ip",
+              "value": "203.0.113.0/24"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "processName",
+              "value": "org.telegram.messenger"
+            },
+            {
+              "action": "proxy",
+              "kind": "processPath",
+              "value": "/x/y"
+            },
+            {
+              "action": "proxy",
+              "kind": "ip",
+              "value": "203.0.113.0/24"
+            }
+          ]
+        },
+        "unsupported": [
+          {
+            "rule": {
+              "action": "proxy",
+              "kind": "ruleset",
+              "value": "geoip-ru"
+            },
+            "reason": "наборы geoip/geosite пока не поддерживаются"
+          }
+        ],
+        "inert": null,
+        "summary": {
+          "text": "Default · 3 правила",
+          "on": true
+        },
+        "key": "[\"lists\",[\"direct\",[\"processName:org.telegram.messenger\\nprocessPath:/x/y\\nruleset:geoip-ru\\nip:203.0.113.0/24\",\"\",\"\"]]]",
+        "rulesFromLists": [
+          {
+            "name": "Через VPN",
+            "action": "proxy",
+            "lines": "processName:org.telegram.messenger\nprocessPath:/x/y\nruleset:geoip-ru\nip:203.0.113.0/24",
+            "enabled": true
+          }
+        ],
+        "listsFromSimple": null
+      },
+      "onlyApps": {
+        "input": {
+          "name": "Default",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "processName:a.b",
+          "block": "",
+          "rules": []
+        },
+        "parsed": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "processName",
+              "value": "a.b"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": []
+        },
+        "resolved": {
+          "final": "proxy",
+          "rules": [
+            {
+              "action": "proxy",
+              "kind": "processName",
+              "value": "a.b"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": "proxy",
+        "summary": {
+          "text": "Всё через VPN",
+          "on": false
+        },
+        "key": "[\"lists\",[\"proxy\",[\"processName:a.b\",\"\",\"\"]]]",
+        "rulesFromLists": [
+          {
+            "name": "Через VPN",
+            "action": "proxy",
+            "lines": "processName:a.b",
+            "enabled": true
+          }
+        ],
+        "listsFromSimple": null
+      },
+      "rules": {
+        "input": {
+          "name": "Default",
+          "mode": "rules",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "direct",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": [
+            {
+              "name": "A",
+              "action": "block",
+              "lines": "suffix:ads.example.com",
+              "enabled": true
+            },
+            {
+              "name": "B",
+              "action": "proxy",
+              "lines": "suffix:example.com\nip:10.1.0.0/16",
+              "enabled": true
+            },
+            {
+              "name": "C",
+              "action": "direct",
+              "lines": "suffix:off.example.com",
+              "enabled": false
+            }
+          ]
+        },
+        "parsed": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "block",
+              "kind": "suffix",
+              "value": "ads.example.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "example.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "ip",
+              "value": "10.1.0.0/16"
+            }
+          ],
+          "siteErrors": [],
+          "errors": {
+            "proxy": [],
+            "direct": [],
+            "block": []
+          },
+          "ruleErrors": [
+            [],
+            [],
+            []
+          ]
+        },
+        "resolved": {
+          "final": "direct",
+          "rules": [
+            {
+              "action": "block",
+              "kind": "suffix",
+              "value": "ads.example.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "suffix",
+              "value": "example.com"
+            },
+            {
+              "action": "proxy",
+              "kind": "ip",
+              "value": "10.1.0.0/16"
+            }
+          ]
+        },
+        "unsupported": [],
+        "inert": null,
+        "summary": {
+          "text": "Default · 3 правила",
+          "on": true
+        },
+        "key": "[\"rules\",[\"direct\",[[\"block\",\"suffix:ads.example.com\",true],[\"proxy\",\"suffix:example.com\\nip:10.1.0.0/16\",true],[\"direct\",\"suffix:off.example.com\",false]]]]",
+        "rulesFromLists": [],
+        "listsFromSimple": null
+      }
+    },
+    "sanitize": [
+      {
+        "input": null,
+        "result": null
+      },
+      {
+        "input": 5,
+        "result": null
+      },
+      {
+        "input": {},
+        "result": null
+      },
+      {
+        "input": {
+          "final": "proxy"
+        },
+        "result": null
+      },
+      {
+        "input": {
+          "final": "x",
+          "proxy": "",
+          "direct": "",
+          "block": ""
+        },
+        "result": null
+      },
+      {
+        "input": {
+          "final": "proxy",
+          "proxy": "",
+          "direct": "",
+          "block": ""
+        },
+        "result": {
+          "name": "Default",
+          "mode": "simple",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "proxy",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        }
+      },
+      {
+        "input": {
+          "final": "direct",
+          "proxy": "suffix:a.com",
+          "direct": "",
+          "block": "",
+          "name": "  Имя\u0001x ",
+          "mode": "lists"
+        },
+        "result": {
+          "name": "Имя x",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "direct",
+          "direct": "",
+          "proxy": "suffix:a.com",
+          "block": "",
+          "rules": []
+        }
+      },
+      {
+        "input": {
+          "final": "direct",
+          "proxy": "bad:line",
+          "direct": "",
+          "block": ""
+        },
+        "result": null
+      },
+      {
+        "input": {
+          "final": "direct",
+          "proxy": "",
+          "direct": "",
+          "block": "",
+          "mode": "rules",
+          "rules": [
+            {
+              "action": "proxy",
+              "lines": "a.com",
+              "name": "",
+              "enabled": false
+            }
+          ]
+        },
+        "result": {
+          "name": "Default",
+          "mode": "rules",
+          "simple": {
+            "kind": "except",
+            "sites": ""
+          },
+          "final": "direct",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": [
+            {
+              "name": "Правило 1",
+              "action": "proxy",
+              "lines": "a.com",
+              "enabled": false
+            }
+          ]
+        }
+      },
+      {
+        "input": {
+          "final": "direct",
+          "proxy": "",
+          "direct": "",
+          "block": "",
+          "rules": [
+            {
+              "action": "x",
+              "lines": ""
+            }
+          ]
+        },
+        "result": null
+      },
+      {
+        "input": {
+          "final": "direct",
+          "proxy": "",
+          "direct": "",
+          "block": "",
+          "simple": {
+            "kind": "only",
+            "sites": "a.com"
+          }
+        },
+        "result": {
+          "name": "Default",
+          "mode": "simple",
+          "simple": {
+            "kind": "only",
+            "sites": "a.com"
+          },
+          "final": "direct",
+          "direct": "",
+          "proxy": "",
+          "block": "",
+          "rules": []
+        }
+      },
+      {
+        "input": {
+          "final": "direct",
+          "proxy": "",
+          "direct": "",
+          "block": "",
+          "simple": {
+            "kind": "zzz",
+            "sites": "a.com"
+          }
+        },
+        "result": null
+      },
+      {
+        "input": {
+          "final": "direct",
+          "proxy": "",
+          "direct": "",
+          "block": "",
+          "simple": {
+            "kind": "only",
+            "sites": "ip:1.2.3.4"
+          }
+        },
+        "result": null
+      }
+    ]
+  },
   "confs": {
     "wireguard": {
       "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",

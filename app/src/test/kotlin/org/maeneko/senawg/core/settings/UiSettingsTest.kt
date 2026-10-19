@@ -40,4 +40,13 @@ class UiSettingsTest {
         assertEquals(ThemeMode.DARK, s.theme)
         assertTrue(Json.encodeToString(UiSettings()).contains("\"traffic\":\"total\"").not()) // defaults are not written
     }
+
+    @Test
+    fun routingIsKeptOnlyWhileEveryLineParses() {
+        val good = org.maeneko.senawg.core.routing.RoutingSettings(simple = org.maeneko.senawg.core.routing.SimpleRouting(sites = "example.com"))
+        assertEquals(good, UiSettings(routing = good).sanitized().routing)
+        val bad = good.copy(proxy = "nonsense:line")
+        assertEquals(org.maeneko.senawg.core.routing.ROUTING_DEFAULTS, UiSettings(routing = bad).sanitized().routing)
+        assertEquals(org.maeneko.senawg.core.routing.ROUTING_DEFAULTS, UiSettings().sanitized().routing)
+    }
 }

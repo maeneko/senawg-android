@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.IpPrefix
 import android.net.VpnService
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import org.maeneko.senawg.MainActivity
 import org.maeneko.senawg.R
 import org.maeneko.senawg.SenawgApp
@@ -28,6 +31,14 @@ import org.maeneko.senawg.core.config.TunnelStats
 import org.maeneko.senawg.core.config.buildUapiSet
 import org.maeneko.senawg.core.config.parseStats
 import org.maeneko.senawg.core.config.splitEndpoint
+import org.maeneko.senawg.core.routing.AppRouting
+import org.maeneko.senawg.core.routing.BuilderRoutes
+import org.maeneko.senawg.core.routing.RoutingPlan
+import org.maeneko.senawg.core.routing.VIRTUAL_DNS
+import org.maeneko.senawg.core.routing.builderRoutes
+import org.maeneko.senawg.core.routing.engineOptions
+import org.maeneko.senawg.core.routing.parseRouteSpec
+import org.maeneko.senawg.core.routing.planRouting
 import org.maeneko.senawg.core.settings.isIpAddress
 import org.maeneko.senawg.core.tunnel.ActiveTunnel
 import org.maeneko.senawg.core.tunnel.AppState
@@ -47,6 +58,15 @@ class AwgVpnService : VpnService() {
         private const val CHANNEL = "vpn"
         private const val NOTIFICATION_ID = 1
 
+        /** Debug builds can pretend to be older than Android 13, to try the way routes are computed there. */
+        @Volatile var forceLegacyRoutes = false
+
+        /** Debug builds can try other pauses after the engine moves to a new interface; -1 is the engine's own. */
+        @Volatile var settleMs = -1
+
+        /** Builder.excludeRoute exists from Android 13; before that «all but these» is spelled out as networks. */
+        private val NATIVE_EXCLUDE get() = Build.VERSION.SDK_INT >= 33 && !forceLegacyRoutes
+
         private val _instance = MutableStateFlow<AwgVpnService?>(null)
 
         /** The running service; null while there is none. */
@@ -56,6 +76,10 @@ class AwgVpnService : VpnService() {
     private val graph get() = (application as SenawgApp).graph
     private var engine: org.maeneko.senawg.mobile.Tunnel? = null
     private var activeName: String? = null
+
+    /** What the interface is built from, kept to build it again when the engine asks for other routes. */
+    private class Session(val tunnel: Tunnel, val apps: AppRouting)
+    @Volatile private var session: Session? = null
     private var lastNetwork: android.net.Network? = null
     private var rebindJob: Job? = null
     private var stateJob: Job? = null
@@ -124,11 +148,20 @@ class AwgVpnService : VpnService() {
         try {
             val endpointIp = resolveEndpoint(tunnel.endpoint)
             val uapi = buildUapiSet(tunnel, secrets, endpointIp)
+            val plan = planRouting(graph.settings.current().routing, packageName)
+            for (w in plan.warnings) graph.log.warn("Маршрутизация: $w")
+            val options = plan.engine?.let {
+                val tunnelV6 = tunnel.address.contains(':') && tunnel.allowedIps.any { a -> a.startsWith("::/") }
+                Json.encodeToString(engineOptions(it, tunnel.dns, graph.network.dnsServers(), tunnelV6, endpointIp, NATIVE_EXCLUDE, settleMs))
+            }.orEmpty()
+            val routes = if (options.isEmpty()) null else builderRoutes(parseRouteSpec(Mobile.initialRoutes(options)), NATIVE_EXCLUDE)
+            session = Session(tunnel, plan.apps)
             val fd = withContext(Dispatchers.IO) {
-                val pfd = configure(tunnel).establish() ?: throw UserCancelledException()
+                val pfd = configure(tunnel, plan.apps, routes).establish() ?: throw UserCancelledException()
                 pfd.detachFd() // the engine owns the descriptor from here on
             }
-            val started = withContext(Dispatchers.IO) { Mobile.start(fd, uapi, true, EngineCallbacks()) }
+            val started = withContext(Dispatchers.IO) { Mobile.start(fd, uapi, true, options, EngineCallbacks()) }
+            if (options.isNotEmpty()) graph.log.info("Маршрутизация по правилам: ${plan.engine?.rules?.size ?: 0}")
             engine?.stop()
             engine = started
             activeName = tunnel.name
@@ -152,6 +185,7 @@ class AwgVpnService : VpnService() {
         stopped = true
         engine?.stop()
         engine = null
+        session = null
         activeName = null
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -170,7 +204,11 @@ class AwgVpnService : VpnService() {
         (all.firstOrNull { it is Inet4Address } ?: all.first()).hostAddress!!
     }
 
-    private fun configure(tunnel: Tunnel): Builder {
+    /**
+     * The interface: the tunnel's address, and either the routes the key allows (everything it names goes in) or, when the engine
+     * routes by name, the routes it asked for with only the virtual resolver as DNS.
+     */
+    private fun configure(tunnel: Tunnel, apps: AppRouting, routing: BuilderRoutes?): Builder {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val b = Builder().setSession(tunnel.name).setMtu(tunnel.mtu ?: 1280).setConfigureIntent(open)
         if (Build.VERSION.SDK_INT >= 29) b.setMetered(false)
@@ -178,17 +216,33 @@ class AwgVpnService : VpnService() {
             val (ip, prefix) = cidr(a)
             b.addAddress(ip, prefix)
         }
-        tunnel.dns.forEach { b.addDnsServer(it) }
-        var v4Default = false
-        var v6Default = false
-        for (r in tunnel.allowedIps) {
-            val (ip, prefix) = cidr(r)
-            b.addRoute(ip, prefix)
-            if (prefix == 0) if (':' in ip) v6Default = true else v4Default = true
+        if (routing != null) {
+            // Applications ask the engine's resolver, which knows which names go where.
+            b.addDnsServer(VIRTUAL_DNS)
+            for (n in routing.add) b.addRoute(n.address, n.bits)
+            if (NATIVE_EXCLUDE) for (n in routing.exclude) b.excludeRoute(IpPrefix(InetAddress.getByName(n.address), n.bits))
+        } else {
+            tunnel.dns.forEach { b.addDnsServer(it) }
+            var v4Default = false
+            var v6Default = false
+            for (r in tunnel.allowedIps) {
+                val (ip, prefix) = cidr(r)
+                b.addRoute(ip, prefix)
+                if (prefix == 0) if (':' in ip) v6Default = true else v4Default = true
+            }
+            // A full tunnel for one family must not leave the other one outside it.
+            if (v4Default && !v6Default) b.addRoute("::", 0)
+            if (v6Default && !v4Default) b.addRoute("0.0.0.0", 0)
         }
-        // A full tunnel for one family must not leave the other one outside it.
-        if (v4Default && !v6Default) b.addRoute("::", 0)
-        if (v6Default && !v4Default) b.addRoute("0.0.0.0", 0)
+        when (apps) {
+            AppRouting.None -> {}
+            is AppRouting.Disallow -> for (pkg in apps.packages) runCatching { b.addDisallowedApplication(pkg) }
+            is AppRouting.Allow -> {
+                val added = apps.packages.count { pkg -> runCatching { b.addAllowedApplication(pkg) }.isSuccess }
+                // An empty list would let every application in: with none of the chosen ones installed, none goes through.
+                if (added == 0) b.addAllowedApplication(packageName)
+            }
+        }
         return b
     }
 
@@ -202,6 +256,20 @@ class AwgVpnService : VpnService() {
     private inner class EngineCallbacks : Callbacks {
         override fun protect(fd: Int): Boolean = this@AwgVpnService.protect(fd)
         override fun log(level: Int, line: String) = graph.engineLog.line(level, line)
+
+        /** The engine routed another address: a new interface with the routes it states, whose descriptor it takes over. */
+        override fun rebuild(routes: String): Int {
+            val s = session ?: return -1
+            return try {
+                val pfd = configure(s.tunnel, s.apps, builderRoutes(parseRouteSpec(routes), NATIVE_EXCLUDE)).establish() ?: return -1
+                val fd = pfd.detachFd()
+                setUnderlyingNetworks(lastNetwork?.let { arrayOf(it) })
+                fd
+            } catch (e: Exception) {
+                graph.log.warn("Не удалось перестроить интерфейс: ${e.message}")
+                -1
+            }
+        }
     }
 
     /** The physical network changed: tell the system which one the tunnel rides on, and reopen the engine's sockets. */
@@ -215,6 +283,8 @@ class AwgVpnService : VpnService() {
         rebindJob = graph.scope.launch {
             delay(500) // one change of network is several callbacks
             try {
+                // The names that go around the VPN are asked of the new network's resolvers.
+                running.setDirectDns(graph.network.dnsServers().joinToString(","))
                 withContext(Dispatchers.IO) { running.rebind() }
                 graph.log.info("Сеть изменилась — соединение с сервером переоткрыто")
             } catch (e: Exception) {
