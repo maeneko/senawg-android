@@ -11,7 +11,7 @@ Kotlin, Jetpack Compose, ядро — тот же `amneziawg-go`, что в де
 
 | Каталог | Что |
 |---|---|
-| `engine/` | Go-модуль: `amneziawg-go` на дескрипторе от `VpnService`, защита сокетов, gomobile-API (`ma.senawg.mobile`) |
+| `engine/` | Go-модуль: `amneziawg-go` на дескрипторе от `VpnService`, защита сокетов, gomobile-API (`org.maeneko.senawg.mobile`) |
 | `app/core/` | Чистая логика без Android: разбор `vpn://` и `.conf`, UAPI, статистика, журнал, `TunnelManager`. Тесты сверяются с эталонами десктопа |
 | `app/vpn/` | `AwgVpnService`, монитор сети, проверка связи, плитка быстрых настроек |
 | `app/data/` | Хранилища: туннели и настройки — JSON в формате десктопа, ключи — AES-GCM в Android Keystore |
@@ -50,7 +50,7 @@ node scripts/dump-golden.mjs ../senawg-android/app/src/test/resources/golden.jso
 ```
 
 `-gen` — `wireguard`, `legacy` или `2.0`; `-selftest` проверяет сам сервер. В debug-сборке есть приёмник команд для adb
-(`app/src/debug`): `adb shell am broadcast -n ma.senawg.android/.DebugReceiver -a ma.senawg.android.debug.CONNECT`
+(`app/src/debug`): `adb shell am broadcast -n org.maeneko.senawg/.DebugReceiver -a org.maeneko.senawg.debug.CONNECT`
 (`IMPORT --es link …`, `CONNECT`, `DISCONNECT`, `STATE`, …). Он закрыт разрешением `DUMP`: его есть только у adb shell.
 
 ## Коммиты

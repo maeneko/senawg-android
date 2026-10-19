@@ -14,11 +14,11 @@ val signing = Properties().apply {
 }
 
 android {
-    namespace = "ma.senawg.android"
+    namespace = "org.maeneko.senawg"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "ma.senawg.android"
+        applicationId = "org.maeneko.senawg"
         minSdk = 26
         targetSdk = 36
         versionCode = 1

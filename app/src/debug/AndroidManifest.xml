@@ -3,7 +3,7 @@
     <application>
         <!-- Debug builds only: drives the app from `adb shell am broadcast` for end-to-end checks. Only a sender holding DUMP (the adb shell does, other apps do not) may use it: it can import keys and connect. -->
         <receiver
-            android:name="ma.senawg.android.DebugReceiver"
+            android:name="org.maeneko.senawg.DebugReceiver"
             android:exported="true"
             android:permission="android.permission.DUMP" />
     </application>

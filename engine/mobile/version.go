@@ -1,4 +1,4 @@
-// Package mobile is what gomobile exposes to the Android app as ma.senawg.engine.Mobile.
+// Package mobile is what gomobile exposes to the Android app as org.maeneko.senawg.mobile.Mobile.
 package mobile
 
 import (

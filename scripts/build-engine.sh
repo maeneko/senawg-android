@@ -19,5 +19,5 @@ have=$(cd "$ROOT/engine" && go list -m -f '{{.Version}}' github.com/amnezia-vpn/
 mkdir -p "$ROOT/app/libs"
 cd "$ROOT/engine"
 gomobile bind -target=android/arm64,android/arm,android/amd64 -androidapi 26 \
-  -trimpath -ldflags='-s -w' -javapkg=ma.senawg -o "$ROOT/app/libs/engine.aar" ./mobile
+  -trimpath -ldflags='-s -w' -javapkg=org.maeneko.senawg -o "$ROOT/app/libs/engine.aar" ./mobile
 ls -la "$ROOT/app/libs/engine.aar"
