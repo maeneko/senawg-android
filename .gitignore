@@ -9,3 +9,4 @@ local.properties
 app/libs/*.aar
 app/libs/*.jar
 engine/build/
+dist/
