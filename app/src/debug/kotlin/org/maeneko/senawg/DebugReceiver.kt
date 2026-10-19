@@ -24,6 +24,11 @@ class DebugReceiver : BroadcastReceiver() {
                         if (id == null) Log.e(TAG, "connect: no tunnels") else graph.connect(id)
                     }
                     "DISCONNECT" -> graph.disconnect()
+                    "UPDATE_SERVER" -> graph.updateSource.apply {
+                        intent.getStringExtra("url")?.let { origin = it }
+                        intent.getStringExtra("key")?.let { keys = keys + it }
+                    }
+                    "UPDATE_CHECK" -> graph.scope.launch { graph.checkUpdates(); Log.i(TAG, "update: " + graph.updates.state.value) }
                     "MA7_ORIGIN" -> org.maeneko.senawg.vpn.HttpMa7Transport.originOverride = intent.getStringExtra("url")
                     "ACCOUNT" -> {
                         val store = org.maeneko.senawg.data.FileSubscriptionStore(context.filesDir)

@@ -1,0 +1,75 @@
+name: release
+# A tag vX.Y.Z builds the engine and the signed APK, signs the update with the key the desktop's updates use, and publishes both as a
+# pre-release on GitHub. Secrets (Settings → Secrets and variables → Actions):
+#   ANDROID_KEYSTORE_BASE64   the release keystore (base64 of the .jks)
+#   ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
+#   UPDATE_SIGNING_KEY        base64 PKCS#8 DER of the Ed25519 update key (the desktop's: its public half is in UPDATE_KEYS)
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: The tag is the version
+        run: |
+          version="$(sed -n 's/.*versionName = "\(.*\)".*/\1/p' app/build.gradle.kts)"
+          test "v$version" = "$GITHUB_REF_NAME" || { echo "tag $GITHUB_REF_NAME, but versionName is $version"; exit 1; }
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: engine/go.mod
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: NDK
+        run: echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;29.0.14206865"
+      - name: gomobile
+        run: go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobind@latest
+      - name: Go tests
+        run: cd engine && go test ./...
+      - name: Engine
+        run: ./scripts/build-engine.sh
+      - name: Release key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          dir="$HOME/.config/senawg-android"
+          mkdir -p "$dir"
+          printf '%s' "$KEYSTORE" | base64 -d > "$dir/release.jks"
+          {
+            echo "storeFile=$dir/release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > "$dir/signing.properties"
+      - name: Tests and APK
+        run: ./gradlew :app:testDebugUnitTest :app:assembleRelease
+      - name: The APK is signed
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/SenAWG-$VERSION-android.apk"
+          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "dist/SenAWG-$VERSION-android.apk"
+      - name: Sign the update
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: node scripts/sign-update.mjs dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" --prerelease --title "SenAWG $VERSION for Android" \
+            --notes "APK for Android 8.0 and newer (arm64, armeabi-v7a). The .sig next to it is the update's signature: the app checks it itself." \
+            "dist/SenAWG-$VERSION-android.apk" "dist/SenAWG-$VERSION-android.apk.sig"

@@ -9,6 +9,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -33,6 +34,10 @@ import org.maeneko.senawg.core.sen.isSenLink
 import org.maeneko.senawg.core.sen.sha256
 import org.maeneko.senawg.core.tunnel.TunnelHooks
 import org.maeneko.senawg.core.tunnel.TunnelManager
+import org.maeneko.senawg.core.update.Found
+import org.maeneko.senawg.core.update.UpdateHost
+import org.maeneko.senawg.core.update.UpdateSource
+import org.maeneko.senawg.core.update.Updater
 import org.maeneko.senawg.data.FileSubscriptionStore
 import org.maeneko.senawg.data.KeystoreCipher
 import org.maeneko.senawg.data.Ma7FileStore
@@ -40,12 +45,18 @@ import org.maeneko.senawg.vpn.HttpMa7Transport
 import org.maeneko.senawg.data.SecretStore
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.TunnelStore
+import org.maeneko.senawg.vpn.ApkInstaller
 import org.maeneko.senawg.vpn.EngineCrypto
 import org.maeneko.senawg.vpn.EngineLog
 import org.maeneko.senawg.vpn.HttpSenTransport
+import org.maeneko.senawg.vpn.HttpUpdateTransport
 import org.maeneko.senawg.vpn.NetworkMonitor
 import org.maeneko.senawg.vpn.ServiceBackend
 import org.maeneko.senawg.vpn.probeTunnel
+
+/** The first look at the site a little after the app starts (not in the way of the start), then every six hours while the process lives. */
+private const val UPDATE_FIRST_MS = 20_000L
+private const val UPDATE_EVERY_MS = 6 * 3600_000L
 
 sealed interface ImportResult {
     /** [bindings]: only for a master key, and only when its server could say how many device slots are taken. */
@@ -77,6 +88,9 @@ class Graph(val app: Application) {
     val appliedRouting = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     private val backend = ServiceBackend(app, network)
     private val subscriptions = FileSubscriptionStore(app.filesDir)
+
+    /** What the manifest says; the update check compares against it. */
+    val appVersion: String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "0"
 
     private val ma7Client = Ma7Client(HttpMa7Transport())
 
@@ -117,7 +131,7 @@ class Graph(val app: Application) {
                 override fun forget(id: String) = manager.forget(id)
             },
             log = log,
-            version = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "0",
+            version = appVersion,
             deviceId = { signPub -> deviceId(app, signPub) },
             deviceName = { Build.MODEL.trim().take(64).ifEmpty { "Android" } },
         ),
@@ -137,8 +151,49 @@ class Graph(val app: Application) {
 
     val ma7 get() = ma7Client
 
+    private val updateFiles = File(app.cacheDir, "updates")
+    internal val updateSource = UpdateSource(HttpUpdateTransport { network.best() }, EngineCrypto, appVersion, updateFiles, log = { log.info(it) })
+    private val apkInstaller = ApkInstaller(app)
+
+    /** A new version of the app: found on the site, downloaded and verified by our key, put over this one by the system's installer. */
+    val updates = Updater(object : UpdateHost {
+        override suspend fun check() = updateSource.check()
+        override suspend fun download(found: Found, report: (Long, Long) -> Unit) = updateSource.download(found, report)
+        override suspend fun install(version: String, file: File) = apkInstaller.install(file)
+        // A download of a dozen megabytes by itself only where it costs nothing; on mobile data the person is asked.
+        override fun downloadsByItself() = settings.current().autoUpdate && !network.metered()
+        override fun log(level: String, message: String) = when (level) {
+            "error" -> this@Graph.log.error(message)
+            "warn" -> this@Graph.log.warn(message)
+            else -> this@Graph.log.info(message)
+        }
+    })
+
+    /** Asks the site for a new version unless that was done lately, or the person turned checking off. */
+    suspend fun checkUpdatesIfDue() {
+        val s = settings.current()
+        if (!s.autoUpdate || System.currentTimeMillis() - s.updateCheckedAt < UPDATE_EVERY_MS) return
+        settings.update { it.copy(updateCheckedAt = System.currentTimeMillis()) }
+        updates.check()
+    }
+
+    /** «Проверить обновления»: at once, whatever the setting says. */
+    suspend fun checkUpdates() {
+        settings.update { it.copy(updateCheckedAt = System.currentTimeMillis()) }
+        updates.check()
+    }
+
     init {
+        // A file left by the last update is of no use: the card starts from «Проверить обновления».
+        updateFiles.deleteRecursively()
         ma7Notices.start()
+        scope.launch {
+            delay(UPDATE_FIRST_MS)
+            while (true) {
+                runCatching { checkUpdatesIfDue() }
+                delay(UPDATE_EVERY_MS)
+            }
+        }
         // The tunnel list changes under a master key's refresh; the screens read it through the tunnel manager.
         scope.launch { sen.state.collect { manager.refresh() } }
         // The background job runs while there is a key to refresh or a tunnel the system may take down.

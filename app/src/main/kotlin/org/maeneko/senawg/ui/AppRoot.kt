@@ -76,6 +76,7 @@ import org.maeneko.senawg.ui.components.SenDialog
 import org.maeneko.senawg.ui.components.SenIcon
 import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SenIconImage
+import org.maeneko.senawg.ui.components.UpdateUi
 import org.maeneko.senawg.ui.components.previewOf
 import org.maeneko.senawg.ui.screens.AppFacts
 import org.maeneko.senawg.ui.screens.KeyScreen
@@ -102,6 +103,7 @@ fun AppRoot(vm: AppViewModel) {
     val routingStale by vm.routingStale.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val keyless by vm.keyless.collectAsStateWithLifecycle()
+    val updateState by vm.update.collectAsStateWithLifecycle()
     val logEntries by vm.logs.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
 
@@ -201,7 +203,7 @@ fun AppRoot(vm: AppViewModel) {
                             when (target) {
                                 AppView.PROFILE -> if (accounts.isNotEmpty()) view = View.Profile
                                 AppView.KEY -> if (keys.subscriptions.isNotEmpty()) view = View.Key
-                                AppView.SETTINGS -> view = View.Settings
+                                AppView.SETTINGS -> { tab = SettingsTab.App; view = View.Settings }
                             }
                         },
                         routing = routingSummary(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingSummary(settings.routing, ANDROID_CAPABILITIES).on,
@@ -235,6 +237,10 @@ fun AppRoot(vm: AppViewModel) {
                             onAskNotifications = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
                             onAllowBackground = { allowBackground(ctx) },
                             onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
+                            update = UpdateUi(
+                                state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
+                                onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onInstall = vm::installUpdate,
+                            ),
                         )
                     }
                 }

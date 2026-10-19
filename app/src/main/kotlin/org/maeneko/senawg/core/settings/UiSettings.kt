@@ -50,6 +50,10 @@ data class UiSettings(
     val routing: RoutingSettings = ROUTING_DEFAULTS,
     /** Notices the person closed (their ids), so they do not come back; MA7's own that it stopped sending are dropped from here. */
     val dismissedNotices: List<String> = emptyList(),
+    /** «Обновлять автоматически»: check for a new version by itself and download it ahead (on a network that costs nothing). */
+    val autoUpdate: Boolean = true,
+    /** Epoch ms of the last check the background made, so that it does not ask more often than it should. */
+    val updateCheckedAt: Long = 0,
 )
 
 private val WITH_DEFAULTS = Json { encodeDefaults = true }

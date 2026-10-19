@@ -38,6 +38,8 @@ import org.maeneko.senawg.ui.components.Segmented
 import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenTextField
 import org.maeneko.senawg.ui.components.SettingsGroup
+import org.maeneko.senawg.ui.components.UpdateCard
+import org.maeneko.senawg.ui.components.UpdateUi
 import org.maeneko.senawg.ui.components.SwitchRow
 import org.maeneko.senawg.ui.theme.sen
 
@@ -81,6 +83,7 @@ fun SettingsScreen(
     onAskNotifications: () -> Unit,
     onAllowBackground: () -> Unit = {},
     onReport: (() -> Unit)? = null,
+    update: UpdateUi? = null,
     modifier: Modifier = Modifier,
 ) {
     if (tab == SettingsTab.Diagnostics) {
@@ -92,7 +95,7 @@ fun SettingsScreen(
         when (tab) {
             SettingsTab.Interface -> InterfaceTab(settings, facts, onChange)
             SettingsTab.Network -> NetworkTab(settings, keyDns, facts, onChange)
-            SettingsTab.App -> AppTab(facts, onOpenVpnSettings, onAskNotifications, onAllowBackground)
+            SettingsTab.App -> AppTab(facts, settings.units, update, onOpenVpnSettings, onAskNotifications, onAllowBackground)
             SettingsTab.Diagnostics -> Unit
         }
     }
@@ -200,12 +203,13 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
 }
 
 @Composable
-private fun AppTab(facts: AppFacts, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
+private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
     SettingsGroup("О SenAWG") {
         Text("Версия ${facts.version}", style = MaterialTheme.typography.bodyMedium)
         Text(facts.engine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono)
         Text("Простой VPN-клиент AmneziaWG для проекта SenAmnesia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
     }
+    if (update != null) UpdateCard(update, facts.version, units)
     SettingsGroup(
         "Постоянный VPN",
         "Чтобы трафик не уходил мимо VPN, когда он оборвался, включите в системных настройках «Постоянный VPN» и «Блокировать соединения без VPN». Тогда после перезагрузки телефона SenAWG подключится сам, к последнему серверу.",

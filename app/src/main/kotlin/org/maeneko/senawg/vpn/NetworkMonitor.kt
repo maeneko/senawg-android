@@ -72,6 +72,12 @@ class NetworkMonitor(context: Context) {
         return Build.VERSION.SDK_INT >= 28 && lp.isPrivateDnsActive && lp.privateDnsServerName != null
     }
 
+    /** Whether the network a download would use is paid by the megabyte (mobile data); true too when there is none. */
+    fun metered(): Boolean {
+        val caps = cm.getNetworkCapabilities(best() ?: return true) ?: return true
+        return !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+    }
+
     /** The network to prefer: validated first, then Wi-Fi and Ethernet over mobile data; null when there is none. */
     fun best(): Network? = synchronized(networks) {
         networks.maxByOrNull { n ->

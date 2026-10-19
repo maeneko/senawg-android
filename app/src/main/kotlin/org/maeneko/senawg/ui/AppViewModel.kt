@@ -21,6 +21,7 @@ import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.core.ma7.NoticeAction
 import org.maeneko.senawg.core.ma7.Priority
 import org.maeneko.senawg.core.ma7.Tone
+import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.core.ma7.toAppNotices
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.settings.MAX_DISMISSED
@@ -53,7 +54,7 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     val keys: StateFlow<SenState> = graph.sen.state
 
     /** What the main screen shows: the keys the server revoked and what MA7 says to each account, minus what was closed; the subscription first. */
-    val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, graph.ma7Notices.notices, graph.settings.flow) { sen, ma7, s ->
+    val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, graph.ma7Notices.notices, graph.settings.flow, graph.updates.state) { sen, ma7, s, update ->
         val revoked = sen.revoked.map {
             AppNotice(
                 id = "sen-revoked-${it.id}", tone = Tone.ERROR, priority = Priority.HIGH,
@@ -64,9 +65,27 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
             )
         }
         val own = toAppNotices(ma7.filterKeys { it in sen.accounts })
-        (revoked + own).filter { it.id !in s.dismissedNotices }
+        // A new version is news, not a warning: it waits in the list below the subscription's.
+        val version = (update as? UpdateState.Available)?.version ?: (update as? UpdateState.Ready)?.version
+        val news = listOfNotNull(
+            version?.let {
+                AppNotice(
+                    id = "update-$it", tone = Tone.INFO, priority = Priority.NORMAL,
+                    title = "Доступна SenAWG $it",
+                    text = if (update is UpdateState.Ready) "Обновление загружено и проверено — осталось установить." else "Можно скачать и установить новую версию.",
+                    action = NoticeAction(if (update is UpdateState.Ready) "Установить" else "Обновить", AppView.SETTINGS), at = Long.MAX_VALUE,
+                )
+            },
+        )
+        (revoked + own + news).filter { it.id !in s.dismissedNotices }
             .sortedWith(compareBy<AppNotice> { it.priority.ordinal }.thenByDescending { it.at })
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    /** The «Обновления» card. The work goes on the app's own scope: leaving the screen does not stop a download. */
+    val update: StateFlow<UpdateState> = graph.updates.state
+    fun checkUpdate() { graph.scope.launch { graph.checkUpdates() } }
+    fun downloadUpdate() { graph.scope.launch { graph.updates.download() } }
+    fun installUpdate() { graph.scope.launch { graph.updates.install() } }
 
     fun dismissNotice(id: String) {
         if (notices.value.any { it.id == id && it.dismissible }) graph.settings.update { it.copy(dismissedNotices = (it.dismissedNotices + id).takeLast(MAX_DISMISSED)) }
