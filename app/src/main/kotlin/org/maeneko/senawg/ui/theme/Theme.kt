@@ -101,7 +101,7 @@ private val LocalSenColors = staticCompositionLocalOf { LightSen }
 val MaterialTheme.sen: SenColors
     @Composable @ReadOnlyComposable get() = LocalSenColors.current
 
-/** Two weights only, 400 and 500, never bold; sentence case. Scale 28 / 20 / 17 / 16 / 15 / 14 / 13 / 12, nothing below 12. */
+/** Two weights only, 400 and 500, never bold; sentence case. Scale 28 / 20 / 17 / 16 / 14 / 13 / 12, nothing below 12. */
 private fun style(size: Int, weight: FontWeight = FontWeight.Normal, line: Float = 1.4f) =
     TextStyle(fontFamily = FontFamily.Default, fontSize = size.sp, lineHeight = (size * line).sp, fontWeight = weight)
 
@@ -111,9 +111,9 @@ private val SenTypography = Typography(
     titleMedium = style(17, FontWeight.Medium, 1.3f),
     titleSmall = style(16, FontWeight.Medium, 1.3f),
     bodyLarge = style(16),
-    bodyMedium = style(15),
+    bodyMedium = style(14),
     bodySmall = style(13),
-    labelLarge = style(15, FontWeight.Medium, 1.2f),
+    labelLarge = style(14, FontWeight.Medium, 1.2f),
     labelMedium = style(13),
     labelSmall = style(12),
 )

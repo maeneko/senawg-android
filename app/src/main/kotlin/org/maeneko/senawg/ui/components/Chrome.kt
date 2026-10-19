@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -46,25 +48,28 @@ val Mono = FontFamily.Monospace
 
 /** «Legacy (1.5)», «AmneziaWG 2.0» …: plain muted text, as on the desktop. */
 @Composable
-fun VersionText(tunnel: Tunnel) {
-    Text(detectAwgVersion(tunnel.awg).label, color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+fun VersionText(tunnel: Tunnel, tint: Color = MaterialTheme.sen.onSurfaceMuted) {
+    Text(detectAwgVersion(tunnel.awg).label, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
 }
 
-/** `host · version [· ping]`, the second line of a server. */
+/** `host · version [· ping]`, the second line of a server: 12 sp, the address in mono. */
 @Composable
-fun ServerSubline(tunnel: Tunnel, ping: String? = null) {
+fun ServerSubline(tunnel: Tunnel, ping: String? = null, tint: Color = MaterialTheme.sen.onSurfaceMuted) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(endpointHost(tunnel.endpoint), color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall, fontFamily = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text("·", color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
-        VersionText(tunnel)
+        Text(endpointHost(tunnel.endpoint), color = tint, style = MaterialTheme.typography.labelSmall, fontFamily = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        Text("·", color = tint, style = MaterialTheme.typography.labelSmall)
+        VersionText(tunnel, tint)
         if (ping != null) {
-            Text("·", color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall)
-            Text(ping, color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+            Text("·", color = tint, style = MaterialTheme.typography.labelSmall)
+            Text(ping, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
         }
     }
 }
 
-/** Current server above the navigation bar; opens and closes the server list. */
+/**
+ * Current server above the navigation bar; opens and closes the server list. Like the desktop's: the text has the
+ * room the two buttons stand in on its right, the ping button left of the arrow.
+ */
 @Composable
 fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean, onToggle: () -> Unit, onPing: () -> Unit, modifier: Modifier = Modifier) {
     val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(280, easing = StandardEasing), label = "chevron")
@@ -75,18 +80,19 @@ fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean
         contentColor = MaterialTheme.colorScheme.onSurface,
         border = BorderStroke(1.dp, MaterialTheme.sen.outlineVariant),
     ) {
-        Row(Modifier.heightIn(min = 58.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(
-                Modifier.weight(1f).clickable(role = Role.Button, onClick = onToggle).padding(start = 20.dp, top = 8.dp, bottom = 8.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
+        Box {
+            Column(
+                Modifier.fillMaxWidth().heightIn(min = 58.dp).clickable(role = Role.Button, onClick = onToggle).padding(start = 20.dp, top = 8.dp, bottom = 8.dp, end = 88.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             ) {
-                Column(Modifier.weight(1f)) {
-                    Text(tunnel.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    ServerSubline(tunnel, ping)
-                }
-                SenIconImage(SenIcon.Chevron, Modifier.rotate(turn), size = 22.dp)
+                Text(tunnel.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ServerSubline(tunnel, ping)
             }
-            SenIconButton(SenIcon.Pulse, if (canPing) "Проверить задержку" else "Задержку можно проверить, когда VPN подключён", onPing, enabled = canPing, modifier = Modifier.padding(end = 6.dp))
+            SenIconImage(SenIcon.Chevron, Modifier.align(Alignment.CenterEnd).padding(end = 18.dp).rotate(turn), size = 22.dp, tint = MaterialTheme.sen.onSurfaceMuted)
+            SenIconButton(
+                SenIcon.Pulse, if (canPing) "Проверить задержку" else "Задержку можно проверить, когда VPN подключён", onPing,
+                enabled = canPing, tint = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 46.dp).size(36.dp),
+            )
         }
     }
 }

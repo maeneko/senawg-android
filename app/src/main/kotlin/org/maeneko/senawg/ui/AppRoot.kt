@@ -12,6 +12,10 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -61,7 +65,6 @@ import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SenIconImage
 import org.maeneko.senawg.ui.components.previewOf
 import org.maeneko.senawg.ui.screens.AppFacts
-import org.maeneko.senawg.ui.screens.ServerSheet
 import org.maeneko.senawg.ui.screens.SettingsScreen
 import org.maeneko.senawg.ui.screens.SettingsTab
 import org.maeneko.senawg.ui.screens.SettingsTabs
@@ -128,20 +131,23 @@ fun AppRoot(vm: AppViewModel) {
             return@SenTheme
         }
         val current = vm.current(app, settings)
-        BackHandler(enabled = view != View.Tunnels) { view = View.Tunnels }
+        BackHandler(enabled = listOpen) { listOpen = false }
+        BackHandler(enabled = view != View.Tunnels && !listOpen) { view = View.Tunnels }
 
         Scaffold(
             containerColor = MaterialTheme.colorScheme.surface,
-            topBar = { TopBar(view, onAdd = { adding = true }) },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0), // the header takes the status bar itself, so the sheet's dimming can cover it
             bottomBar = {
                 NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     val colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onSecondaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface,
                         unselectedIconColor = MaterialTheme.sen.navText, unselectedTextColor = MaterialTheme.sen.navText,
-                        indicatorColor = MaterialTheme.colorScheme.secondaryContainer,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                     )
-                    NavigationBarItem(view == View.Tunnels, { view = View.Tunnels }, { SenIconImage(SenIcon.Tunnel, size = 24.dp) }, label = { Text("Туннели") }, colors = colors)
-                    NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { Text("Настройки") }, colors = colors)
+                    @Composable fun label(text: String, on: Boolean) =
+                        Text(text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal))
+                    NavigationBarItem(view == View.Tunnels, { view = View.Tunnels }, { SenIconImage(SenIcon.Tunnel, size = 24.dp) }, label = { label("Туннели", view == View.Tunnels) }, colors = colors)
+                    NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { label("Настройки", view == View.Settings) }, colors = colors)
                 }
             },
             snackbarHost = { SnackbarHost(snackbar) },
@@ -152,10 +158,16 @@ fun AppRoot(vm: AppViewModel) {
                         tunnel = current, app = app, settings = settings, ping = ping, nowMs = nowMs, listOpen = listOpen,
                         onPower = { if (app.activeId == current.id) vm.disconnect() else requestConnect(current.id) },
                         onOpenList = { listOpen = true },
+                        onCloseList = { listOpen = false },
+                        onPick = { id -> vm.pick(id); if (app.activeId == null) listOpen = false },
+                        onAdd = { listOpen = false; adding = true },
+                        onRemove = { removingId = it.id },
                         onPing = vm::checkPing,
+                        header = { TopBar(view, appVersion(ctx), onAdd = { adding = true }) },
                     )
                     View.Settings -> {
-                        SettingsTabs(tab, { tab = it }, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                        TopBar(view, appVersion(ctx), onAdd = {})
+                        SettingsTabs(tab, { tab = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
                         SettingsScreen(
                             tab = tab, settings = settings, keyDns = current?.dns.orEmpty(), logs = logs,
                             facts = AppFacts(
@@ -171,15 +183,6 @@ fun AppRoot(vm: AppViewModel) {
             }
         }
 
-        if (listOpen) {
-            ServerSheet(
-                app, current?.id,
-                onPick = { id -> vm.pick(id); if (app.activeId == null) listOpen = false },
-                onAdd = { listOpen = false; adding = true },
-                onRemove = { removingId = it.id },
-                onDismiss = { listOpen = false },
-            )
-        }
         if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import)
         app.tunnels.find { it.id == removingId }?.let { t ->
             RemoveDialog(t, onClose = { removingId = null }, onRemove = { removingId = null; vm.remove(t.id) })
@@ -187,13 +190,17 @@ fun AppRoot(vm: AppViewModel) {
     }
 }
 
+/** Logo, the title (the app and its version on «Туннели», the section's name elsewhere) and, there, a plain «+». */
 @Composable
-private fun TopBar(view: View, onAdd: () -> Unit) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TopBar(view: View, version: String, onAdd: () -> Unit) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
-        Text(if (view == View.Settings) "Настройки" else "SenAWG", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-        if (view == View.Tunnels) SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd)
+        Column(Modifier.weight(1f).heightIn(min = 35.dp), verticalArrangement = Arrangement.Center) {
+            Text(if (view == View.Settings) "Настройки" else "SenAWG", style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
+            if (view == View.Tunnels) Text("v$version", style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = MaterialTheme.sen.onSurfaceMuted)
+        }
+        if (view == View.Tunnels) SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd, tint = MaterialTheme.colorScheme.primary)
     }
 }
 

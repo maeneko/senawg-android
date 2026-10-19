@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -34,6 +36,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import org.maeneko.senawg.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.R
@@ -68,46 +72,46 @@ fun WelcomeScreen(onImport: (String, String?) -> ImportResult, hold: (Boolean) -
     }
 
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        Column(
-            Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            Image(painterResource(R.drawable.logo), null, Modifier.size(96.dp).clip(RoundedCornerShape(22.dp)))
-            Spacer(Modifier.height(24.dp))
-            Text("Приветствую вас!", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            Text(
-                if (valid) "Ваш первый сервер:" else "Вставьте ваш первый ключ:",
-                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.sen.onSurfaceMuted,
-            )
-            Spacer(Modifier.height(16.dp))
-            KeyField(link, { link = it; saveError = null }, fileName, { fileName = it }, locked = phase != Phase.Input)
-            saveError?.let {
-                Spacer(Modifier.height(8.dp))
-                Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
-            }
-            Spacer(Modifier.height(16.dp))
-            AnimatedVisibility(phase == Phase.Done || phase == Phase.Leaving, enter = fadeIn(), exit = fadeOut()) {
-                Row(Modifier.padding(bottom = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    SenIconImage(SenIcon.Check, size = 18.dp, tint = MaterialTheme.sen.okFg)
-                    Text("Приятного пользования! :З", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.sen.okFg)
-                }
-            }
-            if (valid) {
-                SenButton(
-                    if (phase == Phase.Saving) "Добавляю…" else "Далее",
-                    onClick = {
-                        phase = Phase.Saving
-                        hold(true) // the screen must outlive the moment the list stops being empty, or the note is never seen
-                        when (val r = onImport(link, fileName)) {
-                            is ImportResult.Ok -> phase = Phase.Done
-                            is ImportResult.Failed -> { saveError = r.error; phase = Phase.Input; hold(false) }
-                        }
-                    },
-                    block = true,
-                    enabled = phase == Phase.Input,
+        Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
+            // The greeting and the key field in the middle, «Далее» at the very bottom, in thumb reach.
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+            ) {
+                Image(painterResource(R.drawable.logo), null, Modifier.padding(bottom = 12.dp).size(52.dp).clip(RoundedCornerShape(14.dp)))
+                Text("Приветствую вас!", style = MaterialTheme.typography.headlineMedium)
+                Text(
+                    if (valid) "Ваш первый сервер:" else "Вставьте ваш первый ключ:",
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(top = 4.dp),
                 )
+                KeyField(link, { link = it; saveError = null }, fileName, { fileName = it }, locked = phase != Phase.Input)
+                saveError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            }
+            Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.BottomCenter) {
+                if (valid) {
+                    SenButton(
+                        if (phase == Phase.Saving) "Добавляю…" else "Далее",
+                        onClick = {
+                            phase = Phase.Saving
+                            hold(true) // the screen must outlive the moment the list stops being empty, or the note is never seen
+                            when (val r = onImport(link, fileName)) {
+                                is ImportResult.Ok -> phase = Phase.Done
+                                is ImportResult.Failed -> { saveError = r.error; phase = Phase.Input; hold(false) }
+                            }
+                        },
+                        block = true,
+                        enabled = phase == Phase.Input,
+                    )
+                }
+                // The green note floats over the button's place, as the desktop's does.
+                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) { AnimatedVisibility(phase == Phase.Done || phase == Phase.Leaving, enter = fadeIn(), exit = fadeOut()) {
+                    Surface(shape = PillShape, color = MaterialTheme.sen.okBg, contentColor = MaterialTheme.sen.okFg, shadowElevation = 4.dp) {
+                        Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            SenIconImage(SenIcon.Check, size = 18.dp, tint = MaterialTheme.sen.okFg)
+                            Text("Приятного пользования! :З", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.sen.okFg)
+                        }
+                    }
+                } }
             }
         }
     }

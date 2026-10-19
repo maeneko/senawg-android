@@ -12,15 +12,17 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -79,27 +81,27 @@ fun KeyField(link: String, onLink: (String) -> Unit, fileName: String?, onFileNa
                 SenButton("Сменить ключ", { onLink(""); onFileName(null) }, variant = BtnVariant.Tonal, block = true, enabled = !locked)
             }
         } else {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                SenTextField(
                     value = link,
                     onValueChange = onLink,
-                    modifier = Modifier.fillMaxWidth(),
-                    minLines = 4,
-                    maxLines = 6,
+                    placeholder = "vpn:// или sen://…",
+                    mono = true,
+                    multiline = true,
                     readOnly = locked,
-                    isError = preview is ImportPreview.Error,
-                    textStyle = TextStyle(fontFamily = Mono, fontSize = 13.sp),
-                    placeholder = { Text("vpn:// или sen://…", fontFamily = Mono) },
-                    shape = MaterialTheme.shapes.small,
+                    error = preview is ImportPreview.Error,
                     keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri),
+                    trailing = {
+                        if (!locked) SenIconButton(
+                            SenIcon.Paste, "Вставить", { pasteFrom(ctx)?.let(onLink) },
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                        )
+                    },
                 )
                 if (preview is ImportPreview.Error) {
-                    Text(preview.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp))
+                    Text(preview.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SenButton("Вставить", { pasteFrom(ctx)?.let(onLink) }, variant = BtnVariant.Tonal, icon = SenIcon.Paste, enabled = !locked)
-                    SenButton("Из файла", { picker.launch(arrayOf("*/*")) }, variant = BtnVariant.Tonal, icon = SenIcon.File, enabled = !locked)
-                }
+                SenButton("Из файла", { picker.launch(arrayOf("*/*")) }, variant = BtnVariant.Tonal, icon = SenIcon.File, enabled = !locked, block = true)
             }
         }
     }
@@ -109,20 +111,25 @@ private fun pasteFrom(ctx: Context): String? =
     ctx.getSystemService(ClipboardManager::class.java).primaryClip
         ?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString()?.trim()?.takeIf { it.isNotEmpty() }
 
+/** The desktop's key–value table: a label column, a value column, hairlines between the rows. */
 @Composable
 private fun KeyTable(tunnel: Tunnel) {
-    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Название", color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.3f))
-            Text(tunnel.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(0.7f), maxLines = 2, overflow = TextOverflow.Ellipsis)
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("IP", color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.3f))
-            Text(endpointHost(tunnel.endpoint), style = MaterialTheme.typography.bodyMedium, fontFamily = Mono, modifier = Modifier.weight(0.7f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Text("Протокол", color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(0.3f))
-            Column(Modifier.weight(0.7f)) { VersionText(tunnel) }
+    androidx.compose.material3.Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.sen.surfaceBright,
+        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.sen.outline),
+    ) {
+        Column {
+            @Composable fun row(label: String, content: @Composable () -> Unit) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(label, color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.labelMedium, modifier = Modifier.width(112.dp))
+                    Box(Modifier.weight(1f)) { content() }
+                }
+            }
+            row("Название") { Text(tunnel.name, style = MaterialTheme.typography.labelLarge.copy(fontSize = 15.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            androidx.compose.material3.HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.sen.outline)
+            row("IP") { Text(endpointHost(tunnel.endpoint), style = MaterialTheme.typography.labelLarge, fontFamily = Mono) }
         }
     }
 }

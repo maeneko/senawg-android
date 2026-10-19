@@ -9,7 +9,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -18,10 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.core.format.formatBytes
 import org.maeneko.senawg.core.log.LogEntry
 import org.maeneko.senawg.core.settings.ByteUnits
@@ -38,6 +35,7 @@ import org.maeneko.senawg.ui.components.Choice
 import org.maeneko.senawg.ui.components.Mono
 import org.maeneko.senawg.ui.components.Segmented
 import org.maeneko.senawg.ui.components.SenButton
+import org.maeneko.senawg.ui.components.SenTextField
 import org.maeneko.senawg.ui.components.SettingsGroup
 import org.maeneko.senawg.ui.components.SwitchRow
 import org.maeneko.senawg.ui.theme.sen
@@ -80,10 +78,10 @@ fun SettingsScreen(
 ) {
     if (tab == SettingsTab.Diagnostics) {
         // The journal takes the whole height and scrolls on its own.
-        LogsPanel(logs, onClearLogs, modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        LogsPanel(logs, onClearLogs, modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp))
         return
     }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 16.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (tab) {
             SettingsTab.Interface -> InterfaceTab(settings, facts, onChange)
             SettingsTab.Network -> NetworkTab(settings, keyDns, onChange)
@@ -135,7 +133,7 @@ private fun RecheckChoices(value: Int, onChange: (Int) -> Unit) {
     RECHECK_ORDER.forEach { sec -> Choice(!own && value == sec, RECHECK_LABELS.getValue(sec), { own = false; onChange(sec) }) }
     Choice(own, "Свой интервал", { own = true })
     if (own) {
-        OutlinedTextField(
+        SenTextField(
             value = draft,
             onValueChange = { text ->
                 val digits = text.filter(Char::isDigit).take(4)
@@ -143,12 +141,10 @@ private fun RecheckChoices(value: Int, onChange: (Int) -> Unit) {
                 val n = digits.toIntOrNull()
                 if (n != null && n != 0 && validRecheck(n)) onChange(n)
             },
-            modifier = Modifier.fillMaxWidth().padding(start = 32.dp),
-            singleLine = true,
-            isError = bad,
-            label = { Text("Секунд, от $RECHECK_MIN до $RECHECK_MAX") },
-            textStyle = TextStyle(fontFamily = Mono, fontSize = 14.sp),
-            shape = MaterialTheme.shapes.small,
+            modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 4.dp),
+            label = "Секунд, от $RECHECK_MIN до $RECHECK_MAX",
+            mono = true,
+            error = bad,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
         )
     }
@@ -173,22 +169,21 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
     }
     val filled = listOf(first, second).map { it.trim() }.filter { it.isNotEmpty() }
     val own = filled.isNotEmpty() && !sameList(filled, keyDns.take(2))
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         listOf(Triple("Основной", first, "1.1.1.1"), Triple("Дополнительный", second, "необязательно")).forEachIndexed { i, (label, value, hint) ->
             val invalid = value.trim().isNotEmpty() && !isIpAddress(value.trim())
-            OutlinedTextField(
-                value = value,
-                onValueChange = { if (i == 0) save(it, second) else save(first, it) },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                isError = invalid,
-                label = { Text(label) },
-                placeholder = { Text(hint, fontFamily = Mono) },
-                supportingText = if (invalid) ({ Text("Не похоже на IP-адрес") }) else null,
-                textStyle = TextStyle(fontFamily = Mono, fontSize = 14.sp),
-                shape = MaterialTheme.shapes.small,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                SenTextField(
+                    value = value,
+                    onValueChange = { if (i == 0) save(it, second) else save(first, it) },
+                    label = label,
+                    placeholder = hint,
+                    mono = true,
+                    error = invalid,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false),
+                )
+                if (invalid) Text("Не похоже на IP-адрес", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            }
         }
         if (own && keyDns.isNotEmpty()) SenButton("Вернуть из ключа", { save(keyDns.getOrElse(0) { "" }, keyDns.getOrElse(1) { "" }) }, variant = BtnVariant.Tonal)
     }

@@ -76,10 +76,12 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
     LaunchedEffect(runs.size, filter) { if (follow && runs.isNotEmpty()) list.scrollToItem(runs.lastIndex) }
     LaunchedEffect(copied) { if (copied) { delay(1500); copied = false } }
 
-    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Segmented(FILTERS.map { it.second }, FILTERS.indexOfFirst { it.first == filter }, onSelect = { follow = true; filter = FILTERS[it].first })
+    Column(modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Segmented(FILTERS.map { it.second }, FILTERS.indexOfFirst { it.first == filter }, onSelect = { follow = true; filter = FILTERS[it].first }, fill = false)
+            Text(pluralEntries(rows.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
+        }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(pluralEntries(rows.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.weight(1f))
             SenButton(
                 if (copied) "Скопировано" else "Копировать",
                 {
@@ -87,7 +89,7 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
                     cm.setPrimaryClip(ClipData.newPlainText("SenAWG", formatEntries(rows)))
                     copied = true
                 },
-                variant = BtnVariant.Tonal, icon = if (copied) SenIcon.Check else SenIcon.Copy, enabled = rows.isNotEmpty(),
+                variant = BtnVariant.Tonal, icon = if (copied) SenIcon.Check else SenIcon.Copy, enabled = rows.isNotEmpty(), modifier = Modifier.weight(1f),
             )
             SenIconButton(SenIcon.Trash, "Очистить журнал", onClear, danger = true, enabled = entries.isNotEmpty())
         }
@@ -102,7 +104,7 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(16.dp),
                     )
                 } else {
-                    LazyColumn(state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 12.dp)) {
+                    LazyColumn(state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
                         items(runs.size, key = { runs[it].entry.id }) { LogLine(runs[it].entry, runs[it].count) }
                     }
                 }
@@ -125,14 +127,14 @@ private fun LogLine(e: LogEntry, count: Int) {
         LogLevel.WARN -> MaterialTheme.colorScheme.onTertiaryContainer
         LogLevel.ERROR -> MaterialTheme.colorScheme.error
     }
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).padding(bottom = 4.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         // The source is a thin bar left of the time instead of a repeated word on every line.
         Box(
             Modifier.width(3.dp).fillMaxHeight().clip(RoundedCornerShape(2.dp))
                 .background(if (e.source == LogSource.APP) MaterialTheme.colorScheme.primary.copy(alpha = 0.55f) else MaterialTheme.sen.outline),
         )
         Column(Modifier.weight(1f)) {
-            Text(formatTime(e.ts), style = TextStyle(fontFamily = Mono, fontSize = 11.sp), color = MaterialTheme.sen.onSurfaceMuted)
+            Text(formatTime(e.ts), style = TextStyle(fontFamily = Mono, fontSize = 12.sp, lineHeight = 19.sp), color = MaterialTheme.sen.onSurfaceMuted)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (e.level == LogLevel.WARN || e.level == LogLevel.ERROR) {
                     val bg = if (e.level == LogLevel.ERROR) MaterialTheme.sen.errorBg else MaterialTheme.colorScheme.tertiaryContainer
