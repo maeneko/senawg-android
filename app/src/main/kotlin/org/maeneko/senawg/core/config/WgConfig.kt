@@ -13,7 +13,7 @@ typealias Ini = Map<String, List<Map<String, String>>>
 
 private val SECTION = Regex("^\\[(.+)]$")
 
-private fun String.jsTrim(): String = trim { it.isWhitespace() || it == '﻿' }
+private fun String.jsTrim(): String = trim { it.isWhitespace() || it == '\uFEFF' }
 
 /** Minimal INI reader for WireGuard configs. */
 fun parseIni(text: String): Ini {

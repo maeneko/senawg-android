@@ -43,7 +43,7 @@ private fun inflateQ(raw: ByteArray): String? {
             if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) return null
             out.write(buf, 0, n)
         }
-        if (out.size().toLong() != expected) null else out.toString(Charsets.UTF_8)
+        if (out.size().toLong() != expected) null else out.toByteArray().toString(Charsets.UTF_8) // ByteArrayOutputStream.toString(Charset) is API 33
     } catch (_: DataFormatException) {
         null
     } finally {

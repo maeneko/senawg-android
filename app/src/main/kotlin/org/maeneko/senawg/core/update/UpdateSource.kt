@@ -183,7 +183,8 @@ class UpdateSource(
     suspend fun download(found: Found, report: (received: Long, total: Long) -> Unit): File {
         val pick = offered?.takeIf { it.version == found.version } ?: throw UpdateException("Обновление больше не предлагается")
         dir.mkdirs()
-        dir.listFiles()?.forEach { it.delete() }
+        // What a pause left of this very installer is gone on from; anything else here is old.
+        dir.listFiles()?.forEach { if (it.name != pick.name) it.delete() }
         val file = File(dir, pick.name)
         var out: FileOutputStream? = null
         try {
@@ -191,7 +192,22 @@ class UpdateSource(
             var digest = MessageDigest.getInstance("SHA-256")
             var head = ByteArray(0)
             var expected = found.total
-            out = FileOutputStream(file)
+            val kept = file.length()
+            if (kept > 0 && (found.total <= 0 || kept < found.total)) {
+                file.inputStream().use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (head.size < 4) head += buf.copyOfRange(0, minOf(n, 4 - head.size))
+                        digest.update(buf, 0, n)
+                    }
+                }
+                received = kept
+                out = FileOutputStream(file, true)
+            } else {
+                out = FileOutputStream(file)
+            }
             // A connection that drops or stalls halfway costs the rest of the installer, not all of it: the next try asks for the bytes
             // from where this one stopped. A server that ignores the range sends the whole file again, and the file starts over.
             retry("установщик") {
@@ -238,7 +254,8 @@ class UpdateSource(
             return file
         } catch (e: Throwable) {
             runCatching { out?.close() }
-            file.delete()
+            // A pause cancels: what came so far stays for the download to go on from.
+            if (e !is CancellationException) file.delete()
             throw e
         }
     }

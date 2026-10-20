@@ -26,6 +26,8 @@ enum class SenIcon(val path: String) {
     Trash("M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5"),
     Down("M12 5v14M6 13l6 6 6-6"),
     Up("M12 19V5M6 11l6-6 6 6"),
+    Pause("M9 6v12M15 6v12"),
+    Play("M8 5.5v13l10.5-6.5z"),
     Shield("M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"),
     Tunnel("M4 18V11a8 8 0 0 1 16 0v7M9 18v-6a3 3 0 0 1 6 0v6"),
     Logs("M5 6h14M5 10.5h14M5 15h9M5 19.5h6"),
@@ -44,6 +46,7 @@ enum class SenIcon(val path: String) {
     Card("M5 5.5h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2zM3 10h18M7 15h3"),
     Logout("M13 4.5H6.5a1.5 1.5 0 0 0-1.5 1.5v12a1.5 1.5 0 0 0 1.5 1.5H13M10 12h10M16.5 8.5L20 12l-3.5 3.5"),
     Forward("M9.5 6l6 6-6 6"),
+    Back("M14.5 6l-6 6 6 6"),
     Ticket("M4 6.5h16v3.5a2 2 0 0 0 0 4v3.5H4V14a2 2 0 0 0 0-4zM14.5 6.5v2M14.5 11v2M14.5 15.5v2"),
 }
 

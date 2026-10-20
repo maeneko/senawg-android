@@ -8,7 +8,9 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.OptIn
 import androidx.camera.core.CameraSelector
+import androidx.camera.core.ExperimentalGetImage
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
 import androidx.camera.core.resolutionselector.ResolutionSelector
@@ -124,6 +126,7 @@ fun QrScannerDialog(onResult: (String) -> Unit, onClose: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalGetImage::class) // androidx.annotation.OptIn: lint only takes this one for CameraX
 @Composable
 private fun CameraView(onCodes: (List<String>) -> Unit) {
     val ctx = LocalContext.current

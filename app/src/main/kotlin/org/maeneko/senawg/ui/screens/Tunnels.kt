@@ -1,53 +1,51 @@
 package org.maeneko.senawg.ui.screens
 
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
@@ -55,35 +53,48 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
-import org.maeneko.senawg.ui.components.EmphasizedAccelerate
-import org.maeneko.senawg.ui.components.EmphasizedDecelerate
-import org.maeneko.senawg.ui.components.SenIconImage
-import org.maeneko.senawg.ui.theme.PillShape
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.format.formatBytes
 import org.maeneko.senawg.core.format.formatUptime
-import org.maeneko.senawg.core.settings.TrafficView
-import org.maeneko.senawg.core.settings.UiSettings
+import org.maeneko.senawg.core.ma7.AppNotice
+import org.maeneko.senawg.core.ma7.AppView
+import org.maeneko.senawg.core.routing.RoutingSettings
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
+import org.maeneko.senawg.core.settings.TrafficView
+import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.tunnel.AppState
 import org.maeneko.senawg.core.tunnel.TunnelState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
-import org.maeneko.senawg.core.ma7.AppNotice
-import org.maeneko.senawg.core.ma7.AppView
+import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.PingModel
-import org.maeneko.senawg.ui.components.NoticeList
+import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.EmphasizedAccelerate
+import org.maeneko.senawg.ui.components.EmphasizedDecelerate
 import org.maeneko.senawg.ui.components.Notice
+import org.maeneko.senawg.ui.components.NoticeList
 import org.maeneko.senawg.ui.components.PowerRing
 import org.maeneko.senawg.ui.components.RingState
+import org.maeneko.senawg.ui.components.RoutingEditor
+import org.maeneko.senawg.ui.components.RoutingTabs
+import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenIcon
 import org.maeneko.senawg.ui.components.SenIconButton
+import org.maeneko.senawg.ui.components.SenIconImage
 import org.maeneko.senawg.ui.components.ServerBar
 import org.maeneko.senawg.ui.components.ServerSubline
+import org.maeneko.senawg.ui.components.UpdatePill
 import org.maeneko.senawg.ui.components.UsageLine
+import org.maeneko.senawg.ui.components.fitsRoutingTabs
 import org.maeneko.senawg.ui.components.rememberPageScroll
+import org.maeneko.senawg.ui.theme.PillShape
 import org.maeneko.senawg.ui.theme.sen
 
 private fun isOn(s: TunnelState) = s.status == TunnelStatus.UP || s.status == TunnelStatus.CONNECTING
@@ -127,6 +138,8 @@ fun TunnelsScreen(
     onOpenRouting: () -> Unit = {},
     routingStale: Boolean = false,
     onReconnect: () -> Unit = {},
+    update: UpdateState = UpdateState.Idle(null),
+    onUpdate: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val st = app.states[tunnel.id] ?: TunnelState(tunnel.id, TunnelStatus.DOWN)
@@ -169,6 +182,8 @@ fun TunnelsScreen(
         }
         // The bar's strip dims with the page but the bar itself stays lit; the usage line only fades out, never collapses.
         Column(Modifier.fillMaxWidth()) {
+            // On the bar's left edge, over the usage line.
+            UpdatePill(update, onUpdate, Modifier.padding(horizontal = 16.dp))
             UsageLine(usageItems(st, settings, nowMs)?.takeIf { !listOpen })
             ServerBar(
                 tunnel, expanded = listOpen, ping = ping.text, canPing = st.status == TunnelStatus.UP && !ping.busy,
@@ -205,6 +220,40 @@ private fun listItems(tunnels: List<Tunnel>): List<ListItem> {
         groups.getOrPut(subId) { ArrayList<Tunnel>().also { items += ListItem.Group(subId, it) } } += t
     }
     return items
+}
+
+/**
+ * «Маршрутизация» from the chip under the ring: two tabs, «Через VPN» and «Без VPN», and the full editor a tap away. Takes effect from
+ * the next connection (the main screen then offers to reconnect).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, strictPrivateDns: Boolean, onDismiss: () -> Unit) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        scrimColor = MaterialTheme.sen.scrim,
+    ) {
+        // The keyboard comes up under the fields: the sheet scrolls above it.
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("Маршрутизация", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp))
+            Text(
+                "Какие сайты и приложения идут через VPN, а какие мимо него. Действует со следующего подключения.",
+                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            )
+            // The two tabs; block lists and rules in order live in the full editor, which opens by itself when they are in use.
+            var full by rememberSaveable { mutableStateOf(!fitsRoutingTabs(value)) }
+            if (full) RoutingEditor(value, onChange, strictPrivateDns) else RoutingTabs(value, onChange, strictPrivateDns)
+            // Back to the tabs only while they can show what is set.
+            // At the very bottom, across the sheet: block lists and rules in order are there.
+            if (!full || fitsRoutingTabs(value)) SenButton(
+                if (full) "Через VPN и без VPN" else "Продвинутые",
+                { full = !full }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), variant = BtnVariant.Tonal,
+                icon = if (full) SenIcon.Back else null, trailingIcon = if (full) null else SenIcon.Forward,
+            )
+        }
+    }
 }
 
 /** Servers to pick from. With nothing running a row only selects the server for the ring; with a tunnel up it switches. */

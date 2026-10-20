@@ -85,6 +85,7 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     val update: StateFlow<UpdateState> = graph.updates.state
     fun checkUpdate() { graph.scope.launch { graph.checkUpdates() } }
     fun downloadUpdate() { graph.scope.launch { graph.updates.download() } }
+    fun pauseUpdate() = graph.updates.pause()
     fun installUpdate() { graph.scope.launch { graph.updates.install() } }
 
     fun dismissNotice(id: String) {

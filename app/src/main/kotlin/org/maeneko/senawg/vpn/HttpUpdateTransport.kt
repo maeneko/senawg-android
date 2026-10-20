@@ -6,6 +6,8 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.maeneko.senawg.core.update.UpdateHttpException
 import org.maeneko.senawg.core.update.UpdateTransport
@@ -80,6 +82,7 @@ class HttpUpdateTransport(private val network: () -> Network?) : UpdateTransport
 
     override suspend fun download(url: String, from: Long, begin: (Int, Long, Long) -> Unit, sink: (ByteArray, Int) -> Unit) {
         withContext(Dispatchers.IO) {
+            val job = coroutineContext[Job]
             viaNetwork { net ->
                 val c = open(url, net)
                 if (from > 0) c.setRequestProperty("Range", "bytes=$from-")
@@ -91,6 +94,8 @@ class HttpUpdateTransport(private val network: () -> Network?) : UpdateTransport
                     c.inputStream.use { input ->
                         val buf = ByteArray(32 * 1024)
                         while (true) {
+                            // A pause: stop at the next piece rather than reading the rest for nothing.
+                            job?.ensureActive()
                             val n = input.read(buf)
                             if (n < 0) break
                             sink(buf, n)

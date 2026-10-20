@@ -39,12 +39,15 @@ fun SenButton(
     icon: SenIcon? = null,
     enabled: Boolean = true,
     block: Boolean = false,
+    /** After the text: where pressing it leads («Продвинутые ›»). */
+    trailingIcon: SenIcon? = null,
 ) {
     val m = (if (block) modifier.fillMaxWidth() else modifier).heightIn(min = 44.dp)
     val content: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             if (icon != null) SenIconImage(icon, size = 20.dp)
             Text(text, style = MaterialTheme.typography.labelLarge.copy(fontSize = androidx.compose.ui.unit.TextUnit(14f, androidx.compose.ui.unit.TextUnitType.Sp)), maxLines = 1)
+            if (trailingIcon != null) SenIconImage(trailingIcon, size = 18.dp)
         }
     }
     when (variant) {

@@ -4,7 +4,11 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import java.util.Base64
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -34,6 +38,8 @@ class UpdateTest {
         var api: String = """{"success":true,"os":"android","version":"$latest","url":"/downloads/releases/$latest/$name","os_version":null}"""
         var apiStatus = 200
         var cutAt = -1
+        /** Where a pause stops it: the download is cancelled there, as a pause cancels it. */
+        var cancelAt = -1
         var downloads = 0
         val froms = mutableListOf<Long>()
 
@@ -61,6 +67,7 @@ class UpdateTest {
                 sink(apk.copyOfRange(pos, pos + n), n)
                 pos += n
                 if (cutAt != -1 && pos >= cutAt) { cutAt = -1; throw IOException("connection reset") }
+                if (cancelAt != -1 && pos >= cancelAt) { cancelAt = -1; throw CancellationException("paused") }
             }
         }
     }
@@ -182,6 +189,16 @@ class UpdateTest {
         assertTrue(apk.contentEquals(file.readBytes()))
     }
 
+    @Test fun aPausedDownloadKeepsWhatCameAndGoesOnFromIt() = runBlocking {
+        val site = FakeSite(apk, sign(name, apk), name).apply { cancelAt = 3000 }
+        val s = source(transport = site)
+        val found = s.check()!!
+        assertTrue(runCatching { s.download(found) { _, _ -> } }.exceptionOrNull() is CancellationException)
+        val file = s.download(found) { _, _ -> }
+        assertTrue(apk.contentEquals(file.readBytes()))
+        assertEquals(listOf(0L, 3000L), site.froms)
+    }
+
     // ---- the state machine
 
     private class Host(val found: Found?, val auto: Boolean = false) : UpdateHost {
@@ -252,6 +269,45 @@ class UpdateTest {
         val u = Updater(Host(Found("0.2.0", 100)))
         u.check()
         u.check()
+        assertEquals(UpdateState.Available("0.2.0", 100), u.state.value)
+    }
+
+    /** Half the file, then (the first time) waits until cancelled — as a download a pause stops. */
+    private class SlowHost : UpdateHost {
+        var calls = 0
+        override suspend fun check() = Found("0.2.0", 100)
+        override suspend fun download(found: Found, report: (Long, Long) -> Unit): File {
+            calls++
+            report(50, 100)
+            if (calls == 1) awaitCancellation()
+            report(100, 100)
+            return File("update.apk")
+        }
+        override suspend fun install(version: String, file: File) {}
+        override fun downloadsByItself() = false
+        override fun log(level: String, message: String) {}
+    }
+
+    @Test fun aPauseStopsTheDownloadAndItGoesOnLater() = runBlocking {
+        val host = SlowHost()
+        val u = Updater(host)
+        u.check()
+        val run = launch { u.download() }
+        while (u.state.value != UpdateState.Downloading("0.2.0", 50, 100)) yield()
+        u.pause()
+        run.join()
+        assertEquals(UpdateState.Paused("0.2.0", 50, 100), u.state.value)
+        // Only the download stopped, not whoever started it.
+        assertFalse(run.isCancelled)
+        u.download()
+        assertEquals(UpdateState.Ready("0.2.0"), u.state.value)
+        assertEquals(2, host.calls)
+    }
+
+    @Test fun onlyADownloadCanBePaused() = runBlocking {
+        val u = Updater(Host(Found("0.2.0", 100)))
+        u.check()
+        u.pause()
         assertEquals(UpdateState.Available("0.2.0", 100), u.state.value)
     }
 }

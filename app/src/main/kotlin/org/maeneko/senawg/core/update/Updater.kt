@@ -2,8 +2,13 @@ package org.maeneko.senawg.core.update
 
 import java.io.File
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.supervisorScope
 
 /** What the «Обновления» card shows. */
 sealed interface UpdateState {
@@ -14,6 +19,9 @@ sealed interface UpdateState {
     /** Found with the automatic download off (or on mobile data): nothing is downloaded until the person asks. */
     data class Available(val version: String, val total: Long) : UpdateState
     data class Downloading(val version: String, val received: Long, val total: Long) : UpdateState
+
+    /** The person stopped the download; what came so far is kept, and it goes on from there. */
+    data class Paused(val version: String, val received: Long, val total: Long) : UpdateState
 
     /** [message]: why it is still waiting, after an install that was called off. */
     data class Ready(val version: String, val message: String? = null) : UpdateState
@@ -50,6 +58,9 @@ class Updater(private val host: UpdateHost) {
 
     private var file: File? = null
 
+    /** The download under way, which [pause] stops. */
+    private var running: Job? = null
+
     private fun fail(e: Throwable, installing: Boolean = false) {
         val message = e.message ?: e.javaClass.simpleName
         _state.value = UpdateState.Failed(message, installing)
@@ -71,25 +82,51 @@ class Updater(private val host: UpdateHost) {
             _state.value = UpdateState.Idle(host.now())
             return
         }
-        if (host.downloadsByItself()) return download(found)
+        if (host.downloadsByItself()) return download(found, 0)
         _state.value = UpdateState.Available(found.version, found.total)
         host.log("info", "Доступно обновление ${found.version}")
     }
 
+    /** Fetches what was found, or goes on with a paused download from where it stopped. */
     suspend fun download() {
-        val s = _state.value as? UpdateState.Available ?: return
-        download(Found(s.version, s.total))
+        when (val s = _state.value) {
+            is UpdateState.Available -> download(Found(s.version, s.total), 0)
+            is UpdateState.Paused -> download(Found(s.version, s.total), s.received)
+            else -> return
+        }
     }
 
-    private suspend fun download(found: Found) {
-        _state.value = UpdateState.Downloading(found.version, 0, found.total)
-        try {
-            file = host.download(found) { received, total -> _state.value = UpdateState.Downloading(found.version, received, total) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            return fail(e)
-        }
+    /** Stops the download where it is; [download] goes on from there. */
+    fun pause() {
+        val s = _state.value as? UpdateState.Downloading ?: return
+        _state.value = UpdateState.Paused(s.version, s.received, s.total)
+        host.log("info", "Загрузка обновления ${s.version} приостановлена")
+        running?.cancel()
+    }
+
+    private suspend fun download(found: Found, from: Long = 0) {
+        _state.value = UpdateState.Downloading(found.version, from, found.total)
+        // A paused download may still be letting go of its connection, and it writes the same file: one at a time.
+        running?.join()
+        // Its own job, so a pause stops the download and nothing else of whoever called this.
+        val got = supervisorScope {
+            val run = async {
+                host.download(found) { received, total -> if (isActive) _state.value = UpdateState.Downloading(found.version, received, total) }
+            }
+            running = run
+            try {
+                run.await()
+            } catch (e: CancellationException) {
+                // Paused: pause() has said so. A cancel from outside is not ours to swallow.
+                if (run.isCancelled && currentCoroutineContext().isActive) null else throw e
+            } catch (e: Exception) {
+                fail(e)
+                null
+            } finally {
+                if (running === run) running = null
+            }
+        } ?: return
+        file = got
         _state.value = UpdateState.Ready(found.version)
         host.log("info", "Обновление ${found.version} загружено и проверено")
     }

@@ -83,6 +83,7 @@ import org.maeneko.senawg.ui.components.UpdateUi
 import org.maeneko.senawg.ui.components.previewOf
 import org.maeneko.senawg.ui.screens.AppFacts
 import org.maeneko.senawg.ui.screens.KeyScreen
+import org.maeneko.senawg.ui.screens.RoutingSheet
 import org.maeneko.senawg.ui.screens.ServerSheet
 import org.maeneko.senawg.ui.screens.SettingsScreen
 import org.maeneko.senawg.ui.screens.SettingsTab
@@ -121,6 +122,7 @@ fun AppRoot(vm: AppViewModel) {
     var view by rememberSaveable { mutableStateOf(View.Tunnels) }
     var tab by rememberSaveable { mutableStateOf(SettingsTab.App) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
+    var routingOpen by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
     var removingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -235,8 +237,16 @@ fun AppRoot(vm: AppViewModel) {
                             }
                         },
                         routing = routingSummary(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingSummary(settings.routing, ANDROID_CAPABILITIES).on,
-                        onOpenRouting = { tab = SettingsTab.Network; view = View.Settings },
+                        onOpenRouting = { routingOpen = true },
                         routingStale = routingStale, onReconnect = vm::reconnect,
+                        update = updateState,
+                        onUpdate = {
+                            when (updateState) {
+                                is UpdateState.Ready -> vm.installUpdate()
+                                is UpdateState.Available, is UpdateState.Paused -> vm.downloadUpdate()
+                                else -> { tab = SettingsTab.App; view = View.Settings }
+                            }
+                        },
                     )
                     View.Key -> {
                         val runningKey = app.tunnels.find { it.id == app.activeId }?.source?.subId
@@ -257,7 +267,6 @@ fun AppRoot(vm: AppViewModel) {
                                 version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
                                 canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
                                 alwaysOn = alwaysOn.first, lockdown = alwaysOn.second,
-                                strictPrivateDns = vm.strictPrivateDns(),
                             ),
                             onChange = vm::update, onClearLogs = vm::clearLogs,
                             onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
@@ -269,7 +278,7 @@ fun AppRoot(vm: AppViewModel) {
                             onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
                             update = UpdateUi(
                                 state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
-                                onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onInstall = vm::installUpdate,
+                                onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onPause = vm::pauseUpdate, onInstall = vm::installUpdate,
                             ),
                         ) }
                     }
@@ -286,6 +295,12 @@ fun AppRoot(vm: AppViewModel) {
                 onAdd = { listOpen = false; adding = true },
                 onRemove = { removingId = it.id },
                 onDismiss = { listOpen = false },
+            )
+        }
+        if (routingOpen) {
+            RoutingSheet(
+                settings.routing, { change -> vm.update { it.copy(routing = change(it.routing)) } }, vm.strictPrivateDns(),
+                onDismiss = { routingOpen = false },
             )
         }
         if (reporting && reportLogins.isNotEmpty()) {

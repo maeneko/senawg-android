@@ -35,7 +35,6 @@ import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.CheckRow
 import org.maeneko.senawg.ui.components.Choice
 import org.maeneko.senawg.ui.components.Mono
-import org.maeneko.senawg.ui.components.RoutingEditor
 import org.maeneko.senawg.ui.components.Segmented
 import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenTextField
@@ -63,8 +62,6 @@ class AppFacts(
     val dynamicColorAvailable: Boolean,
     /** The system does not hold the app back to save battery: the VPN and the keys' refresh run as they should. */
     val batteryUnrestricted: Boolean = true,
-    /** Private DNS pinned to a host name: the system asks its own resolver, around ours. */
-    val strictPrivateDns: Boolean = false,
     /** SenAWG is the system's always-on VPN; null when the system does not say. */
     val alwaysOn: Boolean? = null,
     /** …and the system blocks connections without it. */
@@ -101,7 +98,7 @@ fun SettingsScreen(
     Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (tab) {
             SettingsTab.Interface -> InterfaceTab(settings, facts, onChange)
-            SettingsTab.Network -> NetworkTab(settings, keyDns, facts, onChange)
+            SettingsTab.Network -> NetworkTab(settings, keyDns, onChange)
             SettingsTab.App -> AppTab(facts, settings.units, update, onOpenVpnSettings, onAskNotifications, onAllowBackground)
             SettingsTab.Diagnostics -> Unit
         }
@@ -129,11 +126,9 @@ private fun InterfaceTab(s: UiSettings, facts: AppFacts, onChange: ((UiSettings)
     }
 }
 
+// Routing is not here: it opens in a sheet from the chip under the ring on the main screen.
 @Composable
-private fun NetworkTab(s: UiSettings, keyDns: List<String>, facts: AppFacts, onChange: ((UiSettings) -> UiSettings) -> Unit) {
-    SettingsGroup("Маршрутизация", "Какие сайты и приложения идут через VPN, а какие мимо него. Действует со следующего подключения.") {
-        RoutingEditor(s.routing, { change -> onChange { it.copy(routing = change(it.routing)) } }, facts.strictPrivateDns)
-    }
+private fun NetworkTab(s: UiSettings, keyDns: List<String>, onChange: ((UiSettings) -> UiSettings) -> Unit) {
     SettingsGroup(
         "Проверка соединения",
         "Как часто, пока VPN включён, проверять, что через туннель проходит трафик. Если проверка не удалась два раза подряд, на главном экране появится предупреждение.",
@@ -211,15 +206,6 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
 
 @Composable
 private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
-    SettingsGroup("О SenAWG", "Простой VPN-клиент AmneziaWG для проекта SenAmnesia.") {
-        // The desktop's «Ядро» / «Версия приложения»: the name over its value, on the title's left edge.
-        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text("Ядро", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)
-            Text(facts.engine, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp), fontFamily = Mono)
-            Text("Версия приложения", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)
-            Text(facts.version, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp), fontFamily = Mono)
-        }
-    }
     if (update != null) UpdateCard(update, facts.version, units)
     // One card for all that keeps the VPN up: what is set up and what is not, each a tick or an empty circle, and beside what is not yet, the way to where it is set.
     SettingsGroup("Постоянная работа", "Чтобы VPN не обрывался в фоне, сам подключался после перезагрузки и трафик не уходил мимо него.") {
@@ -237,6 +223,15 @@ private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenV
                 "Пока VPN включён, Android показывает его уведомлением с кнопкой «Отключить»." + if (facts.notificationsGranted) "" else " Без разрешения оно скрыто, но VPN работает.",
                 "Настройки уведомлений" to onAskNotifications,
             )
+        }
+    }
+    SettingsGroup("О SenAWG", "Простой VPN-клиент AmneziaWG для проекта SenAmnesia.") {
+        // The desktop's «Ядро» / «Версия приложения»: the name over its value, on the title's left edge.
+        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Ядро", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)
+            Text(facts.engine, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp), fontFamily = Mono)
+            Text("Версия приложения", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)
+            Text(facts.version, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp), fontFamily = Mono)
         }
     }
 }

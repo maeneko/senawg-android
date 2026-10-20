@@ -79,6 +79,18 @@ const val BAR_MS = 1500L
 
 private const val MAX_FILE = 160 * 1024
 
+/** At most [max] bytes of the stream: InputStream.readNBytes is API 33. */
+private fun java.io.InputStream.readUpTo(max: Int): ByteArray {
+    val buf = ByteArray(max)
+    var n = 0
+    while (n < max) {
+        val got = read(buf, n, max - n)
+        if (got < 0) break
+        n += got
+    }
+    return buf.copyOf(n)
+}
+
 /**
  * The key field. Once the key parses, the field gives way to a small table with the server's name and IP and a
  * «Сменить ключ» button that brings the empty field back. A vpn:// link is pasted or its .conf file picked.
@@ -112,7 +124,7 @@ fun KeyField(
     if (scanning) QrScannerDialog(onResult = { onFileName(null); onLink(it); scanning = false }, onClose = { scanning = false })
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
-            val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readNBytes(MAX_FILE).toString(Charsets.UTF_8) } }.getOrNull()
+            val text = runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readUpTo(MAX_FILE).toString(Charsets.UTF_8) } }.getOrNull()
             val name = ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
                 if (c.moveToFirst()) c.getString(c.getColumnIndexOrThrow(OpenableColumns.DISPLAY_NAME)) else null
             }
