@@ -139,7 +139,7 @@ fun AppRoot(vm: AppViewModel) {
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
-    // The uptime in «подключено 12 мин» only needs a clock while a tunnel is up.
+    // The uptime in «12 мин» only needs a clock while a tunnel is up.
     // The last key unbound (or revoked): nothing left to show on its tab.
     // Only the accounts a key still names keep their cached profile; a new one is fetched in the background.
     LaunchedEffect(accounts) { vm.profile.accounts.sync(accounts); if (accounts.isEmpty() && view == View.Profile) view = View.Tunnels }
@@ -322,7 +322,7 @@ fun AppRoot(vm: AppViewModel) {
                 },
             ) {
                 Text(
-                    "Загружена и проверена версия ${ready.version}. SenAWG перезапустится, а VPN, если он включён, поднимется сам.",
+                    "Загружена версия ${ready.version}. SenAWG перезапустится, а VPN, если он включён, поднимется сам.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
             }
@@ -422,7 +422,7 @@ private fun RemoveDialog(tunnel: Tunnel, onClose: () -> Unit, onRemove: () -> Un
             SenButton("Удалить", onRemove, variant = BtnVariant.Danger, icon = SenIcon.Trash)
         },
     ) {
-        Text("«${tunnel.name}» и его ключи будут удалены с этого телефона. Чтобы вернуть сервер, понадобится ссылка vpn:// снова.", style = MaterialTheme.typography.bodyMedium)
+        Text("«${tunnel.name}» и его ключи будут удалены с этого телефона. Чтобы вернуть сервер, понадобится ссылка vpn://.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 

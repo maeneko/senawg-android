@@ -108,14 +108,14 @@ fun SettingsScreen(
 @Composable
 private fun InterfaceTab(s: UiSettings, facts: AppFacts, onChange: ((UiSettings) -> UiSettings) -> Unit) {
     SettingsGroup("Тема") {
-        Choice(s.theme == ThemeMode.SYSTEM, "Как в системе", { onChange { it.copy(theme = ThemeMode.SYSTEM) } }, "светлая или тёмная — по настройке телефона")
+        Choice(s.theme == ThemeMode.SYSTEM, "Как в системе", { onChange { it.copy(theme = ThemeMode.SYSTEM) } })
         Choice(s.theme == ThemeMode.LIGHT, "Светлая", { onChange { it.copy(theme = ThemeMode.LIGHT) } })
         Choice(s.theme == ThemeMode.DARK, "Тёмная", { onChange { it.copy(theme = ThemeMode.DARK) } })
         if (facts.dynamicColorAvailable) {
             SwitchRow(s.dynamicColor, "Цвета Material You", { v -> onChange { it.copy(dynamicColor = v) } }, "Взять цвета из обоев вместо фирменного оранжевого.")
         }
     }
-    SettingsGroup("Расход интернета", "Под кнопкой подключения, считается с момента подключения.") {
+    SettingsGroup("Расход интернета", "Под кнопкой, с момента подключения.") {
         Choice(s.traffic == TrafficView.TOTAL, "Сколько потрачено всего", { onChange { it.copy(traffic = TrafficView.TOTAL) } }, "потрачено ${formatBytes(RX + TX, s.units)}", mono = true)
         Choice(s.traffic == TrafficView.SPLIT, "Отдельно скачано и отправлено", { onChange { it.copy(traffic = TrafficView.SPLIT) } }, "↓ ${formatBytes(RX, s.units)}   ↑ ${formatBytes(TX, s.units)}", mono = true)
         Choice(s.traffic == TrafficView.HIDDEN, "Не показывать", { onChange { it.copy(traffic = TrafficView.HIDDEN) } })
@@ -208,7 +208,7 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
 private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
     if (update != null) UpdateCard(update, facts.version, units)
     // One card for all that keeps the VPN up: what is set up and what is not, each a tick or an empty circle, and beside what is not yet, the way to where it is set.
-    SettingsGroup("Постоянная работа", "Чтобы VPN не обрывался в фоне, сам подключался после перезагрузки и трафик не уходил мимо него.") {
+    SettingsGroup("Постоянная работа") {
         CheckRow(
             facts.batteryUnrestricted, "Без ограничений экономии заряда",
             if (facts.batteryUnrestricted) "VPN не отключится в фоне, а ключи sen:// обновляются, пока приложение закрыто."
@@ -216,7 +216,7 @@ private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenV
             "Настройки экономии заряда" to onAllowBackground,
         )
         CheckRow(facts.alwaysOn, "Постоянный VPN", "После перезагрузки телефона SenAWG подключится сам, к последнему серверу.", "Настройки VPN" to onOpenVpnSettings)
-        CheckRow(facts.lockdown, "Блокировать соединения без VPN", "Пока VPN не подключён, интернета нет — ничего не уйдёт мимо него.", "Настройки VPN" to onOpenVpnSettings)
+        CheckRow(facts.lockdown, "Блокировать соединения без VPN", "Без VPN интернета нет.", "Настройки VPN" to onOpenVpnSettings)
         if (facts.canAskNotifications) {
             CheckRow(
                 facts.notificationsGranted, "Уведомления",

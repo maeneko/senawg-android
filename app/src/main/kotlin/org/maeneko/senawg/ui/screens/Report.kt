@@ -110,7 +110,7 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
 
     when (step) {
         RStep.Sent -> SenDialog("Репорт отправлен", onClose, actions = { SenButton("Готово", onClose) }) {
-            Text("Спасибо! Репорт получен — мы посмотрим, что случилось.", style = MaterialTheme.typography.bodyMedium)
+            Text("Спасибо! Посмотрим, что случилось.", style = MaterialTheme.typography.bodyMedium)
         }
         RStep.Review -> SenDialog(
             "Проверьте репорт", onClose = { if (!busy) onClose() },
@@ -177,7 +177,7 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
             )
             SwitchRow(
                 withDevice, "Приложить данные об устройстве", { withDevice = it },
-                "Система и её сборка, процессор, память, место, экран, режим экономии заряда и версия движка — без имени телефона, аккаунта и адресов. Версия SenAWG уходит всегда.",
+                "Система, процессор, память, экран и другое — без имени телефона, аккаунта и адресов.",
                 enabled = !busy,
             )
         }

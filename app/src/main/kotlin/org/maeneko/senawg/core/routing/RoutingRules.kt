@@ -441,7 +441,7 @@ fun routingSummary(settings: RoutingSettings, caps: RoutingCapabilities = NO_CAP
     if (settings.mode == RoutingMode.SIMPLE) {
         val apps = config.rules.count { it.kind == RuleKind.PROCESS_NAME }
         val n = config.rules.size - apps
-        if (n == 0) return RoutingSummary((if (settings.simple.kind == SimpleKind.ONLY) "Через VPN: " else "Мимо VPN: ") + plural(apps, "приложение", "приложения", "приложений"), true)
+        if (n == 0) return RoutingSummary((if (settings.simple.kind == SimpleKind.ONLY) "Через VPN: " else "Напрямую: ") + plural(apps, "приложение", "приложения", "приложений"), true)
         val what = when (settings.simple.kind) {
             SimpleKind.ONLY -> "Только"
             SimpleKind.BLOCK -> "Блок"

@@ -318,7 +318,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted,
                     )
                 } else {
-                    PaymentSteps("Администратор ищет перевод. Когда подтвердит, деньги придут на баланс и здесь появится расчёт — окно можно закрыть и вернуться в «Устройства» позже.")
+                    PaymentSteps("После подтверждения деньги придут на баланс и здесь появится расчёт. Окно можно закрыть и вернуться в «Устройства» позже.")
                 }
             }
             KStage.Done -> {
@@ -368,7 +368,7 @@ private fun PickBody(
             when {
                 v == null -> if (pending) "Считаю…" else "нет расчёта"
                 same -> "в месяц, как сейчас"
-                v.amount > 0 -> "за ${pluralDays(v.daysLeft)} из ${v.periodDays} до конца подписки"
+                v.amount > 0 -> "до конца подписки"
                 else -> "уже оплачено в этом периоде"
             },
             dim = pending,
@@ -381,7 +381,7 @@ private fun PickBody(
                 FactRow("Расчёт", "${v.addKeys} × ${formatRubles(v.price)}" + (if (v.discountMonthly > 0) " − ${formatRubles(v.discountMonthly)}" else "") + " × ${v.daysLeft}/${v.periodDays}")
             }
             if (free > 0) FactRow("Без доплаты", pluralDevices(free))
-            FactRow(if (until != null) "С $until" else "В месяц", "${formatRubles(v.monthlyNext)} в месяц")
+            FactRow(if (until != null) "С $until" else "В месяц", formatRubles(v.monthlyNext) + if (until != null) " в месяц" else "")
             FactRow("Баланс", formatRubles(v.balance))
         }
     }
@@ -425,7 +425,7 @@ private fun PickBody(
     note?.let { Text(it.text, style = MaterialTheme.typography.bodySmall, color = if (it.good) MaterialTheme.sen.okDot else MaterialTheme.colorScheme.error) }
     if (v != null && !fewer && !same && !enough) {
         Text(
-            "На балансе не хватает ${formatRubles(v.shortfall)}. Пополните его — после подтверждения устройства можно будет оплатить здесь же.",
+            "Пополните баланс — после подтверждения устройства можно будет оплатить здесь же.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
     }
@@ -438,8 +438,7 @@ private fun PickBody(
     }
     if (v != null && !fewer && !same) {
         Text(
-            (if (free > 0 && v.addKeys == 0) "Эти места уже оплачены до конца подписки — добавляются бесплатно. " else "Дата окончания подписки не меняется. ") +
-                "Мастер-ключ сразу примет ${pluralDevices(count)}: добавьте его ссылку на новом устройстве.",
+            if (free > 0 && v.addKeys == 0) "Эти места уже оплачены до конца подписки — добавляются бесплатно." else "Дата окончания подписки не меняется.",
             style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = MaterialTheme.sen.onSurfaceMuted,
         )
     }

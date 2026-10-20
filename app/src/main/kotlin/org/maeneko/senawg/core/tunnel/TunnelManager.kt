@@ -32,7 +32,7 @@ const val STALE_FIRST_MS = 30_000L
 /** After a change of network the tunnel has this long to hear from its server through the new one, or it is brought up again. */
 
 const val NO_TRAFFIC_MESSAGE =
-    "Рукопожатие есть, но через туннель ничего не проходит: проверка связи не удалась несколько раз подряд. Переподключитесь"
+    "Рукопожатие есть, но через туннель ничего не проходит: проверка связи не удалась два раза подряд. Переподключитесь"
 const val NO_NETWORK_MESSAGE = "Нет сети: туннель восстановится сам, когда она появится"
 const val BUSY_MESSAGE = "Дождитесь завершения текущей операции"
 

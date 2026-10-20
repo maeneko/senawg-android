@@ -89,7 +89,7 @@ class RoutingPlanTest {
         val p = plan(RoutingSettings(simple = SimpleRouting(SimpleKind.EXCEPT, "", listOf("com.bank.app"))))
         assertEquals(AppRouting.Disallow(setOf("com.bank.app")), p.apps)
         assertNull(p.engine)
-        assertEquals("Мимо VPN: 1 приложение", routingSummary(RoutingSettings(simple = SimpleRouting(SimpleKind.EXCEPT, "", listOf("com.bank.app"))), ANDROID_CAPABILITIES).text)
+        assertEquals("Напрямую: 1 приложение", routingSummary(RoutingSettings(simple = SimpleRouting(SimpleKind.EXCEPT, "", listOf("com.bank.app"))), ANDROID_CAPABILITIES).text)
     }
 
     @Test fun simpleAppsAreTheOnlyOnesInTheVpnWithOnly() {

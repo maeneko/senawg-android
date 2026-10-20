@@ -232,7 +232,7 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
                 Warn((if (p.status == ProfileStatus.OVERDUE) "Баланса не хватило на продление." else "Баланса не хватит на следующий месяц.") + " Оплатите подписку, чтобы VPN продолжал работать.")
             }
             if (processing) {
-                SideCard { PaymentSteps("Перевод проверяет администратор — обычно это занимает до часа. Когда он подтвердит оплату, подписка продлится.") }
+                SideCard { PaymentSteps("Обычно до часа. После подтверждения подписка продлится.") }
             }
             approved?.let { a ->
                 if (!processing) SideCard {

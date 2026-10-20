@@ -252,7 +252,7 @@ private fun KeySection(
             }
             if (running) {
                 Text(
-                    "Чтобы отвязать устройство, сначала отключитесь от серверов ключа.",
+                    "Сначала отключитесь от серверов ключа.",
                     Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp), color = MaterialTheme.sen.onSurfaceMuted,
                 )
             }
@@ -290,7 +290,7 @@ private fun KeySection(
         ) {
             Text(
                 "Сервер забудет этот телефон, а место в лимите освободится. Серверы ключа «${sub.name}» и их ключи удалятся с телефона. " +
-                    "Чтобы вернуть их, понадобится ссылка sen:// снова.",
+                    "Чтобы вернуть их, понадобится ссылка sen://.",
                 style = MaterialTheme.typography.bodyMedium,
             )
             if (data != null) BindingsBar(from = data.devices.size, to = if (unbinding) maxOf(0, data.devices.size - 1) else data.devices.size, limit = data.limit)

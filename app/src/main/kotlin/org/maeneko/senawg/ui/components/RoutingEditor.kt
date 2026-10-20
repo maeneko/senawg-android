@@ -83,10 +83,7 @@ fun RoutingEditor(value: RoutingSettings, onChange: ((RoutingSettings) -> Routin
             RoutingMode.RULES -> Rules(value, parsed.ruleErrors, onChange) { add -> picking = add }
         }
 
-        if (strictPrivateDns) Hint("Частный DNS телефона включён с именем сервера: система спрашивает адреса сайтов в обход нашего DNS, и правила по сайтам могут не сработать. Выберите «Автоматически» в настройках «Частный DNS».", warn = true)
-        if (inert != null) Hint("Правила ничего не меняют: все они ведут туда же, куда «Всё остальное».", warn = true)
-        plan.warnings.forEach { Hint(it, warn = true) }
-        Hint("Браузер с собственным защищённым DNS (DoH) тоже обходит правила по сайтам: отключите «Безопасный DNS» в его настройках.")
+        RoutingHints(strictPrivateDns, inert != null, plan.warnings)
         SenButton("Как писать правила", { help = true }, variant = BtnVariant.Text, icon = SenIcon.Info)
     }
 
@@ -106,7 +103,7 @@ private fun asLists(value: RoutingSettings): RoutingSettings =
     (if (value.mode == RoutingMode.SIMPLE) listsFromSimple(value) ?: value else value).copy(mode = RoutingMode.LISTS)
 
 /**
- * Two tabs, «Через VPN» and «Без VPN», each its own list of sites and applications; both are in force at once, and «Всё остальное»
+ * Two tabs, «Через VPN» and «Напрямую», each its own list of sites and applications; both are in force at once, and «Всё остальное»
  * says where the rest goes. These are the «Списки» of the full editor (proxy and direct), so the desktop reads them as they are;
  * the first change turns «Простой» into them.
  */
@@ -122,13 +119,13 @@ fun RoutingTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingS
     fun edit(change: (RoutingSettings) -> RoutingSettings) = onChange { change(asLists(it)) }
 
     Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Segmented(listOf("Через VPN", "Без VPN"), tab, onSelect = { tab = it })
+        Segmented(listOf("Через VPN", "Напрямую"), tab, onSelect = { tab = it })
         val (sites, apps) = remember(shown, action) { splitApps(shown.list(action)) }
         fun setList(change: (String) -> String) = edit { if (action == RouteAction.PROXY) it.copy(proxy = change(it.proxy)) else it.copy(direct = change(it.direct)) }
         // key: each tab its own field, so what is typed in one never shows up in the other.
         key(action) {
             TextArea(
-                label = if (action == RouteAction.PROXY) "Сайты через VPN, по одному в строке" else "Сайты мимо VPN, по одному в строке",
+                label = "Сайты, по одному в строке",
                 // Errors of the sites alone, so their line numbers are the field's.
                 value = sites, errors = remember(sites) { parseRoutingText(sites, action).errors },
                 placeholder = "example.com\nvideo.example.org",
@@ -136,7 +133,7 @@ fun RoutingTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingS
             )
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (action == RouteAction.PROXY) "Приложения через VPN" else "Приложения мимо VPN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
+            Text("Приложения", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
             apps.forEach { pkg -> AppRow(pkg) { setList { list -> splitApps(list).let { (t, a) -> joinApps(t, a - pkg) } } } }
             SenButton(
                 "Добавить приложение",
@@ -147,13 +144,10 @@ fun RoutingTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingS
         Column {
             Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
             Choice(shown.`final` == Final.PROXY, "Через VPN", { edit { it.copy(`final` = Final.PROXY) } })
-            Choice(shown.`final` == Final.DIRECT, "Без VPN", { edit { it.copy(`final` = Final.DIRECT) } })
+            Choice(shown.`final` == Final.DIRECT, "Напрямую", { edit { it.copy(`final` = Final.DIRECT) } })
         }
 
-        if (strictPrivateDns) Hint("Частный DNS телефона включён с именем сервера: система спрашивает адреса сайтов в обход нашего DNS, и правила по сайтам могут не сработать. Выберите «Автоматически» в настройках «Частный DNS».", warn = true)
-        if (inert != null) Hint("Правила ничего не меняют: все они ведут туда же, куда «Всё остальное».", warn = true)
-        plan.warnings.forEach { Hint(it, warn = true) }
-        Hint("Браузер с собственным защищённым DNS (DoH) тоже обходит правила по сайтам: отключите «Безопасный DNS» в его настройках.")
+        RoutingHints(strictPrivateDns, inert != null, plan.warnings)
         // «Как писать правила» is in «Продвинутые», with the rules it explains.
     }
 
@@ -205,7 +199,7 @@ private fun Simple(value: RoutingSettings, errors: List<LineIssue>, onChange: ((
     )
     if (kind != SimpleKind.BLOCK) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (kind == SimpleKind.ONLY) "Приложения через VPN" else "Приложения мимо VPN", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
+            Text(if (kind == SimpleKind.ONLY) "Приложения через VPN" else "Приложения напрямую", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
             value.simple.apps.forEach { pkg -> AppRow(pkg) { onChange { s -> s.copy(simple = s.simple.copy(apps = s.simple.apps - pkg)) } } }
             SenButton(
                 "Добавить приложение",
@@ -367,6 +361,15 @@ private fun AppPickerDialog(onPick: (String) -> Unit, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** Under both editors: what may keep the rules from working, then the browser's own DNS, which always may. */
+@Composable
+private fun RoutingHints(strictPrivateDns: Boolean, inert: Boolean, warnings: List<String>) {
+    if (strictPrivateDns) Hint("Частный DNS телефона включён с именем сервера: система спрашивает адреса сайтов в обход нашего DNS, и правила по сайтам могут не сработать. Выберите «Автоматически» в настройках «Частный DNS».", warn = true)
+    if (inert) Hint("Правила ничего не меняют: все они ведут туда же, куда «Всё остальное».", warn = true)
+    warnings.forEach { Hint(it, warn = true) }
+    Hint("Браузер с собственным защищённым DNS (DoH) обходит правила по сайтам: отключите «Безопасный DNS» в его настройках.")
 }
 
 @Composable

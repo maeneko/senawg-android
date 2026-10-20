@@ -109,7 +109,7 @@ fun usageItems(state: TunnelState, ui: UiSettings, nowMs: Long): List<String>? {
         TrafficView.SPLIT -> { items += "↓ ${formatBytes(stats.rxBytes, ui.units)}"; items += "↑ ${formatBytes(stats.txBytes, ui.units)}" }
         TrafficView.HIDDEN -> Unit
     }
-    state.since?.let { items += "подключено ${formatUptime(it, nowMs)}" }
+    state.since?.let { items += formatUptime(it, nowMs) }
     return items
 }
 
@@ -223,7 +223,7 @@ private fun listItems(tunnels: List<Tunnel>): List<ListItem> {
 }
 
 /**
- * «Маршрутизация» from the chip under the ring: two tabs, «Через VPN» and «Без VPN», and the full editor a tap away. Takes effect from
+ * «Маршрутизация» from the chip under the ring: two tabs, «Через VPN» and «Напрямую», and the full editor a tap away. Takes effect from
  * the next connection (the main screen then offers to reconnect).
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -239,7 +239,7 @@ fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> Routing
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Маршрутизация", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp))
             Text(
-                "Какие сайты и приложения идут через VPN, а какие мимо него. Действует со следующего подключения.",
+                "Какие сайты и приложения идут через VPN, а какие напрямую. Действует со следующего подключения.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             )
             // The two tabs; block lists and rules in order live in the full editor, which opens by itself when they are in use.
@@ -248,7 +248,7 @@ fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> Routing
             // Back to the tabs only while they can show what is set.
             // At the very bottom, across the sheet: block lists and rules in order are there.
             if (!full || fitsRoutingTabs(value)) SenButton(
-                if (full) "Через VPN и без VPN" else "Продвинутые",
+                if (full) "Через VPN и напрямую" else "Продвинутые",
                 { full = !full }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), variant = BtnVariant.Tonal,
                 icon = if (full) SenIcon.Back else null, trailingIcon = if (full) null else SenIcon.Forward,
             )

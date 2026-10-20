@@ -91,22 +91,22 @@ fun UpdateCard(ui: UpdateUi, version: String, units: ByteUnits) {
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(h.title, style = MaterialTheme.typography.titleSmall)
-                val hint = when (state) {
+                val hint: String? = when (state) {
                     is UpdateState.Idle -> when {
                         state.checkedAt == null -> if (ui.auto) "Ещё не проверялось" else "Автоматически не проверяется"
-                        ui.nowMs - state.checkedAt < 60_000 -> "Обновлений нет — проверено только что"
-                        else -> "Обновлений нет · проверено ${formatAgo(state.checkedAt / 1000, ui.nowMs)}"
+                        ui.nowMs - state.checkedAt < 60_000 -> "Проверено только что"
+                        else -> "Проверено ${formatAgo(state.checkedAt / 1000, ui.nowMs)}"
                     }
-                    UpdateState.Checking -> "Сейчас установлена $version"
-                    is UpdateState.Available -> "Сейчас установлена $version. Загрузка — ${formatBytes(state.total, units)}, после неё спросим, когда установить."
+                    UpdateState.Checking -> null
+                    is UpdateState.Available -> "Загрузка — ${formatBytes(state.total, units)}."
                     is UpdateState.Downloading -> "${formatBytes(state.received, units)} из ${formatBytes(state.total, units)}"
-                    is UpdateState.Paused -> "${formatBytes(state.received, units)} из ${formatBytes(state.total, units)}. Загруженное сохранится, загрузка продолжится с того же места."
-                    is UpdateState.Ready -> "Сейчас установлена $version. Подпись проверена. Android спросит подтверждение; если VPN включён, он прервётся на несколько секунд и подключится снова сам." +
+                    is UpdateState.Paused -> "${formatBytes(state.received, units)} из ${formatBytes(state.total, units)}. Продолжится с того же места."
+                    is UpdateState.Ready -> "Android спросит подтверждение; если VPN включён, он прервётся на несколько секунд и подключится снова сам." +
                         (state.message?.let { "\n$it" } ?: "")
                     is UpdateState.Installing -> "Подтвердите установку в окне Android."
                     is UpdateState.Failed -> state.message
                 }
-                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
+                hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted) }
                 // Filling as the file comes, then running on its own while Android installs it.
                 when (state) {
                     is UpdateState.Downloading -> LinearProgressIndicator(

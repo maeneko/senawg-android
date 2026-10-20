@@ -138,7 +138,7 @@ internal fun PayDialog(p: Profile, api: ProfileApi, onClose: () -> Unit, onPaid:
             }
             Stage.Waiting -> {
                 AmountBox("Перевод", formatRubles(p.monthly), "за месяц · ${pluralDevices(p.keys)}")
-                PaymentSteps("Администратор ищет перевод — обычно это занимает до часа. Окно можно закрыть: ответ придёт в «Профиль» и уведомлением.")
+                PaymentSteps("Обычно до часа. Окно можно закрыть: ответ придёт в «Профиль» и уведомлением.")
             }
             Stage.Approved -> PaymentResult(approved = true, title = "Оплата подтверждена") {
                 Text(paidUntil?.let { "Подписка действует до ${formatDate(it)}." } ?: "Деньги на балансе — с них продлится подписка.")

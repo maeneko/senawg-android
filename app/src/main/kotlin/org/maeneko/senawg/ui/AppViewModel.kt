@@ -54,7 +54,7 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     val keys: StateFlow<SenState> = graph.sen.state
 
     /** What the main screen shows: the keys the server revoked and what MA7 says to each account, minus what was closed; the subscription first. */
-    val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, graph.ma7Notices.notices, graph.settings.flow, graph.updates.state) { sen, ma7, s, update ->
+    val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, graph.ma7Notices.notices, graph.settings.flow) { sen, ma7, s ->
         val revoked = sen.revoked.map {
             AppNotice(
                 id = "sen-revoked-${it.id}", tone = Tone.ERROR, priority = Priority.HIGH,
@@ -65,19 +65,8 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
             )
         }
         val own = toAppNotices(ma7.filterKeys { it in sen.accounts })
-        // A new version is news, not a warning: it waits in the list below the subscription's.
-        val version = (update as? UpdateState.Available)?.version ?: (update as? UpdateState.Ready)?.version
-        val news = listOfNotNull(
-            version?.let {
-                AppNotice(
-                    id = "update-$it", tone = Tone.INFO, priority = Priority.NORMAL,
-                    title = "Доступна SenAWG $it",
-                    text = if (update is UpdateState.Ready) "Обновление загружено и проверено — осталось установить." else "Можно скачать и установить новую версию.",
-                    action = NoticeAction(if (update is UpdateState.Ready) "Установить" else "Обновить", AppView.SETTINGS), at = Long.MAX_VALUE,
-                )
-            },
-        )
-        (revoked + own + news).filter { it.id !in s.dismissedNotices }
+        // A new version is not here: the capsule over the server bar says it.
+        (revoked + own).filter { it.id !in s.dismissedNotices }
             .sortedWith(compareBy<AppNotice> { it.priority.ordinal }.thenByDescending { it.at })
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
