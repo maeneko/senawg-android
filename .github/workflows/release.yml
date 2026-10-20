@@ -64,7 +64,9 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/SenAWG-$VERSION-android.apk"
-          "$ANDROID_HOME"/build-tools/*/apksigner verify --print-certs "dist/SenAWG-$VERSION-android.apk"
+          # The runner has several build-tools: the newest one's apksigner, not all of them on one command line.
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --print-certs "dist/SenAWG-$VERSION-android.apk"
       - name: Sign the update
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
