@@ -1,6 +1,13 @@
 package org.maeneko.senawg.ui.components
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -77,18 +84,58 @@ fun Choice(selected: Boolean, label: String, onSelect: () -> Unit, hint: String?
     }
 }
 
-/** A switch with its label and hint. */
+/**
+ * One item of a checklist: a green tick when it is done, an empty circle when it is not (or the system does not say), the label
+ * and a muted line under it.
+ */
 @Composable
-fun SwitchRow(checked: Boolean, label: String, onChange: (Boolean) -> Unit, hint: String? = null) {
+fun CheckRow(done: Boolean?, label: String, hint: String? = null, action: Pair<String, () -> Unit>? = null) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).toggleable(checked, role = Role.Switch, onValueChange = onChange).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 12.dp, vertical = 8.dp)
+            .semantics(mergeDescendants = true) { stateDescription = if (done == true) "сделано" else "не сделано" },
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+        if (done == true) {
+            // As wide as the radio buttons beside it, so the text of every row in a group starts at the same place.
+            Box(Modifier.size(20.dp).clip(CircleShape).background(MaterialTheme.sen.okBg), contentAlignment = Alignment.Center) {
+                SenIconImage(SenIcon.Check, size = 14.dp, tint = MaterialTheme.sen.okFg)
+            }
+        } else {
+            Box(Modifier.size(20.dp).border(2.dp, MaterialTheme.sen.outline, CircleShape))
+        }
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyMedium, color = if (done == true) MaterialTheme.colorScheme.onSurface else MaterialTheme.sen.onSurfaceMuted)
+            if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
+        }
+        // Where the thing is set: a square button on the right, named for what it opens — only while it is still to do.
+        if (action != null && done != true) {
+            androidx.compose.material3.Surface(
+                onClick = action.second,
+                modifier = Modifier.size(40.dp).semantics { contentDescription = action.first },
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Box(contentAlignment = Alignment.Center) { SenIconImage(SenIcon.Forward, size = 20.dp) }
+            }
+        }
+    }
+}
+
+/** A switch with its label and hint: the switch first, as the desktop's `.choice` has it. */
+@Composable
+fun SwitchRow(checked: Boolean, label: String, onChange: (Boolean) -> Unit, hint: String? = null, enabled: Boolean = true) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onChange).padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Switch(checked, onCheckedChange = null, enabled = enabled)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
         }
-        Switch(checked, onCheckedChange = null)
     }
 }
 

@@ -107,7 +107,8 @@ fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean
 fun UsageLine(items: List<String>?, modifier: Modifier = Modifier) {
     var last by remember { mutableStateOf<List<String>>(emptyList()) }
     if (items != null) last = items
-    Box(modifier.heightIn(min = 22.dp).padding(horizontal = 20.dp)) {
+    // Lines up with the text inside the server bar: its 16 dp from the screen's edge plus its own 20.
+    Box(modifier.heightIn(min = 24.dp).padding(start = 36.dp, end = 36.dp, bottom = 8.dp)) {
         AnimatedVisibility(
             visible = items != null,
             enter = fadeIn(tween(420, easing = EmphasizedDecelerate)) + expandVertically(tween(420, easing = EmphasizedDecelerate)),

@@ -4,6 +4,8 @@ name: release
 #   ANDROID_KEYSTORE_BASE64   the release keystore (base64 of the .jks)
 #   ANDROID_STORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #   UPDATE_SIGNING_KEY        base64 PKCS#8 DER of the Ed25519 update key (the desktop's: its public half is in UPDATE_KEYS)
+#   DEPLOY_SSH_KEY, DEPLOY_HOST, DEPLOY_USER, DEPLOY_PORT, DEPLOY_PATH   the site's server, as in the desktop's release environment:
+#                             the APK goes to <path>/releases/android/<version>/, where the application looks for updates
 on:
   push:
     tags: ['v*']
@@ -14,6 +16,7 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    environment: release
     steps:
       - uses: actions/checkout@v4
       - name: The tag is the version
@@ -66,6 +69,19 @@ jobs:
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
         run: node scripts/sign-update.mjs dist
+      - name: Upload to the site
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy
+          chmod 600 ~/.ssh/deploy
+          SSH_KEY_FILE=~/.ssh/deploy scripts/upload-release.sh dist "$VERSION"
+          rm -f ~/.ssh/deploy
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}

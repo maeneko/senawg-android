@@ -31,6 +31,7 @@ import org.maeneko.senawg.ui.components.AmountBox
 import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.PaymentDetailsBlock
 import org.maeneko.senawg.ui.components.PaymentResult
+import org.maeneko.senawg.ui.components.RejectedText
 import org.maeneko.senawg.ui.components.PaymentSteps
 import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenDialog
@@ -143,8 +144,7 @@ internal fun PayDialog(p: Profile, api: ProfileApi, onClose: () -> Unit, onPaid:
                 Text(paidUntil?.let { "Подписка действует до ${formatDate(it)}." } ?: "Деньги на балансе — с них продлится подписка.")
             }
             Stage.Rejected -> PaymentResult(approved = false, title = "Оплата не подтверждена") {
-                Text("Администратор не нашёл перевод. Если вы оплатили, напишите админу в Telegram-бот MA7.")
-                SenButton("Написать в бот", { api.accounts.dismissRejection(p.login); openBot(ctx) }, variant = BtnVariant.Text)
+                RejectedText { api.accounts.dismissRejection(p.login); openBot(ctx) }
             }
         }
     }

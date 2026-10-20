@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,7 @@ import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.core.ma7.REPORT_LOGS_WINDOW_MS
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.hasAccessToken
+import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.screens.ProfileScreen
 import org.maeneko.senawg.ui.screens.ReportDialog
 import org.maeneko.senawg.ui.components.BAR_MS
@@ -84,6 +87,14 @@ import org.maeneko.senawg.ui.screens.ServerSheet
 import org.maeneko.senawg.ui.screens.SettingsScreen
 import org.maeneko.senawg.ui.screens.SettingsTab
 import org.maeneko.senawg.ui.screens.SettingsTabs
+import org.maeneko.senawg.ui.components.LocalPageScrolled
+import org.maeneko.senawg.ui.components.EmphasizedAccelerate
+import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.togetherWith
+import org.maeneko.senawg.ui.components.PageTop
 import org.maeneko.senawg.ui.screens.TunnelsScreen
 import org.maeneko.senawg.ui.screens.WelcomeScreen
 import org.maeneko.senawg.ui.theme.SenTheme
@@ -114,13 +125,15 @@ fun AppRoot(vm: AppViewModel) {
     var reporting by rememberSaveable { mutableStateOf(false) }
     var removingId by rememberSaveable { mutableStateOf<String?>(null) }
     var welcomeHold by remember { mutableStateOf(false) }
+    var updateAnswered by rememberSaveable { mutableStateOf<String?>(null) }
     var notificationsAsked by rememberSaveable { mutableStateOf(false) }
     var pendingConnect by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
     var notificationsGranted by remember { mutableStateOf(notificationsAllowed(ctx)) }
     var batteryUnrestricted by remember { mutableStateOf(batteryUnrestricted(ctx)) }
+    var alwaysOn by remember { mutableStateOf(systemAlwaysOn(ctx)) }
     // The person may change it in the system's own screen and come back.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = batteryUnrestricted(ctx); notificationsGranted = notificationsAllowed(ctx); vm.poke() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = batteryUnrestricted(ctx); alwaysOn = systemAlwaysOn(ctx); notificationsGranted = notificationsAllowed(ctx); vm.poke() }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
@@ -156,6 +169,7 @@ fun AppRoot(vm: AppViewModel) {
         }
     }
 
+    val pageScrolled = remember { mutableStateOf(false) }
     SenTheme(settings.theme, settings.dynamicColor) {
         if (app.tunnels.isEmpty() || welcomeHold) {
             WelcomeScreen(onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it })
@@ -190,14 +204,28 @@ fun AppRoot(vm: AppViewModel) {
             },
             snackbarHost = { SnackbarHost(snackbar) },
         ) { padding ->
+            androidx.compose.runtime.CompositionLocalProvider(LocalPageScrolled provides pageScrolled) {
             Column(Modifier.padding(padding).fillMaxSize()) {
-                when (view) {
+                // One header for every section, so its title can roll from one to the next as the desktop's does.
+                // In «Настройки» the hairline goes under the tabs, which are that page's own (so they come and go with it, and no page jumps when they do).
+                PageTop(line = view != View.Settings) { TopBar(view, appVersion(ctx), onAdd = { adding = true }) }
+                // The page changes in the same beat as the title above it (one goes out, the next comes in), so the two never
+                // disagree on screen: a title of one section over the page of another.
+                androidx.compose.animation.AnimatedContent(
+                    view, Modifier.weight(1f).fillMaxWidth(),
+                    transitionSpec = {
+                        androidx.compose.animation.fadeIn(tween(PAGE_IN_MS, PAGE_OUT_MS, EmphasizedDecelerate)) togetherWith
+                            androidx.compose.animation.fadeOut(tween(PAGE_OUT_MS, easing = EmphasizedAccelerate)) using
+                            SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
+                    },
+                    label = "page",
+                ) { shown -> Column(Modifier.fillMaxSize()) {
+                when (shown) {
                     View.Tunnels -> if (current != null) TunnelsScreen(
                         tunnel = current, app = app, settings = settings, ping = ping, nowMs = nowMs, listOpen = listOpen,
                         onPower = { if (app.activeId == current.id) vm.disconnect() else requestConnect(current.id) },
                         onOpenList = { listOpen = true },
                         onPing = vm::checkPing,
-                        header = { TopBar(view, appVersion(ctx), onAdd = { adding = true }) },
                         notices = notices, onDismissNotice = vm::dismissNotice,
                         onOpenView = { target ->
                             when (target) {
@@ -211,7 +239,6 @@ fun AppRoot(vm: AppViewModel) {
                         routingStale = routingStale, onReconnect = vm::reconnect,
                     )
                     View.Key -> {
-                        TopBar(view, appVersion(ctx), onAdd = {})
                         val runningKey = app.tunnels.find { it.id == app.activeId }?.source?.subId
                         KeyScreen(
                             subscriptions = keys.subscriptions, runningSubIds = setOfNotNull(runningKey), nowMs = nowMs,
@@ -219,31 +246,36 @@ fun AppRoot(vm: AppViewModel) {
                         )
                     }
                     View.Profile -> {
-                        TopBar(view, appVersion(ctx), onAdd = {})
                         ProfileScreen(accounts, keyless, vm.profile, nowMs)
                     }
                     View.Settings -> {
-                        TopBar(view, appVersion(ctx), onAdd = {})
-                        SettingsTabs(tab, { tab = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
-                        SettingsScreen(
+                        PageTop { SettingsTabs(tab, { tab = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
+                        // Another tab opens at its top, as it did when each was its own page.
+                        androidx.compose.runtime.key(tab) { SettingsScreen(
                             tab = tab, settings = settings, keyDns = current?.dns.orEmpty(), logs = logs,
                             facts = AppFacts(
                                 version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
                                 canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
+                                alwaysOn = alwaysOn.first, lockdown = alwaysOn.second,
                                 strictPrivateDns = vm.strictPrivateDns(),
                             ),
                             onChange = vm::update, onClearLogs = vm::clearLogs,
                             onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                            onAskNotifications = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) },
+                            // Asked once in the system's dialog; once refused, only its settings can change it.
+                            onAskNotifications = {
+                                if (!notificationsGranted && !notificationsAsked) { notificationsAsked = true; notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } else openNotificationSettings(ctx)
+                            },
                             onAllowBackground = { allowBackground(ctx) },
                             onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
                             update = UpdateUi(
                                 state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
                                 onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onInstall = vm::installUpdate,
                             ),
-                        )
+                        ) }
                     }
                 }
+                } }
+            }
             }
         }
 
@@ -263,6 +295,23 @@ fun AppRoot(vm: AppViewModel) {
                 onClose = { reporting = false },
             )
         }
+        // A downloaded update is asked about once per version and launch; «Позже» leaves it on the card in «Настройки».
+        val ready = (updateState as? UpdateState.Ready)?.takeIf { it.message == null }
+        if (ready != null && ready.version != updateAnswered) {
+            SenDialog(
+                title = "Обновить SenAWG?",
+                onClose = { updateAnswered = ready.version },
+                actions = {
+                    SenButton("Позже", { updateAnswered = ready.version }, variant = BtnVariant.Tonal)
+                    SenButton("Обновить", { updateAnswered = ready.version; vm.installUpdate() }, icon = SenIcon.Up)
+                },
+            ) {
+                Text(
+                    "Загружена и проверена версия ${ready.version}. SenAWG перезапустится, а VPN, если он включён, поднимется сам.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+        }
         if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import, onPeek = vm::peek)
         app.tunnels.find { it.id == removingId }?.let { t ->
             RemoveDialog(t, onClose = { removingId = null }, onRemove = { removingId = null; vm.remove(t.id) })
@@ -270,17 +319,44 @@ fun AppRoot(vm: AppViewModel) {
     }
 }
 
+/** A change of section: the old page is gone in [PAGE_OUT_MS], then the new one comes in over [PAGE_IN_MS]. */
+private const val PAGE_OUT_MS = 90
+private const val PAGE_IN_MS = 220
+
+/** The title rolls as one strip: the old line and the new one move together, at the same pace. */
+private const val TITLE_ROLL_MS = 300
+private val TitleRoll = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
 /** Logo, the title (the app and its version on «Туннели», the section's name elsewhere) and, there, a plain «+». */
 @Composable
 private fun TopBar(view: View, version: String, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f).heightIn(min = 35.dp), verticalArrangement = Arrangement.Center) {
-            Text(when (view) { View.Settings -> "Настройки"; View.Key -> "Ключ"; View.Profile -> "Профиль"; View.Tunnels -> "SenAWG" }, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
-            if (view == View.Tunnels) Text("v$version", style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = MaterialTheme.sen.onSurfaceMuted)
+        // On a change of section the title rolls: the old one goes up out of its line as the new one comes up into it, like a drum turning,
+        // so the two never lie over each other; opening the app just stands there. Both lines of the application's title fit the height, so nothing below moves.
+        androidx.compose.animation.AnimatedContent(
+            view, Modifier.weight(1f).height(35.dp).clipToBounds(),
+            transitionSpec = {
+                (androidx.compose.animation.fadeIn(tween(TITLE_ROLL_MS, easing = TitleRoll)) + androidx.compose.animation.slideInVertically(tween(TITLE_ROLL_MS, easing = TitleRoll)) { it }) togetherWith
+                    (androidx.compose.animation.fadeOut(tween(TITLE_ROLL_MS / 2)) + androidx.compose.animation.slideOutVertically(tween(TITLE_ROLL_MS, easing = TitleRoll)) { -it }) using
+                    SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
+            },
+            contentAlignment = Alignment.CenterStart,
+            label = "brand",
+        ) { shown ->
+            // The whole line, whatever the title: a title box the size of its words is centred in the line while the two swap, and jumps.
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
+                Text(when (shown) { View.Settings -> "Настройки"; View.Key -> "Ключ"; View.Profile -> "Профиль"; View.Tunnels -> "SenAWG" }, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
+                if (shown == View.Tunnels) Text("v$version-android", style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = MaterialTheme.sen.onSurfaceMuted)
+            }
         }
-        if (view == View.Tunnels) SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd, tint = MaterialTheme.colorScheme.primary)
+        // Its place is kept on every section: were the title's line to widen as it fades, the title would jump sideways mid-roll.
+        Box(Modifier.size(44.dp)) {
+            androidx.compose.animation.AnimatedVisibility(view == View.Tunnels, enter = androidx.compose.animation.fadeIn(tween(200, 60)), exit = androidx.compose.animation.fadeOut(tween(120))) {
+                SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd, tint = MaterialTheme.colorScheme.primary)
+            }
+        }
     }
 }
 
@@ -341,6 +417,14 @@ private fun notificationsAllowed(ctx: android.content.Context) =
 private fun appVersion(ctx: android.content.Context): String =
     runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?"
 
+/** Whether SenAWG is the system's always-on VPN, and whether the system blocks connections without it; null where the system does not say. */
+private fun systemAlwaysOn(ctx: android.content.Context): Pair<Boolean?, Boolean?> = runCatching {
+    val cr = ctx.contentResolver
+    val app = Settings.Secure.getString(cr, "always_on_vpn_app")
+    val lock = Settings.Secure.getInt(cr, "always_on_vpn_lockdown", 0) != 0
+    (app == ctx.packageName) to (app == ctx.packageName && lock)
+}.getOrDefault(null to null)
+
 private fun batteryUnrestricted(ctx: android.content.Context) =
     ctx.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(ctx.packageName)
 
@@ -353,4 +437,8 @@ private fun allowBackground(ctx: android.content.Context) {
     } catch (_: Exception) {
         ctx.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
+}
+
+private fun openNotificationSettings(ctx: android.content.Context) {
+    ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
 }

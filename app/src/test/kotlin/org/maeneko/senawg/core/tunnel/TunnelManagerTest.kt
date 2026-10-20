@@ -242,6 +242,30 @@ class TunnelManagerTest {
     }
 
     @Test
+    fun networkChangeBringsTheTunnelUpAgain() = runTest {
+        val r = rig("a")
+        r.manager.connect("a")
+        r.backend.handshakeAgoSec = 1 // still «fresh», which says nothing about the new network
+        advanceTimeBy(1100); runCurrent()
+
+        r.manager.networkChanged()
+        runCurrent()
+
+        assertEquals(listOf("a" to false, "a" to true), r.backend.upCalls.map { it.first to it.second })
+        assertTrue(r.messages().contains("Сеть изменилась — переподключаюсь"))
+    }
+
+    @Test
+    fun networkChangeAfterDisconnectDoesNothing() = runTest {
+        val r = rig("a")
+        r.manager.connect("a")
+        r.manager.disconnect("a")
+        r.manager.networkChanged()
+        advanceTimeBy(1000); runCurrent()
+        assertEquals(1, r.backend.upCalls.size)
+    }
+
+    @Test
     fun repeatedFailedProbesMarkTheTunnelAsCarryingNothing() = runTest {
         val r = rig("a", settings = UiSettings(recheckSec = 30), probe = failProbe)
         r.manager.connect("a")

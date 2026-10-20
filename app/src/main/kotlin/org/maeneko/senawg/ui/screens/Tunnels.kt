@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -82,6 +83,7 @@ import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.ServerBar
 import org.maeneko.senawg.ui.components.ServerSubline
 import org.maeneko.senawg.ui.components.UsageLine
+import org.maeneko.senawg.ui.components.rememberPageScroll
 import org.maeneko.senawg.ui.theme.sen
 
 private fun isOn(s: TunnelState) = s.status == TunnelStatus.UP || s.status == TunnelStatus.CONNECTING
@@ -116,7 +118,7 @@ fun TunnelsScreen(
     onOpenList: () -> Unit,
     onPing: () -> Unit,
     listOpen: Boolean,
-    header: @Composable () -> Unit,
+    header: @Composable () -> Unit = {},
     notices: List<AppNotice> = emptyList(),
     onDismissNotice: (String) -> Unit = {},
     onOpenView: (AppView) -> Unit = {},
@@ -144,7 +146,7 @@ fun TunnelsScreen(
                 // The ring is centred in what is left under the header, as the desktop's hero is; a notice above it scrolls the page a little.
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val room = maxHeight
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (notices.isNotEmpty()) NoticeList(notices, onDismissNotice, onOpenView)
                         app.degraded?.let { Notice(it) }
                         if (routingStale && on) Notice("Правила маршрутизации изменились и пока не действуют.", action = "Переподключиться" to onReconnect)
@@ -292,12 +294,18 @@ fun ServerSheet(
 /** What the rules do now, under the ring; a tap opens the editor. */
 @Composable
 private fun RoutingChip(text: String, on: Boolean, onClick: () -> Unit) {
+    // The desktop's quiet pill: a hairline and a shield, the accent only while a list is in force.
+    val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.sen.onSurfaceMuted
     Surface(
         Modifier.clip(org.maeneko.senawg.ui.theme.PillShape).clickable(role = Role.Button, onClick = onClick),
         shape = org.maeneko.senawg.ui.theme.PillShape,
-        color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer,
-        contentColor = if (on) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.sen.onSurfaceMuted,
+        color = Color.Transparent,
+        contentColor = tint,
+        border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.sen.outlineVariant),
     ) {
-        Text(text, Modifier.heightIn(min = 32.dp).padding(horizontal = 16.dp, vertical = 6.dp), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            SenIconImage(SenIcon.Shield, size = 16.dp, tint = tint)
+            Text(text, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }

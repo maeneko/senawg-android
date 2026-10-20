@@ -28,7 +28,7 @@ import org.maeneko.senawg.core.settings.MAX_DISMISSED
 import kotlinx.coroutines.flow.map
 import org.maeneko.senawg.core.routing.routingKey
 import org.maeneko.senawg.core.sen.KeyBindings
-import org.maeneko.senawg.core.sen.KeyDevices
+import org.maeneko.senawg.core.sen.CachedDevices
 import org.maeneko.senawg.core.sen.SenState
 import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.settings.resolveDns
@@ -101,13 +101,13 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
 
     val profile = ProfileApi(graph)
 
-    private val devicesCache = HashMap<String, KeyDevices>()
-    fun cachedDevices(id: String): KeyDevices? = devicesCache[id]
+    fun cachedDevices(id: String): CachedDevices? = graph.devices.get(id)
 
-    /** Asks the key's server for its devices; the last answer stands in until the next one comes. */
-    suspend fun loadDevices(id: String): KeyDevices = graph.sen.devices(id).also { devicesCache[id] = it }
+    /** Asks the key's server for its devices; the last answer stands in until the next one comes, and outlives the app. */
+    suspend fun loadDevices(id: String): CachedDevices =
+        CachedDevices(graph.sen.devices(id), System.currentTimeMillis()).also { graph.devices.put(id, it) }
     suspend fun refreshKey(id: String) { graph.sen.refresh(id) }
-    suspend fun unbindKey(id: String) { graph.sen.removeSubscription(id); devicesCache.remove(id) }
+    suspend fun unbindKey(id: String) { graph.sen.removeSubscription(id); graph.devices.remove(id) }
 
     private val _ping = MutableStateFlow(PingModel())
     val ping: StateFlow<PingModel> = _ping.asStateFlow()

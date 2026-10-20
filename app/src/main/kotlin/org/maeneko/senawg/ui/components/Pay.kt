@@ -3,6 +3,18 @@ package org.maeneko.senawg.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -110,26 +122,60 @@ fun PaymentSteps(text: String) {
     }
 }
 
-/** The admin's answer: a mark (a green tick, or a red cross), the words for it, and what it means. */
+/**
+ * The admin's answer, as the desktop's: a large round mark — a green tick, or a red cross — the words for it under it, and what it
+ * means. [compact]: the same on the account's card, the mark beside the words, smaller.
+ */
 @Composable
 fun PaymentResult(approved: Boolean, title: String, compact: Boolean = false, text: @Composable () -> Unit) {
     val (bg, fg) = if (approved) MaterialTheme.sen.okBg to MaterialTheme.sen.okFg else MaterialTheme.sen.errorBg to MaterialTheme.sen.errorFg
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(if (compact) 36.dp else 52.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
-            SenIconImage(if (approved) SenIcon.Check else SenIcon.Close, size = if (compact) 20.dp else 28.dp, tint = fg)
+    val grow = remember { Animatable(0.6f) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, tween(320, easing = EmphasizedDecelerate)) }
+    val mark = @Composable {
+        Box(
+            Modifier.size(if (compact) 40.dp else 64.dp).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = (grow.value - 0.6f) / 0.4f }.clip(CircleShape).background(bg),
+            contentAlignment = Alignment.Center,
+        ) { SenIconImage(if (approved) SenIcon.Check else SenIcon.Close, size = if (compact) 22.dp else 32.dp, tint = fg) }
+    }
+    val words = @Composable { modifier: Modifier, align: TextAlign ->
+        Column(modifier, verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 4.dp), horizontalAlignment = if (compact) Alignment.Start else Alignment.CenterHorizontally) {
+            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontSize = if (compact) 15.sp else 18.sp, fontWeight = FontWeight.Medium), textAlign = align)
+            CompositionLocalProvider(
+                LocalTextStyle provides MaterialTheme.typography.bodyMedium.copy(fontSize = if (compact) 13.sp else 14.sp, color = MaterialTheme.sen.onSurfaceMuted, textAlign = align),
+            ) { text() }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.titleSmall.copy(fontSize = if (compact) 15.sp else 17.sp))
-            androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalTextStyle provides MaterialTheme.typography.bodySmall) { text() }
+    }
+    if (compact) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.Top) {
+            mark()
+            words(Modifier.weight(1f), TextAlign.Start)
+        }
+    } else {
+        Column(Modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 8.dp, bottom = 4.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            mark()
+            words(Modifier.fillMaxWidth(), TextAlign.Center)
         }
     }
 }
 
-/** A card of its own inside a section (the payment on its way, its answer). */
+/** What a turned-down payment says, the bot a link in the words — as on the desktop, where three buttons do not fit. */
 @Composable
-fun SideCard(error: Boolean = false, content: @Composable () -> Unit) {
+fun RejectedText(onBot: () -> Unit) {
+    val link = TextLinkStyles(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Medium))
+    Text(
+        buildAnnotatedString {
+            append("Администратор не нашёл перевод. Если вы оплатили, напишите ")
+            withLink(LinkAnnotation.Clickable("bot", link) { onBot() }) { append("админу") }
+            append(".")
+        },
+    )
+}
+
+/** A card of its own inside a section (the payment on its way, its answer): the desktop's `.pay-card`. */
+@Composable
+fun SideCard(content: @Composable () -> Unit) {
     Surface(
-        Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, if (error) MaterialTheme.sen.dangerOutline else MaterialTheme.sen.outlineVariant),
-    ) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) { content() } }
+        Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer,
+        border = BorderStroke(1.dp, MaterialTheme.sen.outlineVariant),
+    ) { Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { content() } }
 }

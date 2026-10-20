@@ -21,8 +21,8 @@ android {
         applicationId = "org.maeneko.senawg"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 801 // major·10000 + minor·100 + patch
+        versionName = "0.8.1"
     }
 
     signingConfigs {

@@ -136,13 +136,13 @@ class UpdateSource(
 
     /**
      * The newer version, or null when there is none — and when the site does not offer this system at all yet (it answers 400 for
-     * an `os` it does not know), which is no reason to tell the person anything.
+     * an `os` it does not know, 404 while no APK is uploaded), which is no reason to tell the person anything.
      */
     suspend fun check(): Found? {
         val body = try {
             retry("проверка версии") { transport.get("$origin/api/page/downloads/$UPDATE_OS", 64 * 1024) }
         } catch (e: UpdateHttpException) {
-            if (e.status == 400) return null
+            if (e.status == 400 || e.status == 404) return null
             throw UpdateException("Сервер обновлений ответил ${e.status}")
         }
         val json = try {

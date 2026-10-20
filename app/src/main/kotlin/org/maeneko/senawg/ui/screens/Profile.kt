@@ -1,6 +1,8 @@
 package org.maeneko.senawg.ui.screens
 
 import android.content.Intent
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -32,6 +34,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -50,11 +54,13 @@ import org.maeneko.senawg.core.sen.accountName
 import org.maeneko.senawg.core.sen.hasAccessToken
 import org.maeneko.senawg.ui.ProfileApi
 import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.EmphasizedDecelerate
 import org.maeneko.senawg.ui.components.FactRow
 import org.maeneko.senawg.ui.components.MA7_BOT_URL
 import org.maeneko.senawg.ui.components.Meter
 import org.maeneko.senawg.ui.components.Mono
 import org.maeneko.senawg.ui.components.PaymentResult
+import org.maeneko.senawg.ui.components.RejectedText
 import org.maeneko.senawg.ui.components.PaymentSteps
 import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenDialog
@@ -63,6 +69,7 @@ import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SenTextField
 import org.maeneko.senawg.ui.components.SideCard
 import org.maeneko.senawg.ui.components.copyToClipboard
+import org.maeneko.senawg.ui.components.rememberPageScroll
 import org.maeneko.senawg.ui.theme.sen
 
 /** The paid period is a month: the bar under «Подписка» shows how much of it is left. */
@@ -95,12 +102,15 @@ internal fun openBot(context: android.content.Context) {
  */
 @Composable
 fun ProfileScreen(logins: List<String>, keyless: List<String>, api: ProfileApi, nowMs: Long, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         logins.forEach { login -> key(login) { ProfileSection(login, login in keyless, api, nowMs) } }
     }
 }
 
 private class Approved(val until: Long?)
+
+/** An account younger than this is shown as it is, without asking MA7 again. */
+private const val PROFILE_FRESH_MS = 5 * 60_000L
 
 @Composable
 private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, nowMs: Long) {
@@ -110,7 +120,8 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
     // The last known account stands at once; the fresh one replaces it when MA7 answers.
     var data by remember(login) { mutableStateOf(accounts.cached(login)) }
     var error by remember(login) { mutableStateOf<String?>(null) }
-    var loading by remember(login) { mutableStateOf(true) }
+    fun stale() = data.let { it == null || System.currentTimeMillis() - it.at >= PROFILE_FRESH_MS }
+    var loading by remember(login) { mutableStateOf(stale()) }
     var dlg by rememberSaveable(login) { mutableStateOf(Dlg.None) }
     var discount by remember(login) { mutableStateOf<PromoDiscount?>(null) }
     // The admin turned the last payment down: a red card until «Оплатить снова» or «Написать в бот», or a few days.
@@ -147,7 +158,8 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
             loading = false
         }
     }
-    LaunchedEffect(login) { load() }
+    // Going back and forth between the tabs asks MA7 nothing while the account on hand is fresh; «Обновить» always asks.
+    LaunchedEffect(login) { if (stale()) load() }
 
     // While the transfer is checked the account is asked again every few seconds, quietly: the admin's answer shows up by itself.
     val processing = data?.profile?.status == ProfileStatus.PROCESSING
@@ -171,15 +183,19 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
     val canAdd = p?.status == ProfileStatus.ACTIVE && !keyless
 
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.sen.surfaceBright, border = BorderStroke(1.dp, MaterialTheme.sen.outlineVariant)) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // An answer that came in (or changed) grows the card smoothly instead of pushing everything under it in one frame.
+        Column(Modifier.animateContentSize(tween(300, easing = EmphasizedDecelerate)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        // The login is monospaced and half digits: the capsule sits level with the middle of the digits, not of the
+                        // line box, which the font's tall ascent pushes up.
+                        val digitsMid = with(LocalDensity.current) { 7.3.sp.roundToPx() }
                         Text(
-                            name, Modifier.weight(1f, fill = false), fontFamily = Mono,
+                            name, Modifier.weight(1f, fill = false).alignBy { it[LastBaseline] - digitsMid }, fontFamily = Mono,
                             style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
                         )
-                        if (p != null) StatusCapsule(p.status)
+                        if (p != null) StatusCapsule(p.status, Modifier.alignBy { it.measuredHeight / 2 })
                     }
                     SenIconButton(SenIcon.Copy, "Скопировать логин", { copyToClipboard(ctx, "Логин", name) }, tint = MaterialTheme.sen.onSurfaceMuted)
                     SenIconButton(SenIcon.Logout, "Выйти из аккаунта", { dlg = Dlg.Leave }, tint = MaterialTheme.sen.onSurfaceMuted)
@@ -226,14 +242,12 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
                 }
             }
             if (rejected && !processing) {
-                SideCard(error = true) {
+                // No «Понятно»: the card goes with either way on from it, or by itself after a few days.
+                SideCard {
                     PaymentResult(approved = false, title = "Оплата не подтверждена", compact = true) {
-                        Text("Администратор не нашёл перевод. Если вы оплатили, напишите админу в Telegram-бот MA7.")
+                        RejectedText { accounts.dismissRejection(login); rejected = false; openBot(ctx) }
                     }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        SenButton("Написать в бот", { accounts.dismissRejection(login); rejected = false; openBot(ctx) }, variant = BtnVariant.Tonal)
-                        if (canPay && token) SenButton("Оплатить снова", { accounts.dismissRejection(login); rejected = false; dlg = Dlg.Pay }, icon = SenIcon.Card)
-                    }
+                    if (canPay && token) SenButton("Оплатить снова", { accounts.dismissRejection(login); rejected = false; dlg = Dlg.Pay }, icon = SenIcon.Card, block = true)
                 }
             }
             discount?.let { Text("Промокод применён: скидка ${formatDiscount(it)}", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.okDot) }
@@ -272,14 +286,14 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
 }
 
 @Composable
-private fun StatusCapsule(status: ProfileStatus) {
+private fun StatusCapsule(status: ProfileStatus, modifier: Modifier = Modifier) {
     val (bg, fg) = when (status) {
         ProfileStatus.ACTIVE -> MaterialTheme.sen.okBg to MaterialTheme.sen.okFg
         ProfileStatus.PROCESSING -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
         ProfileStatus.UNPAID -> MaterialTheme.sen.neutralBg to MaterialTheme.sen.neutralFg
         ProfileStatus.OVERDUE -> MaterialTheme.sen.errorBg to MaterialTheme.sen.errorFg
     }
-    Surface(shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
+    Surface(modifier, shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
         Text(statusOf(status), Modifier.padding(horizontal = 12.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1)
     }
 }

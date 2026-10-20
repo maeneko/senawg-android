@@ -96,6 +96,7 @@ data class SubscriptionView(
 data class KeyBindings(val used: Int, val limit: Int)
 
 /** A device registered with a master key, as the key's server lists them. */
+@Serializable
 data class KeyDevice(
     val id: Int,
     val name: String,
@@ -110,7 +111,12 @@ data class KeyDevice(
     val current: Boolean,
 )
 
+@Serializable
 data class KeyDevices(val limit: Int, val devices: List<KeyDevice>)
+
+/** The last list of a key's devices, and when it came (ms): «Ключ» shows it at once and asks again only once it is old. */
+@Serializable
+data class CachedDevices(val devices: KeyDevices, val at: Long)
 
 /** What a sen:// link says about itself before anything is sent. */
 data class MasterKeyPreview(val name: String, val address: String, val tls: Boolean)

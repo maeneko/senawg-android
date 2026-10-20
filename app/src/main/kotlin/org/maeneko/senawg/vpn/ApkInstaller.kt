@@ -20,9 +20,9 @@ internal object InstallResults {
 }
 
 /**
- * Puts a verified APK over the installed app with the system's PackageInstaller. Android asks the person once («Обновить?») and
- * itself checks that the new file is signed with the same key as this one — a file that is ours by our update key but not by
- * the app's signing key is refused there, not here.
+ * Puts a verified APK over the installed app with the system's PackageInstaller, once the person said so in SenAWG. Android asks again
+ * («Обновить?») only before 12: from then on an app updating itself goes in without it. Android itself checks that the new file is
+ * signed with the same key as this one — a file that is ours by our update key but not by the app's signing key is refused there, not here.
  */
 class ApkInstaller(private val context: Context) {
     suspend fun install(file: File) {

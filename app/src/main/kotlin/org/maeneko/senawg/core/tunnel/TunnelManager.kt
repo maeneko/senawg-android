@@ -29,6 +29,8 @@ const val RECHECK_FAILS = 2
 /** No handshake this long after connecting: parameters changed on the server while we were away. */
 const val STALE_FIRST_MS = 30_000L
 
+/** After a change of network the tunnel has this long to hear from its server through the new one, or it is brought up again. */
+
 const val NO_TRAFFIC_MESSAGE =
     "Рукопожатие есть, но через туннель ничего не проходит: проверка связи не удалась несколько раз подряд. Переподключитесь"
 const val NO_NETWORK_MESSAGE = "Нет сети: туннель восстановится сам, когда она появится"
@@ -133,6 +135,26 @@ class TunnelManager(
     }
 
     fun isActive(id: String): Boolean = active?.id == id
+
+    /**
+     * The physical network changed. The handshake stays «fresh» for minutes and says nothing about the new path, so the tunnel is
+     * brought up again from scratch on it. Not tied to the caller: a later change of network must not cut the reconnect off halfway.
+     */
+    fun networkChanged() {
+        if (active == null) return
+        // A connect under way comes up on the new network by itself.
+        if (busy) return
+        log.info("Сеть изменилась — переподключаюсь")
+        scope.launch {
+            try {
+                reconnect()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.warn("Не удалось переподключиться: ${e.message ?: e}")
+            }
+        }
+    }
 
     /** A tunnel was removed. */
     fun forget(id: String) {

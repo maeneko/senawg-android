@@ -118,6 +118,11 @@ class UpdateTest {
         assertNull(source(transport = site).check())
     }
 
+    @Test fun aSiteWithNoApkUploadedYetIsNotAnError() = runBlocking {
+        val site = FakeSite(apk, "", name).apply { apiStatus = 404 }
+        assertNull(source(transport = site).check())
+    }
+
     @Test fun otherServerFailuresAreErrors() {
         val site = FakeSite(apk, "", name).apply { apiStatus = 502 }
         val e = runCatching { runBlocking { source(transport = site).check() } }.exceptionOrNull()

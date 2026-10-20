@@ -19,6 +19,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.core.format.formatBytes
 import org.maeneko.senawg.core.log.LogEntry
 import org.maeneko.senawg.core.settings.ByteUnits
@@ -31,6 +32,7 @@ import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.settings.isIpAddress
 import org.maeneko.senawg.core.settings.validRecheck
 import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.CheckRow
 import org.maeneko.senawg.ui.components.Choice
 import org.maeneko.senawg.ui.components.Mono
 import org.maeneko.senawg.ui.components.RoutingEditor
@@ -41,6 +43,7 @@ import org.maeneko.senawg.ui.components.SettingsGroup
 import org.maeneko.senawg.ui.components.UpdateCard
 import org.maeneko.senawg.ui.components.UpdateUi
 import org.maeneko.senawg.ui.components.SwitchRow
+import org.maeneko.senawg.ui.components.rememberPageScroll
 import org.maeneko.senawg.ui.theme.sen
 
 enum class SettingsTab(val label: String) { App("Приложение"), Interface("Интерфейс"), Network("Сеть"), Diagnostics("Диагностика") }
@@ -62,6 +65,10 @@ class AppFacts(
     val batteryUnrestricted: Boolean = true,
     /** Private DNS pinned to a host name: the system asks its own resolver, around ours. */
     val strictPrivateDns: Boolean = false,
+    /** SenAWG is the system's always-on VPN; null when the system does not say. */
+    val alwaysOn: Boolean? = null,
+    /** …and the system blocks connections without it. */
+    val lockdown: Boolean? = null,
 )
 
 @Composable
@@ -91,7 +98,7 @@ fun SettingsScreen(
         LogsPanel(logs, onClearLogs, modifier.padding(start = 16.dp, end = 16.dp, bottom = 24.dp), onReport)
         return
     }
-    Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         when (tab) {
             SettingsTab.Interface -> InterfaceTab(settings, facts, onChange)
             SettingsTab.Network -> NetworkTab(settings, keyDns, facts, onChange)
@@ -204,24 +211,32 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
 
 @Composable
 private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
-    SettingsGroup("О SenAWG") {
-        Text("Версия ${facts.version}", style = MaterialTheme.typography.bodyMedium)
-        Text(facts.engine, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono)
-        Text("Простой VPN-клиент AmneziaWG для проекта SenAmnesia.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
+    SettingsGroup("О SenAWG", "Простой VPN-клиент AmneziaWG для проекта SenAmnesia.") {
+        // The desktop's «Ядро» / «Версия приложения»: the name over its value, on the title's left edge.
+        Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text("Ядро", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)
+            Text(facts.engine, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp), fontFamily = Mono)
+            Text("Версия приложения", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)
+            Text(facts.version, style = MaterialTheme.typography.bodySmall.copy(fontSize = 12.sp, lineHeight = 18.sp), fontFamily = Mono)
+        }
     }
     if (update != null) UpdateCard(update, facts.version, units)
-    SettingsGroup(
-        "Постоянный VPN",
-        "Чтобы трафик не уходил мимо VPN, когда он оборвался, включите в системных настройках «Постоянный VPN» и «Блокировать соединения без VPN». Тогда после перезагрузки телефона SenAWG подключится сам, к последнему серверу.",
-    ) { SenButton("Открыть настройки VPN", onOpenVpnSettings, variant = BtnVariant.Tonal) }
-    SettingsGroup(
-        "Работа в фоне",
-        if (facts.batteryUnrestricted) "Android не ограничивает SenAWG: VPN не отключится в фоне, а ключи sen:// обновляются, пока приложение закрыто."
-        else "Экономия заряда может остановить SenAWG в фоне: VPN оборвётся, а ключи sen:// перестанут обновляться, пока приложение закрыто. Разрешите работу без ограничений.",
-    ) { if (!facts.batteryUnrestricted) SenButton("Разрешить работу в фоне", onAllowBackground, variant = BtnVariant.Tonal) }
-    if (facts.canAskNotifications && !facts.notificationsGranted) {
-        SettingsGroup("Уведомления", "Пока VPN включён, Android показывает его уведомлением с кнопкой «Отключить». Без разрешения оно скрыто, но VPN работает.") {
-            SenButton("Разрешить уведомления", onAskNotifications, variant = BtnVariant.Tonal)
+    // One card for all that keeps the VPN up: what is set up and what is not, each a tick or an empty circle, and beside what is not yet, the way to where it is set.
+    SettingsGroup("Постоянная работа", "Чтобы VPN не обрывался в фоне, сам подключался после перезагрузки и трафик не уходил мимо него.") {
+        CheckRow(
+            facts.batteryUnrestricted, "Без ограничений экономии заряда",
+            if (facts.batteryUnrestricted) "VPN не отключится в фоне, а ключи sen:// обновляются, пока приложение закрыто."
+            else "Экономия заряда может остановить SenAWG в фоне: VPN оборвётся, а ключи sen:// перестанут обновляться.",
+            "Настройки экономии заряда" to onAllowBackground,
+        )
+        CheckRow(facts.alwaysOn, "Постоянный VPN", "После перезагрузки телефона SenAWG подключится сам, к последнему серверу.", "Настройки VPN" to onOpenVpnSettings)
+        CheckRow(facts.lockdown, "Блокировать соединения без VPN", "Пока VPN не подключён, интернета нет — ничего не уйдёт мимо него.", "Настройки VPN" to onOpenVpnSettings)
+        if (facts.canAskNotifications) {
+            CheckRow(
+                facts.notificationsGranted, "Уведомления",
+                "Пока VPN включён, Android показывает его уведомлением с кнопкой «Отключить»." + if (facts.notificationsGranted) "" else " Без разрешения оно скрыто, но VPN работает.",
+                "Настройки уведомлений" to onAskNotifications,
+            )
         }
     }
 }

@@ -81,7 +81,9 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
             Segmented(FILTERS.map { it.second }, FILTERS.indexOfFirst { it.first == filter }, onSelect = { follow = true; filter = FILTERS[it].first }, fill = false)
             Text(pluralEntries(rows.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
         }
+        // As the desktop's narrow window has them: «Репорт» and «Копировать» share the row, the bin at its end.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (onReport != null) SenButton("Репорт", onReport, variant = BtnVariant.Tonal, icon = SenIcon.Up, modifier = Modifier.weight(1f))
             SenButton(
                 if (copied) "Скопировано" else "Копировать",
                 {
@@ -93,7 +95,6 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
             )
             SenIconButton(SenIcon.Trash, "Очистить журнал", onClear, danger = true, enabled = entries.isNotEmpty())
         }
-        if (onReport != null) SenButton("Репорт", onReport, variant = BtnVariant.Tonal, icon = SenIcon.Up, block = true)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             Surface(
                 Modifier.fillMaxSize().border(1.dp, MaterialTheme.sen.outlineVariant, MaterialTheme.shapes.small),

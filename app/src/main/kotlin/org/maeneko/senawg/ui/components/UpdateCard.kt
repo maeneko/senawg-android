@@ -91,17 +91,19 @@ fun UpdateCard(ui: UpdateUi, version: String, units: ByteUnits) {
                 }
             }
         }
+        // On the title's left edge, as the rest of the group: the group's own padding is 12 dp short of it.
+        val at = Modifier.padding(horizontal = 12.dp)
         when (state) {
-            is UpdateState.Available -> SenButton("Скачать обновление", ui.onDownload, icon = SenIcon.Down)
-            is UpdateState.Ready -> SenButton("Установить и перезапустить", ui.onInstall, icon = SenIcon.Up)
-            is UpdateState.Failed -> SenButton("Повторить", ui.onCheck, variant = BtnVariant.Tonal)
-            is UpdateState.Idle -> SenButton("Проверить обновления", ui.onCheck, variant = BtnVariant.Tonal)
-            UpdateState.Checking -> SenButton("Проверить обновления", ui.onCheck, variant = BtnVariant.Tonal, enabled = false)
+            is UpdateState.Available -> SenButton("Скачать обновление", ui.onDownload, at, icon = SenIcon.Down)
+            is UpdateState.Ready -> SenButton("Установить и перезапустить", ui.onInstall, at, icon = SenIcon.Up)
+            is UpdateState.Failed -> SenButton("Повторить", ui.onCheck, at, variant = BtnVariant.Tonal)
+            is UpdateState.Idle -> SenButton("Проверить обновления", ui.onCheck, at, variant = BtnVariant.Tonal)
+            UpdateState.Checking -> SenButton("Проверить обновления", ui.onCheck, at, variant = BtnVariant.Tonal, enabled = false)
             else -> Unit
         }
         SwitchRow(
             ui.auto, "Обновлять автоматически", ui.onAuto,
-            "Проверять несколько раз в день и заранее загружать новую версию, если интернет не мобильный. Ставится она всё равно только по вашей кнопке.",
+            "Проверять несколько раз в день и заранее загружать новую версию, если интернет не мобильный. Перед установкой SenAWG спросит.",
         )
     }
 }

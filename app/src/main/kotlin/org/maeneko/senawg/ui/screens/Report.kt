@@ -32,7 +32,8 @@ import org.maeneko.senawg.core.ma7.REPORT_MESSAGE_MAX
 import org.maeneko.senawg.core.sen.accountName
 import org.maeneko.senawg.ui.ProfileApi
 import org.maeneko.senawg.ui.components.BtnVariant
-import org.maeneko.senawg.ui.components.Choice
+import org.maeneko.senawg.ui.components.SelectOption
+import org.maeneko.senawg.ui.components.SenSelect
 import org.maeneko.senawg.ui.components.FactRow
 import org.maeneko.senawg.ui.components.Mono
 import org.maeneko.senawg.ui.components.Segmented
@@ -156,11 +157,10 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
             },
         ) {
             if (tunnels.isNotEmpty()) {
-                Column {
-                    Text("На каком сервере неполадки", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
-                    tunnels.forEach { t -> Choice(server == t.id, t.name, { server = t.id }, endpointHost(t.endpoint), mono = true) }
-                    Choice(server.isEmpty(), "Не связано с сервером", { server = "" })
-                }
+                SenSelect(
+                    server, tunnels.map { SelectOption(it.id, it.name, endpointHost(it.endpoint)) } + SelectOption("", "Не связано с сервером"),
+                    { server = it }, label = "На каком сервере неполадки", enabled = !busy,
+                )
             }
             SenTextField(
                 text, { text = it.take(REPORT_MESSAGE_MAX); error = null }, Modifier.fillMaxWidth(), multiline = true, error = error != null, readOnly = busy,
@@ -173,10 +173,12 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
             SwitchRow(
                 withLogs && recentEntries > 0, "Приложить журнал за полчаса", { withLogs = it },
                 if (recentEntries == 0) "За последние полчаса в журнале ничего нет." else "Помогает найти причину. Ключи и логин в журнале уже скрыты.",
+                enabled = !busy && recentEntries > 0,
             )
             SwitchRow(
                 withDevice, "Приложить данные об устройстве", { withDevice = it },
                 "Система и её сборка, процессор, память, место, экран, режим экономии заряда и версия движка — без имени телефона, аккаунта и адресов. Версия SenAWG уходит всегда.",
+                enabled = !busy,
             )
         }
     }

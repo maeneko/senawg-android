@@ -1,5 +1,7 @@
 package org.maeneko.senawg.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.pager.HorizontalPager
@@ -34,6 +37,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -43,17 +48,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.core.format.formatAgo
 import org.maeneko.senawg.core.sen.KeyDevice
-import org.maeneko.senawg.core.sen.KeyDevices
+import org.maeneko.senawg.core.sen.CachedDevices
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
 import org.maeneko.senawg.core.sen.accountName
 import org.maeneko.senawg.ui.components.BindingsBar
 import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.EmphasizedDecelerate
 import org.maeneko.senawg.ui.components.Meter
+import org.maeneko.senawg.ui.components.Mono
 import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenDialog
 import org.maeneko.senawg.ui.components.SenIcon
 import org.maeneko.senawg.ui.components.SenIconButton
+import org.maeneko.senawg.ui.components.rememberPageScroll
 import org.maeneko.senawg.ui.theme.sen
 
 private val PLATFORMS = mapOf("macos" to "macOS", "windows" to "Windows", "linux" to "Linux", "android" to "Android", "ios" to "iOS")
@@ -69,6 +77,9 @@ private fun statusOf(s: SubscriptionStatus) = when (s) {
 
 /** Seconds the «Отвязать» button stays locked after the question is asked: a second thought, not a reflex. */
 private const val UNBIND_DELAY = 15
+
+/** A device list younger than this is shown as it is: going back and forth between the tabs asks the server nothing. */
+private const val DEVICES_FRESH_MS = 5 * 60_000L
 
 /** How long the bar of the slots is left to shrink before the key is removed. */
 private const val UNBIND_BAR_MS = 1100L
@@ -92,15 +103,15 @@ fun KeyScreen(
     subscriptions: List<SubscriptionView>,
     runningSubIds: Set<String>,
     nowMs: Long,
-    cached: (String) -> KeyDevices?,
-    load: suspend (String) -> KeyDevices,
+    cached: (String) -> CachedDevices?,
+    load: suspend (String) -> CachedDevices,
     refresh: suspend (String) -> Unit,
     unbind: suspend (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val keys = remember(subscriptions) { subscriptions.sortedBy(::keyRank) }
     if (keys.size < 2) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = 16.dp, vertical = 4.dp)) {
             keys.forEach { KeySection(it, it.id in runningSubIds, nowMs, cached, load, refresh, unbind) }
         }
         return
@@ -110,7 +121,7 @@ fun KeyScreen(
     Column(modifier.fillMaxSize()) {
         HorizontalPager(
             pager, Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp, verticalAlignment = Alignment.Top,
+            contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 8.dp, verticalAlignment = Alignment.Top,
             key = { keys[it].id },
         ) { i ->
             val sub = keys[i]
@@ -142,15 +153,17 @@ private fun KeySection(
     sub: SubscriptionView,
     running: Boolean,
     nowMs: Long,
-    cached: (String) -> KeyDevices?,
-    load: suspend (String) -> KeyDevices,
+    cached: (String) -> CachedDevices?,
+    load: suspend (String) -> CachedDevices,
     refresh: suspend (String) -> Unit,
     unbind: suspend (String) -> Unit,
 ) {
     // The last known list stands at once; the fresh one replaces it when the server answers.
     var info by remember(sub.id) { mutableStateOf(cached(sub.id)) }
     var error by remember(sub.id) { mutableStateOf<String?>(null) }
-    var loading by remember(sub.id) { mutableStateOf(true) }
+    // Fresh: younger than DEVICES_FRESH_MS, and not older than the last word from the server (a poll, «Обновить настройки»).
+    fun stale() = info.let { it == null || System.currentTimeMillis() - it.at >= DEVICES_FRESH_MS || sub.checkedAt > it.at }
+    var loading by remember(sub.id) { mutableStateOf(stale()) }
     var refreshing by remember { mutableStateOf(false) }
     var confirming by remember { mutableStateOf(false) }
     var unbinding by remember { mutableStateOf(false) }
@@ -164,8 +177,9 @@ private fun KeySection(
         while (wait > 0) { delay(1000); wait-- }
     }
 
-    // Once on opening, and again whenever the server has just been heard from (a refresh, a poll).
+    // On opening, unless the list on hand is fresh, and again whenever the server has just been heard from (a refresh, a poll).
     LaunchedEffect(sub.id, sub.checkedAt) {
+        if (!stale()) return@LaunchedEffect
         loading = true
         try {
             info = load(sub.id)
@@ -179,7 +193,7 @@ private fun KeySection(
         }
     }
 
-    val data = info
+    val data = info?.devices
     val used = if (data == null) 0f else minOf(1f, data.devices.size.toFloat() / maxOf(1, data.limit))
     Surface(
         Modifier.fillMaxWidth(),
@@ -187,22 +201,27 @@ private fun KeySection(
         color = MaterialTheme.sen.surfaceBright,
         border = BorderStroke(1.dp, MaterialTheme.sen.outlineVariant),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // A list that came in (or changed) grows the card smoothly instead of pushing everything under it in one frame.
+        Column(Modifier.animateContentSize(tween(300, easing = EmphasizedDecelerate)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                // As the account in «Профиль»: the name monospaced (it is the login, half digits), the capsule level with the middle of its
+                // digits, and the line as tall as the one there with its buttons, so the two cards read the same from tab to tab.
+                Row(Modifier.heightIn(min = 44.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val digitsMid = with(LocalDensity.current) { 7.3.sp.roundToPx() }
                     Text(
-                        sub.name.ifEmpty { "Мастер-ключ" }, Modifier.weight(1f, fill = false),
+                        sub.name.ifEmpty { "Мастер-ключ" }, Modifier.weight(1f, fill = false).alignBy { it[LastBaseline] - digitsMid }, fontFamily = Mono,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    val warm = sub.status != SubscriptionStatus.OK
+                    val ok = sub.status == SubscriptionStatus.OK
                     Surface(
+                        Modifier.alignBy { it.measuredHeight / 2 },
                         shape = RoundedCornerShape(50),
-                        color = if (warm) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = if (warm) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.onSecondaryContainer,
+                        color = if (ok) MaterialTheme.sen.okBg else MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = if (ok) MaterialTheme.sen.okFg else MaterialTheme.colorScheme.onTertiaryContainer,
                     ) {
                         Text(statusOf(sub.status), Modifier.padding(horizontal = 12.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium))
                     }
-                }
+                } }
                 Text(
                     if (sub.checkedAt > 0) "Проверено ${formatAgo(sub.checkedAt / 1000, nowMs)}" else "Ещё не проверялся",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted,

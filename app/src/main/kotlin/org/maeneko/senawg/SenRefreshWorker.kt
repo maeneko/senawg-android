@@ -27,6 +27,8 @@ class SenRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWo
             // a person who left the VPN on finds it on again by the next run. The battery exemption lets this start a service.
             if (graph.settings.current().wantedUp) graph.connectLast()
             graph.sen.refreshAll()
+            // An app nobody opens for days still gets its updates (with «Обновлять автоматически»).
+            runCatching { graph.checkUpdatesIfDue() }
         }.await()
         return Result.success()
     }

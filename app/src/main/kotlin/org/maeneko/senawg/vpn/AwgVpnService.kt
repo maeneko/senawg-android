@@ -13,6 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import java.net.Inet4Address
 import java.net.InetAddress
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -288,11 +289,15 @@ class AwgVpnService : VpnService() {
             try {
                 // The names that go around the VPN are asked of the new network's resolvers.
                 running.setDirectDns(graph.network.dnsServers().joinToString(","))
+                // Keeps traffic moving on the new network while the reconnect below gets ready.
                 withContext(Dispatchers.IO) { running.rebind() }
-                graph.log.info("Сеть изменилась — соединение с сервером переоткрыто")
+            } catch (e: CancellationException) {
+                throw e // a newer change of network took over
             } catch (e: Exception) {
                 graph.log.warn("Не удалось переоткрыть соединение после смены сети: ${e.message}")
             }
+            // With no network there is nothing to reconnect over yet: the next one to come calls this again.
+            if (best != null && engine === running) graph.manager.networkChanged()
         }
     }
 
