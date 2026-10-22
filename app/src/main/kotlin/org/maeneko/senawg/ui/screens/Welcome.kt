@@ -65,7 +65,7 @@ import org.maeneko.senawg.ui.theme.sen
 private const val TOAST_MS = 1600L
 private const val LEAVE_MS = 300L
 private const val ENTER_MS = 420
-private const val BUTTON_DELAY_MS = 120L
+private const val STAGGER_MS = 90L
 private const val INTRO_OUT_MS = 120
 private const val GREET_IN_MS = 280
 private const val LOGO_MOVE_MS = 520
@@ -84,6 +84,8 @@ private enum class Phase { Input, Saving, Done, Leaving }
 @Composable
 fun WelcomeScreen(
     intro: Boolean,
+    /** What the header shows: «0.8.2». */
+    version: String,
     onWelcomed: () -> Unit,
     onImport: suspend (String, String?) -> ImportResult,
     onPeek: suspend (String) -> KeyBindings?,
@@ -100,24 +102,27 @@ fun WelcomeScreen(
             ) { showIntro ->
                 // The same pixels in both: the logo flies from the middle to the greeting's corner rather than fading over.
                 val logo = Modifier.sharedElement(rememberSharedContentState("logo"), this@AnimatedContent, boundsTransform = { _, _ -> tween(LOGO_MOVE_MS, easing = EmphasizedDecelerate) })
-                if (showIntro) Intro(logo, onWelcomed) else Greeting(logo, onImport, onPeek, notices, onDismissNotice, hold)
+                if (showIntro) Intro(logo, version, onWelcomed) else Greeting(logo, onImport, onPeek, notices, onDismissNotice, hold)
             }
         }
     }
 }
 
-/** The logo grows in, the button follows it up a moment later: nothing else on the screen. */
+/** The logo grows in, its name and the button follow it up: nothing else on the screen. */
 @Composable
-private fun Intro(logo: Modifier, onWelcomed: () -> Unit) {
+private fun Intro(logo: Modifier, version: String, onWelcomed: () -> Unit) {
     val shown = remember { Animatable(0f) }
+    val caption = remember { Animatable(0f) }
     val button = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        launch { shown.animateTo(1f, tween(ENTER_MS, easing = EmphasizedDecelerate)) }
-        delay(BUTTON_DELAY_MS)
-        button.animateTo(1f, tween(ENTER_MS, easing = EmphasizedDecelerate))
+        // One after another, a beat apart: the logo, its name, the button.
+        for (part in listOf(shown, caption, button)) {
+            launch { part.animateTo(1f, tween(ENTER_MS, easing = EmphasizedDecelerate)) }
+            delay(STAGGER_MS)
+        }
     }
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 painterResource(R.drawable.logo), null,
                 logo.size(INTRO_LOGO).graphicsLayer {
@@ -127,6 +132,14 @@ private fun Intro(logo: Modifier, onWelcomed: () -> Unit) {
                     translationY = (1 - shown.value) * 14.dp.toPx()
                 }.clip(RoundedCornerShape(INTRO_LOGO * LOGO_RADIUS)),
             )
+            // The name stays behind when the logo flies off: the greeting has its own words.
+            Column(
+                Modifier.padding(top = 20.dp).graphicsLayer { alpha = caption.value; translationY = (1 - caption.value) * 14.dp.toPx() },
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text("SenAWG", style = MaterialTheme.typography.headlineMedium)
+                Text("v$version-android", Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.sen.onSurfaceMuted)
+            }
         }
         SenButton(
             "Добро пожаловать", onWelcomed,

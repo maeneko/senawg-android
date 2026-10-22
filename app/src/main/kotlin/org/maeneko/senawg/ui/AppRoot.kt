@@ -187,7 +187,7 @@ fun AppRoot(vm: AppViewModel) {
     SenTheme(settings.theme, settings.dynamicColor) {
         if (app.tunnels.isEmpty() || welcomeHold) {
             WelcomeScreen(
-                intro = !settings.welcomed, onWelcomed = { vm.update { it.copy(welcomed = true) } },
+                intro = !settings.welcomed, version = appVersion(ctx), onWelcomed = { vm.update { it.copy(welcomed = true) } },
                 onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it },
             )
             return@SenTheme
