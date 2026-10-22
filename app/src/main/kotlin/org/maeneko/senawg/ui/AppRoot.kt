@@ -77,6 +77,7 @@ import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.LocalLogoScope
 import org.maeneko.senawg.ui.components.copyToClipboard
+import org.maeneko.senawg.ui.components.hopsOnTaps
 import org.maeneko.senawg.ui.components.sharedLogo
 import org.maeneko.senawg.ui.screens.ProfileScreen
 import org.maeneko.senawg.ui.screens.ReportDialog
@@ -389,7 +390,7 @@ private val TitleRoll = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 @Composable
 private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.logo), null, Modifier.sharedLogo(logoHere).size(32.dp).clip(RoundedCornerShape(9.dp)))
+        Image(painterResource(R.drawable.logo), null, Modifier.sharedLogo(logoHere).size(32.dp).hopsOnTaps().clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
         // On a change of section the title rolls: the old one goes up out of its line as the new one comes up into it, like a drum turning,
         // so the two never lie over each other; opening the app just stands there. Both lines of the application's title fit the height, so nothing below moves.

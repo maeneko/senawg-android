@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.components.hopsOnTaps
 import org.maeneko.senawg.ui.components.sharedLogo
 import org.maeneko.senawg.ui.theme.PillShape
 import kotlinx.coroutines.delay
@@ -134,7 +135,7 @@ private fun Intro(logo: Modifier, version: String, onWelcomed: () -> Unit) {
                     val s = 0.92f + 0.08f * shown.value
                     scaleX = s; scaleY = s
                     translationY = (1 - shown.value) * 14.dp.toPx()
-                }.clip(RoundedCornerShape(INTRO_LOGO * LOGO_RADIUS)),
+                }.hopsOnTaps().clip(RoundedCornerShape(INTRO_LOGO * LOGO_RADIUS)),
             )
             // The name stays behind when the logo flies off: the greeting has its own words.
             Column(
@@ -188,7 +189,7 @@ private fun Greeting(
             ) {
                 // A key revoked while it was the only one leaves the list empty: this is where the person lands, and should hear why.
                 if (notices.isNotEmpty()) Box(Modifier.rise(0)) { NoticeList(notices, onDismissNotice, onAction = null) }
-                Box(Modifier.padding(bottom = 12.dp)) { Image(painterResource(R.drawable.logo), null, logo.size(GREET_LOGO).clip(RoundedCornerShape(GREET_LOGO * LOGO_RADIUS))) }
+                Box(Modifier.padding(bottom = 12.dp)) { Image(painterResource(R.drawable.logo), null, logo.size(GREET_LOGO).hopsOnTaps().clip(RoundedCornerShape(GREET_LOGO * LOGO_RADIUS))) }
                 Text("Приветствую вас!", Modifier.rise(1), style = MaterialTheme.typography.headlineMedium)
                 Text(
                     if (valid) "Ваш первый сервер:" else "Вставьте ваш первый ключ:",
