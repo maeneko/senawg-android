@@ -20,7 +20,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
@@ -111,6 +113,7 @@ import androidx.compose.animation.togetherWith
 import org.maeneko.senawg.ui.components.PageTop
 import org.maeneko.senawg.ui.screens.TunnelsScreen
 import org.maeneko.senawg.ui.screens.WelcomeScreen
+import org.maeneko.senawg.ui.theme.PillShape
 import org.maeneko.senawg.ui.theme.SenTheme
 import org.maeneko.senawg.ui.theme.sen
 import org.maeneko.senawg.mobile.Mobile
@@ -144,6 +147,10 @@ fun AppRoot(vm: AppViewModel) {
     var notificationsAsked by rememberSaveable { mutableStateOf(false) }
     var pendingConnect by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
+    // «О SenAWG» tapped: the bread note, as many times as it is tapped (each restarts its time).
+    var breadTaps by remember { mutableIntStateOf(0) }
+    var breadShown by remember { mutableStateOf(false) }
+    LaunchedEffect(breadTaps) { if (breadTaps == 0) return@LaunchedEffect; breadShown = true; delay(BREAD_MS); breadShown = false }
     var notificationsGranted by remember { mutableStateOf(notificationsAllowed(ctx)) }
     var batteryUnrestricted by remember { mutableStateOf(batteryUnrestricted(ctx)) }
     var alwaysOn by remember { mutableStateOf(systemAlwaysOn(ctx)) }
@@ -239,7 +246,15 @@ fun AppRoot(vm: AppViewModel) {
                             NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { label("Настройки", view == View.Settings) }, colors = colors)
                         }
                     },
-                    snackbarHost = { SnackbarHost(snackbar) },
+                    snackbarHost = {
+                        SnackbarHost(snackbar)
+                        // Just there and then just gone: no animation either way.
+                        if (breadShown) {
+                            Surface(Modifier.padding(bottom = 16.dp), shape = PillShape, color = MaterialTheme.sen.okBg, contentColor = MaterialTheme.sen.okFg, shadowElevation = 4.dp) {
+                                Text("Хлебушек старается о вас :З", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.sen.okFg)
+                            }
+                        }
+                    },
                 ) { padding ->
                     androidx.compose.runtime.CompositionLocalProvider(LocalPageScrolled provides pageScrolled) {
                     Column(Modifier.padding(padding).fillMaxSize()) {
@@ -315,6 +330,7 @@ fun AppRoot(vm: AppViewModel) {
                                         state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
                                         onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onPause = vm::pauseUpdate, onInstall = vm::installUpdate,
                                     ),
+                                    onAbout = { breadTaps++ },
                                 ) }
                             }
                         }
@@ -379,6 +395,7 @@ private const val PAGE_IN_MS = 220
 
 /** Into the application after the first key: the greeting goes quickly, the application gathers while the logo lands. */
 private const val WELCOME_OUT_MS = 200
+private const val BREAD_MS = 2500L
 private const val APP_IN_DELAY_MS = 120
 private const val APP_IN_MS = 520
 

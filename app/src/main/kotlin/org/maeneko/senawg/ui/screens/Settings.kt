@@ -1,5 +1,7 @@
 package org.maeneko.senawg.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -88,6 +90,7 @@ fun SettingsScreen(
     onAllowBackground: () -> Unit = {},
     onReport: (() -> Unit)? = null,
     update: UpdateUi? = null,
+    onAbout: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     if (tab == SettingsTab.Diagnostics) {
@@ -99,7 +102,7 @@ fun SettingsScreen(
         when (tab) {
             SettingsTab.Interface -> InterfaceTab(settings, facts, onChange)
             SettingsTab.Network -> NetworkTab(settings, keyDns, onChange)
-            SettingsTab.App -> AppTab(facts, settings.units, update, onOpenVpnSettings, onAskNotifications, onAllowBackground)
+            SettingsTab.App -> AppTab(facts, settings.units, update, onOpenVpnSettings, onAskNotifications, onAllowBackground, onAbout)
             SettingsTab.Diagnostics -> Unit
         }
     }
@@ -205,7 +208,7 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
 }
 
 @Composable
-private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
+private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit, onAbout: () -> Unit) {
     if (update != null) UpdateCard(update, facts.version, units)
     // One card for all that keeps the VPN up: what is set up and what is not, each a tick or an empty circle, and beside what is not yet, the way to where it is set.
     SettingsGroup("Разрешения") {
@@ -225,7 +228,8 @@ private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenV
             )
         }
     }
-    SettingsGroup("О SenAWG", "Простой VPN-клиент AmneziaWG для проекта SenAmnesia.") {
+    // A tap on the card does nothing to it — no ripple, nothing moves; only the note below the page says hello.
+    SettingsGroup("О SenAWG", "Простой VPN-клиент AmneziaWG для проекта SenAmnesia.", Modifier.clickable(remember { MutableInteractionSource() }, indication = null, onClick = onAbout)) {
         // The desktop's «Ядро» / «Версия приложения»: the name over its value, on the title's left edge.
         Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text("Ядро", style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)

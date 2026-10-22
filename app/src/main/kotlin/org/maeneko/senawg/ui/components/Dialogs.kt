@@ -54,9 +54,9 @@ fun SenDialog(title: String, onClose: () -> Unit, actions: @Composable () -> Uni
 
 /** A section of settings: a card with its title, an optional hint under it, then its controls. */
 @Composable
-fun SettingsGroup(title: String, hint: String? = null, content: @Composable () -> Unit) {
+fun SettingsGroup(title: String, hint: String? = null, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     androidx.compose.material3.Surface(
-        Modifier.fillMaxWidth(),
+        modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
         color = MaterialTheme.sen.surfaceBright,
         border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.sen.outlineVariant),
