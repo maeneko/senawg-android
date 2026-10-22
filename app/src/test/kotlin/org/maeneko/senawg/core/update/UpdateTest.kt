@@ -17,6 +17,8 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.maeneko.senawg.core.config.toHex
+import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.codedMessage
 import org.maeneko.senawg.core.sen.JvmSenCrypto
 
 class UpdateTest {
@@ -134,17 +136,18 @@ class UpdateTest {
         val site = FakeSite(apk, "", name).apply { apiStatus = 502 }
         val e = runCatching { runBlocking { source(transport = site).check() } }.exceptionOrNull()
         assertTrue(e is UpdateException)
-        assertEquals("Сервер обновлений ответил 502", e!!.message)
+        assertEquals(ErrorCode.UPD_02, (e as UpdateException).code)
+        assertEquals("HTTP 502", e.detail)
     }
 
     @Test fun onlyOurOwnInstallerOnOurOwnSiteIsOffered() {
         fun check(url: String): Throwable? = runCatching {
             runBlocking { source(transport = FakeSite(apk, "", name).apply { api = """{"success":true,"version":"0.2.0","url":"$url"}""" }).check() }
         }.exceptionOrNull()
-        assertTrue(check("https://evil.example/downloads/$name")!!.message!!.contains("чужой адрес"))
-        assertTrue(check("/downloads/other.apk")!!.message!!.contains("не установщик SenAWG"))
+        assertTrue((check("https://evil.example/downloads/$name") as UpdateException).code == ErrorCode.UPD_06)
+        assertTrue((check("/downloads/other.apk") as UpdateException).code == ErrorCode.UPD_07)
         // An older installer under a newer number.
-        assertTrue(check("/downloads/SenAWG-0.0.9-android.apk")!!.message!!.contains("под видом версии"))
+        assertTrue((check("/downloads/SenAWG-0.0.9-android.apk") as UpdateException).code == ErrorCode.UPD_08)
     }
 
     @Test fun aFileSignedByAnotherKeyIsThrownAway() {
@@ -153,7 +156,7 @@ class UpdateTest {
         val site = FakeSite(apk, bad, name)
         val s = source(transport = site)
         val e = runCatching { runBlocking { s.download(s.check()!!) { _, _ -> } } }.exceptionOrNull()
-        assertTrue(e!!.message!!.contains("Подпись обновления не сошлась"))
+        assertTrue((e as UpdateException).code == ErrorCode.UPD_15)
         assertEquals(0, tmp.root.walkTopDown().count { it.isFile })
     }
 
@@ -162,14 +165,14 @@ class UpdateTest {
         val site = FakeSite(junk, sign(name, junk), name)
         val s = source(transport = site)
         val e = runCatching { runBlocking { s.download(s.check()!!) { _, _ -> } } }.exceptionOrNull()
-        assertTrue(e!!.message!!.contains("повреждён"))
+        assertTrue((e as UpdateException).code == ErrorCode.UPD_12)
     }
 
     @Test fun aSignatureMadeForAnotherSystemDoesNotCount() {
         val site = FakeSite(apk, sign(name, apk, os = "linux"), name)
         val s = source(transport = site)
         val e = runCatching { runBlocking { s.download(s.check()!!) { _, _ -> } } }.exceptionOrNull()
-        assertTrue(e!!.message!!.contains("не сошлась"))
+        assertTrue((e as UpdateException).code == ErrorCode.UPD_15)
     }
 
     @Test fun aDroppedConnectionResumesFromWhereItStopped() = runBlocking {
@@ -249,17 +252,17 @@ class UpdateTest {
     }
 
     @Test fun aDeclinedInstallGoesBackToReadyWithTheReason() = runBlocking {
-        val host = Host(Found("0.2.0", 100), auto = true).apply { installFails = InstallCancelled("Установка отменена") }
+        val host = Host(Found("0.2.0", 100), auto = true).apply { installFails = InstallCancelled(ErrorCode.PRM_05) }
         val u = Updater(host)
         u.check(); u.install()
-        assertEquals(UpdateState.Ready("0.2.0", "Установка отменена"), u.state.value)
+        assertEquals(UpdateState.Ready("0.2.0", codedMessage(ErrorCode.PRM_05)), u.state.value)
     }
 
     @Test fun failuresAreShownAndCanBeRetried() = runBlocking {
-        val host = Host(Found("0.2.0", 100)).apply { checkFails = UpdateException("Сервер обновлений ответил 502") }
+        val host = Host(Found("0.2.0", 100)).apply { checkFails = UpdateException(ErrorCode.UPD_02, detail = "HTTP 502") }
         val u = Updater(host)
         u.check()
-        assertEquals(UpdateState.Failed("Сервер обновлений ответил 502"), u.state.value)
+        assertEquals(UpdateState.Failed("UPD-02: Сервер обновлений ответил ошибкой — попробуйте позже"), u.state.value)
         host.checkFails = null
         u.check()
         assertEquals(UpdateState.Available("0.2.0", 100), u.state.value)

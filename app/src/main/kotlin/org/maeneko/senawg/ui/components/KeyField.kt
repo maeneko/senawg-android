@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.parseImport
+import org.maeneko.senawg.core.errors.shownMessage
 import org.maeneko.senawg.core.format.endpointHost
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.MasterKeyPreview
@@ -64,7 +65,7 @@ fun previewOf(text: String, name: String?): ImportPreview? =
             ImportPreview.Ok(parseImport(text, name).tunnel)
         }
     } catch (e: Exception) {
-        ImportPreview.Error(e.message ?: "Не удалось разобрать ссылку")
+        ImportPreview.Error(e.shownMessage())
     }
 
 /** What the key's server said about its slots while a pasted master key waits to be added. */
@@ -176,7 +177,7 @@ fun KeyField(
                     },
                 )
                 if (preview is ImportPreview.Error) {
-                    Text(preview.message, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    ErrorText(preview.message)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SenButton("QR-код", { scanning = true }, Modifier.weight(1f), variant = BtnVariant.Tonal, icon = SenIcon.Qr, enabled = !locked)

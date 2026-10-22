@@ -212,97 +212,97 @@
       "badLoginChars": {
         "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNw#bad login!",
         "result": {
-          "error": "Неверный логин после # в ссылке"
+          "error": "LNK-06: В ссылке sen:// неверный логин после #"
         }
       },
       "badCrc": {
         "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPLbTBNg",
         "result": {
-          "error": "Ссылка повреждена: не сошлась контрольная сумма"
+          "error": "LNK-08: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "noPrefix": {
         "input": "vpn://AAAA",
         "result": {
-          "error": "Ссылка должна начинаться с sen://"
+          "error": "LNK-02: Ссылка должна начинаться с sen://"
         }
       },
       "badChars": {
         "input": "sen://!!!!",
         "result": {
-          "error": "Ссылка повреждена: недопустимые символы"
+          "error": "LNK-04: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "tooShort": {
         "input": "sen://AAAA",
         "result": {
-          "error": "Ссылка слишком короткая"
+          "error": "LNK-07: Ссылка sen:// обрезана — скопируйте её целиком"
         }
       },
       "unknownVersion": {
         "input": "sen://AgABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPicpD8g",
         "result": {
-          "error": "Неизвестная версия ссылки: 2. Обновите SenAWG"
+          "error": "LNK-09: Ссылка от более новой версии — обновите SenAWG"
         }
       },
       "unknownFlags": {
         "input": "sen://AQIBBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGP58_xcw",
         "result": {
-          "error": "Неизвестные флаги ссылки. Обновите SenAWG"
+          "error": "LNK-09: Ссылка от более новой версии — обновите SenAWG"
         }
       },
       "zeroAddrs": {
         "input": "sen://AQAAEREREREREREREREREREREW56HN0psLeP0Tr0xVmP7_TvKpcWbjym8uT7_M2AUFvxCtCh0LXQvNGM0Y8oSAx8",
         "result": {
-          "error": "Неверное число адресов"
+          "error": "LNK-10: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "fourAddrs": {
         "input": "sen://AQAEBAEBAQEAAQQBAQECAAIEAQEBAwADBAEBAQQABBERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPDZV8oA",
         "result": {
-          "error": "Неверное число адресов"
+          "error": "LNK-10: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "portZero": {
         "input": "sen://AQABBAEBAQEAABERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPtKZzHQ",
         "result": {
-          "error": "Порт 0"
+          "error": "LNK-10: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "emptyDomain": {
         "input": "sen://AQABRAAAUBERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPmgPI-A",
         "result": {
-          "error": "Пустой домен"
+          "error": "LNK-10: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "badDomain": {
         "input": "sen://AQABRAtiYWQgZG9tYWluIQBQEREREREREREREREREREREW56HN0psLeP0Tr0xVmP7_TvKpcWbjym8uT7_M2AUFvxCtCh0LXQvNGM0Y_Tfgq6",
         "result": {
-          "error": "Неверный домен"
+          "error": "LNK-10: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "unknownAddrType": {
         "input": "sen://AQABBQECAwQAUBERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPYkyA4A",
         "result": {
-          "error": "Неизвестный тип адреса: 5"
+          "error": "LNK-10: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "trailingBytes": {
         "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8QrQodC10LzRjNGPAR2VztU",
         "result": {
-          "error": "Лишние данные в конце ссылки"
+          "error": "LNK-11: Ссылка sen:// повреждена — скопируйте её заново"
         }
       },
       "truncated": {
         "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdSlC2VA",
         "result": {
-          "error": "Ссылка обрезана"
+          "error": "LNK-07: Ссылка sen:// обрезана — скопируйте её целиком"
         }
       },
       "nameTooLong": {
         "input": "sen://AQABBMsAcQecuxERERERERERERERERERERFuehzdKbC3j9E69MVZj-_07yqXFm48pvLk-_zNgFBb8UF4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4eHh4ePTQ0y8",
         "result": {
-          "error": "Имя длиннее 64 байт"
+          "error": "LNK-11: Ссылка sen:// повреждена — скопируйте её заново"
         }
       }
     },
@@ -716,7 +716,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: rev"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -754,7 +754,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: rev"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -763,21 +763,21 @@
           "rev": "a"
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: servers"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
       "notObject": {
         "input": "nope",
         "result": {
-          "error": "Сервер подписки прислал неверные данные: нет config"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
       "nullConfig": {
         "input": null,
         "result": {
-          "error": "Сервер подписки прислал неверные данные: нет config"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -842,7 +842,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: повторяющиеся id серверов"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -991,7 +991,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: servers[0].endpoint"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -1028,7 +1028,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: servers[0].address"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -1057,7 +1057,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: servers[0].awg.bad key"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -1086,7 +1086,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: servers[0].awg.Jc"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -1113,7 +1113,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: servers[0].awg"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       },
@@ -1345,7 +1345,7 @@
           ]
         },
         "result": {
-          "error": "Сервер подписки прислал неверные данные: servers[0]"
+          "error": "KEY-03: Сервер ключа прислал непонятные настройки"
         },
         "tunnels": []
       }
@@ -3526,42 +3526,42 @@
       "input": "[Peer]\nPublicKey = x\n",
       "name": "Conf",
       "result": {
-        "error": "В конфиге нет секций [Interface] и [Peer]"
+        "error": "CFG-01: В конфиге нет секций [Interface] и [Peer]"
       }
     },
     "noPrivateKey": {
       "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
       "name": "Conf",
       "result": {
-        "error": "В конфиге нет приватного ключа клиента"
+        "error": "CFG-02: В конфиге нет приватного ключа клиента"
       }
     },
     "noEndpoint": {
       "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\n",
       "name": "Conf",
       "result": {
-        "error": "В конфиге нет адреса сервера (Endpoint)"
+        "error": "CFG-02: В конфиге нет адреса сервера (Endpoint)"
       }
     },
     "noAddress": {
       "input": "[Interface]\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
       "name": "Conf",
       "result": {
-        "error": "В конфиге нет адреса клиента (Address)"
+        "error": "CFG-02: В конфиге нет адреса клиента (Address)"
       }
     },
     "shortKey": {
       "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AAAA\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
       "name": "Conf",
       "result": {
-        "error": "Ключи в конфиге повреждены (ожидается base64 на 32 байта)"
+        "error": "CFG-03: Ключ в конфиге повреждён — возьмите конфиг заново"
       }
     },
     "badHeaderProtectionKey": {
       "input": "[Interface]\nAddress = 10.8.1.2/32\nDNS = 1.1.1.1, 1.0.0.1\nPrivateKey = AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=\nHeaderProtectionKey = AAAA\n\n[Peer]\nPublicKey = AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 203.0.113.7:51820\n",
       "name": "Conf",
       "result": {
-        "error": "HeaderProtectionKey повреждён (ожидается base64 на 32 байта)"
+        "error": "CFG-03: HeaderProtectionKey в конфиге повреждён — возьмите конфиг заново"
       }
     }
   },
@@ -3888,49 +3888,49 @@
     "noAwgContainer": {
       "input": "vpn://AAAASXicq1ZKzs8rSczMSy0qVrKKrkZwlayUEnPzUqsyE3UrihIrlXSUwJRVtVJOYnFJfHJ-XlpmupKVUnWtUm1tbC0A1N0aYQ",
       "result": {
-        "error": "В ссылке нет контейнера AmneziaWG — другие протоколы не поддерживаются"
+        "error": "CFG-05: В ссылке нет AmneziaWG — другие протоколы SenAWG не поддерживает"
       }
     },
     "noContainers": {
       "input": "vpn://AAAAEXicq1ZKzs8rSczMSy0qVrKKjq0FADo2BmU",
       "result": {
-        "error": "В ссылке нет ни одного контейнера с VPN"
+        "error": "CFG-04: В ссылке нет ни одного VPN-подключения"
       }
     },
     "emptyConfig": {
       "input": "vpn://AAABFnicbY1NCsIwEIWvIm8dQ9IulGxd6wWMSKhpDdhUklStIXeXpIiCMjA_7803E3EefNipXkOgYjVllPOarkBw0r5x5hrMYCGwnRZeu5t22bGeQ4DTErNQFYFlvrCtGi9hM9igjNUOAqq3-mnUUt07EDRvx0Ps42f8Wnw4NYGgFBFxUT4cm8G2poNATEiJ_AfnDzn_YhJzLyEkJIhEH8Yy8GrNJPLZQ3oBQLdZJw",
       "result": {
-        "error": "В контейнере AmneziaWG нет текста конфига"
+        "error": "CFG-06: В ссылке нет настроек AmneziaWG — скопируйте её заново"
       }
     },
     "brokenLastConfig": {
       "input": "vpn://AAAATnicq1ZKzs8rSczMSy0qVrKKrkZwlayUEnPzUqsyE3UTy9OVdJRApFW1Uk5icUl8cn5eWma6kpVSdV5-iUJWcX6eUm1tbC0AUfscBQ",
       "result": {
-        "error": "В ссылке нет контейнера AmneziaWG — другие протоколы не поддерживаются"
+        "error": "CFG-05: В ссылке нет AmneziaWG — другие протоколы SenAWG не поддерживает"
       }
     },
     "wrongPrefix": {
       "input": "not-a-link",
       "result": {
-        "error": "Ссылка должна начинаться с vpn://"
+        "error": "LNK-01: Ссылка должна начинаться с vpn://"
       }
     },
     "emptyPayload": {
       "input": "vpn://",
       "result": {
-        "error": "В ссылке нет данных после vpn://"
+        "error": "LNK-03: Ссылка vpn:// повреждена — скопируйте её заново"
       }
     },
     "badChars": {
       "input": "vpn://!!!",
       "result": {
-        "error": "Ссылка повреждена: недопустимые символы"
+        "error": "LNK-04: Ссылка vpn:// повреждена — скопируйте её заново"
       }
     },
     "notAmnezia": {
       "input": "vpn://aGVsbG8",
       "result": {
-        "error": "Не удалось прочитать ссылку: содержимое не похоже на конфиг Amnezia"
+        "error": "LNK-05: Не удалось прочитать ссылку vpn:// — это не ключ Amnezia или он повреждён"
       }
     },
     "upperPrefixAndSpaces": {
@@ -4213,7 +4213,7 @@
     {
       "input": "no-port",
       "result": {
-        "error": "Endpoint должен быть в формате host:port"
+        "error": "CFG-07: Адрес сервера в конфиге должен быть вида host:port"
       }
     }
   ],
@@ -4233,13 +4233,13 @@
     {
       "input": "AAAA",
       "result": {
-        "error": "Ключ должен быть 32 байта в base64"
+        "error": "CFG-03: Ключ в конфиге повреждён — возьмите конфиг заново"
       }
     },
     {
       "input": "",
       "result": {
-        "error": "Ключ должен быть 32 байта в base64"
+        "error": "CFG-03: Ключ в конфиге повреждён — возьмите конфиг заново"
       }
     }
   ],

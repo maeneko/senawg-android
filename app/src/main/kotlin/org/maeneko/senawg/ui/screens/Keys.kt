@@ -41,6 +41,7 @@ import org.maeneko.senawg.core.sen.KeyDevices
 import org.maeneko.senawg.ui.ProfileApi
 import org.maeneko.senawg.ui.components.AmountBox
 import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.FactRow
 import org.maeneko.senawg.ui.components.PaymentDetailsBlock
 import org.maeneko.senawg.ui.components.PaymentResult
@@ -111,7 +112,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                if (id == asked) error = e.message ?: "Не удалось получить расчёт"
+                if (id == asked) error = api.failed(e)
             } finally {
                 if (id == asked) loading = false
             }
@@ -136,7 +137,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            boundError = e.message ?: "Не удалось получить устройства"
+            boundError = api.failed(e)
         }
     }
 
@@ -173,7 +174,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Не удалось оплатить"
+                error = api.failed(e)
             } finally {
                 busy = false
             }
@@ -204,7 +205,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Не удалось уменьшить"
+                error = api.failed(e)
                 picked = emptyList()
                 bound = null
             } finally {
@@ -220,7 +221,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Не удалось получить реквизиты"
+            error = api.failed(e)
         }
     }
 
@@ -238,7 +239,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Не удалось отправить заявку"
+                error = api.failed(e)
             } finally {
                 busy = false
             }
@@ -310,7 +311,7 @@ internal fun KeysDialog(login: String, keys: Int, startFewer: Boolean, api: Prof
                 AmountBox("К пополнению", q?.let { formatRubles(it.shortfall) } ?: "—", "под ${pluralDevices(count)}")
                 details?.let { PaymentDetailsBlock(it) }
                 if (details == null && error == null) Text("Загружаю реквизиты…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
-                error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+                error?.let { ErrorText(it) }
                 if (error != null && details == null) SenButton("Повторить", { scope.launch { fetchDetails() } }, variant = BtnVariant.Tonal)
                 if (stage == KStage.Topup) {
                     Text(
@@ -389,7 +390,7 @@ private fun PickBody(
     if (fewer) {
         if (bound == null && boundError == null) Text("Проверяю привязанные устройства…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
         if (boundError != null) {
-            Text(boundError, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+            ErrorText(boundError)
             SenButton("Повторить", onRetryBound, variant = BtnVariant.Tonal)
         }
         if (bound != null && need > 0) {
@@ -429,7 +430,7 @@ private fun PickBody(
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error,
         )
     }
-    error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+    error?.let { ErrorText(it) }
     if (v != null && fewer) {
         Text(
             "Деньги за текущий период не возвращаются${if (until != null) ": до $until места можно вернуть бесплатно" else ""}." + if (need > 0) " Отвязанные устройства отключатся от VPN." else "",

@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.contentOrNull
+import org.maeneko.senawg.core.errors.ErrorCode
 
 /** Section → its key/value maps in file order; section names and keys are lowercased. */
 typealias Ini = Map<String, List<Map<String, String>>>
@@ -47,19 +48,19 @@ fun parseWgConfig(iniText: String, name: String, dns: List<String> = emptyList()
     val ini = parseIni(iniText)
     val iface = ini["interface"]?.firstOrNull()
     val peer = ini["peer"]?.firstOrNull()
-    if (iface == null || peer == null) throw VpnLinkError("В конфиге нет секций [Interface] и [Peer]")
+    if (iface == null || peer == null) throw VpnLinkError(ErrorCode.CFG_01)
 
-    val privateKey = iface["privatekey"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError("В конфиге нет приватного ключа клиента")
-    val peerPublicKey = peer["publickey"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError("В конфиге нет публичного ключа сервера")
-    val endpoint = peer["endpoint"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError("В конфиге нет адреса сервера (Endpoint)")
-    val address = iface["address"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError("В конфиге нет адреса клиента (Address)")
+    val privateKey = iface["privatekey"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError(ErrorCode.CFG_02, mapOf("field" to "приватного ключа клиента"))
+    val peerPublicKey = peer["publickey"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError(ErrorCode.CFG_02, mapOf("field" to "публичного ключа сервера"))
+    val endpoint = peer["endpoint"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError(ErrorCode.CFG_02, mapOf("field" to "адреса сервера (Endpoint)"))
+    val address = iface["address"]?.takeIf { it.isNotEmpty() } ?: throw VpnLinkError(ErrorCode.CFG_02, mapOf("field" to "адреса клиента (Address)"))
 
     try {
         base64ToHex(privateKey)
         base64ToHex(peerPublicKey)
         peer["presharedkey"]?.takeIf { it.isNotEmpty() }?.let { base64ToHex(it) }
-    } catch (_: IllegalArgumentException) {
-        throw VpnLinkError("Ключи в конфиге повреждены (ожидается base64 на 32 байта)")
+    } catch (_: Exception) {
+        throw VpnLinkError(ErrorCode.CFG_03, mapOf("key" to "Ключ"), "ожидается base64 на 32 байта")
     }
 
     val extra = LinkedHashMap<String, String>()
@@ -71,8 +72,8 @@ fun parseWgConfig(iniText: String, name: String, dns: List<String> = emptyList()
     extra["header_protection_key"]?.takeIf { it.isNotEmpty() }?.let {
         try {
             base64ToHex(it)
-        } catch (_: IllegalArgumentException) {
-            throw VpnLinkError("HeaderProtectionKey повреждён (ожидается base64 на 32 байта)")
+        } catch (_: Exception) {
+            throw VpnLinkError(ErrorCode.CFG_03, mapOf("key" to "HeaderProtectionKey"), "ожидается base64 на 32 байта")
         }
     }
 
@@ -127,7 +128,7 @@ private fun JsonElement?.string(): String? = (this as? JsonPrimitive)?.takeIf { 
 fun parseVpnLink(link: String, nameOverride: String? = null): ParsedTunnel {
     val root = decodeVpnLink(link)
     val containers = (root["containers"] as? JsonArray)?.map { it as? JsonObject ?: JsonObject(emptyMap()) } ?: emptyList()
-    if (containers.isEmpty()) throw VpnLinkError("В ссылке нет ни одного контейнера с VPN")
+    if (containers.isEmpty()) throw VpnLinkError(ErrorCode.CFG_04)
 
     fun isAwg(c: JsonObject) = c["container"].string()?.lowercase()?.contains("awg") ?: false
     val preferred = root["defaultContainer"].string()
@@ -139,13 +140,13 @@ fun parseVpnLink(link: String, nameOverride: String? = null): ParsedTunnel {
         lastConfig = findLastConfig(c)
         if (lastConfig != null) break
     }
-    if (lastConfig == null) throw VpnLinkError("В ссылке нет контейнера AmneziaWG — другие протоколы не поддерживаются")
+    if (lastConfig == null) throw VpnLinkError(ErrorCode.CFG_05)
     val last = lastConfig as? JsonObject ?: JsonObject(emptyMap())
 
     val dns1 = root["dns1"].string() ?: ""
     val dns2 = root["dns2"].string() ?: ""
     val ini = last["config"].string() ?: ""
-    if (ini.isEmpty()) throw VpnLinkError("В контейнере AmneziaWG нет текста конфига")
+    if (ini.isEmpty()) throw VpnLinkError(ErrorCode.CFG_06)
 
     val resolved = ini.replace("\$PRIMARY_DNS", dns1).replace("\$SECONDARY_DNS", dns2)
     val hostName = root["hostName"].string() ?: ""

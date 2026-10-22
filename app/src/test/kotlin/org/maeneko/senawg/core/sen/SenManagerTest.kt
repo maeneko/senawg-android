@@ -12,6 +12,8 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.maeneko.senawg.core.config.VpnLinkError
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.log.LogStore
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -89,7 +91,7 @@ class SenManagerTest {
     fun theSameLinkTwiceIsRefusedButBringsALogin() = runTest {
         val r = rig()
         r.manager.import(r.server.link())
-        assertEquals("Этот мастер-ключ уже добавлен", assertFailsWith<VpnLinkError> { r.manager.import(r.server.link()) }.message)
+        assertEquals(ErrorCode.KEY_14, assertFailsWith<VpnLinkError> { r.manager.import(r.server.link()) }.code)
         assertEquals(1, r.server.devices.size)
 
         r.manager.import(r.server.link(login = "ma7_3f9a1c"))
@@ -110,7 +112,7 @@ class SenManagerTest {
     fun aFailedImportLeavesNothingAndGivesTheSlotBack() = runTest {
         val r = rig(FakeSenServer().apply { failRegisterConfig = true })
         val e = assertFailsWith<VpnLinkError> { r.manager.import(r.server.link()) }
-        assertTrue(e.message!!.startsWith("Сервер подписки прислал неверные данные"))
+        assertEquals(ErrorCode.KEY_03, e.code)
         assertTrue(r.tunnels.tunnels.isEmpty())
         assertTrue(r.secrets.map.isEmpty())
         assertTrue(r.subs.subs.isEmpty())
@@ -121,7 +123,7 @@ class SenManagerTest {
     @Test
     fun theDeviceLimitIsTheServersAnswer() = runTest {
         val r = rig(FakeSenServer().apply { limit = 0 })
-        assertEquals(SenErrorCode.DEVICE_LIMIT, assertFailsWith<SenError> { r.manager.import(r.server.link()) }.code)
+        assertEquals(SenErrorCode.DEVICE_LIMIT, assertFailsWith<SenError> { r.manager.import(r.server.link()) }.server)
         assertTrue(r.secrets.map.isEmpty())
     }
 
@@ -283,7 +285,7 @@ class SenManagerTest {
         r.server.rev = "r2"
         assertEquals(SenOutcome.FAILED, r.manager.refresh(r.sub.id))
         assertEquals("r1", r.sub.appliedRev)
-        assertTrue(r.log.list().any { it.message.contains("проверку подписи") })
+        assertTrue(r.log.list().any { it.message.contains("KEY-04") })
     }
 
     @Test
@@ -348,7 +350,7 @@ class SenManagerTest {
         val r = rig()
         val t = r.manager.import(r.server.link()).tunnel
         r.control.active += t.id
-        assertFailsWith<IllegalStateException> { r.manager.removeSubscription(r.sub.id) }
+        assertEquals(ErrorCode.TUN_03, assertFailsWith<AppError> { r.manager.removeSubscription(r.sub.id) }.code)
         assertEquals(1, r.subs.subs.size)
     }
 

@@ -1,6 +1,8 @@
 package org.maeneko.senawg.core.config
 
 import java.util.Base64
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 
 /**
  * Reads base64 the way Node's Buffer does: either alphabet, padding optional, anything else skipped.
@@ -17,12 +19,12 @@ fun lenientBase64(text: String): ByteArray {
 /** WireGuard keys are 32 bytes: base64 in .conf / Amnezia JSON, lowercase hex in UAPI. */
 fun base64ToHex(key: String): String {
     val bytes = lenientBase64(key.trim())
-    require(bytes.size == 32) { "Ключ должен быть 32 байта в base64" }
+    if (bytes.size != 32) throw AppError(ErrorCode.CFG_03, mapOf("key" to "Ключ"), "ожидается 32 байта в base64")
     return bytes.toHex()
 }
 
 fun hexToBase64(hex: String): String {
-    require(hex.length == 64 && hex.all { it in "0123456789abcdefABCDEF" }) { "Ключ должен быть 32 байта в hex" }
+    if (hex.length != 64 || !hex.all { it in "0123456789abcdefABCDEF" }) throw AppError(ErrorCode.CFG_03, mapOf("key" to "Ключ"), "ожидается 32 байта в hex")
     return Base64.getEncoder().encodeToString(hex.chunked(2).map { it.toInt(16).toByte() }.toByteArray())
 }
 

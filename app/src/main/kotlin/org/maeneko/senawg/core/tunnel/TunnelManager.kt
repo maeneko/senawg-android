@@ -11,6 +11,12 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.core.config.detectAwgVersion
 import org.maeneko.senawg.core.config.isHandshakeFresh
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.asAppError
+import org.maeneko.senawg.core.errors.codedMessage
+import org.maeneko.senawg.core.errors.failureLine
+import org.maeneko.senawg.core.errors.logMessage
 import org.maeneko.senawg.core.log.LogLevel
 import org.maeneko.senawg.core.log.LogSource
 import org.maeneko.senawg.core.log.LogStore
@@ -34,7 +40,6 @@ const val STALE_FIRST_MS = 30_000L
 const val NO_TRAFFIC_MESSAGE =
     "Рукопожатие есть, но через туннель ничего не проходит: проверка связи не удалась два раза подряд. Переподключитесь"
 const val NO_NETWORK_MESSAGE = "Нет сети: туннель восстановится сам, когда она появится"
-const val BUSY_MESSAGE = "Дождитесь завершения текущей операции"
 
 /**
  * Connects, switches and watches the tunnel: what the desktop's TunnelManager does, on top of a [TunnelBackend]
@@ -97,20 +102,20 @@ class TunnelManager(
 
     /** Connects, or switches to [id] when another tunnel is running. */
     suspend fun connect(id: String) {
-        check(!busy) { BUSY_MESSAGE }
+        if (busy) throw AppError(ErrorCode.TUN_04)
         if (active?.id == id) return
         start(id)
     }
 
     /** Brings the running tunnel up again from scratch. */
     suspend fun reconnect() {
-        check(!busy) { BUSY_MESSAGE }
-        val current = checkNotNull(active) { "Туннель не подключён" }
+        if (busy) throw AppError(ErrorCode.TUN_04)
+        val current = active ?: throw AppError(ErrorCode.TUN_06)
         start(current.id)
     }
 
     suspend fun disconnect(id: String) {
-        check(!busy) { BUSY_MESSAGE }
+        if (busy) throw AppError(ErrorCode.TUN_04)
         val current = active?.takeIf { it.id == id } ?: return
         busy = true
         push()
@@ -125,9 +130,9 @@ class TunnelManager(
             throw e
         } catch (e: Exception) {
             // Failed: the tunnel may still be up, so keep reporting it.
-            val message = e.message ?: e.toString()
-            log.error("Не удалось отключить: $message")
-            states[id] = (states[id] ?: TunnelState(id, TunnelStatus.DOWN)).copy(error = message)
+            val failed = e.asAppError()
+            log.error(failureLine(failed))
+            states[id] = (states[id] ?: TunnelState(id, TunnelStatus.DOWN)).copy(error = failed.message)
         } finally {
             busy = false
             push()
@@ -175,14 +180,12 @@ class TunnelManager(
     fun dispose() = stopPolling()
 
     private suspend fun start(id: String) {
-        check(repo.tunnels().any { it.id == id }) { "Туннель не найден" }
+        if (repo.tunnels().none { it.id == id }) throw AppError(ErrorCode.TUN_01)
         // Only awaited when there is a hook: without one a connect must start on the very call.
         if (hooks.beforeConnect != null) beforeConnect(id)
         // Re-read: the hook may have brought newer settings.
-        val stored = checkNotNull(repo.tunnels().find { it.id == id }) {
-            "Этого сервера больше нет: мастер-ключ его убрал или был отозван"
-        }
-        val secrets = checkNotNull(repo.secrets(id)) { "Ключи туннеля не найдены в хранилище — импортируйте ссылку заново" }
+        val stored = repo.tunnels().find { it.id == id } ?: throw AppError(ErrorCode.KEY_20)
+        val secrets = repo.secrets(id) ?: throw AppError(ErrorCode.TUN_02)
         val tunnel = stored.copy(dns = resolveDns(stored.dns, settings()))
 
         val previous = active
@@ -215,9 +218,10 @@ class TunnelManager(
             log.info(if (previous != null) "Переключение отменено пользователем" else "Подключение отменено пользователем")
             set(id, TunnelStatus.DOWN)
         } catch (e: Exception) {
-            val message = e.message ?: e.toString()
-            log.error("Не удалось подключиться: $message")
-            set(id, TunnelStatus.ERROR, error = message)
+            // What is not in the catalog yet reads as «VPN не включился», its own words in the journal.
+            val failed = e.asAppError(ErrorCode.TUN_07)
+            log.error(failureLine(failed))
+            set(id, TunnelStatus.ERROR, error = failed.message)
             // A failed switch leaves nothing running: the backend tears the old tunnel down with the new one.
             if (previous != null) log.warn("Прежний туннель остановлен — VPN выключен")
         } finally {
@@ -351,8 +355,8 @@ class TunnelManager(
             // The engine is gone underneath us.
             stopPolling()
             active = null
-            log.error("Туннель остановился неожиданно")
-            set(current.id, TunnelStatus.ERROR, error = "Туннель остановился неожиданно")
+            log.error(logMessage(ErrorCode.TUN_08))
+            set(current.id, TunnelStatus.ERROR, error = codedMessage(ErrorCode.TUN_08))
         }
         push()
     }

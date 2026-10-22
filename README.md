@@ -46,6 +46,17 @@ go install golang.org/x/mobile/cmd/gomobile@latest golang.org/x/mobile/cmd/gobin
 node scripts/dump-golden.mjs ../senawg-android/app/src/test/resources/golden.json
 ```
 
+## Коды ошибок
+
+Каждая ошибка, которую видит человек, — с кодом из общего с десктопом каталога (`src/shared/errorCatalog.ts` и
+`docs/errors.md` в awg-test): на экране «текст КОД», нажатие копирует код; в журнал — `[КОД] текст · подробности`. Всё, чего
+нет в каталоге, — `ERR-00`. Коды и тексты меняются только на десктопе; `core/errors/ErrorCatalog.kt` пишет из него скрипт:
+
+```bash
+node scripts/gen-errors.mjs          # переписать ErrorCatalog.kt (AWG_TEST — путь к awg-test, по умолчанию ~/Projects/awg-test)
+node scripts/gen-errors.mjs --check  # совпадает ли он с каталогом десктопа
+```
+
 ## Проверка на эмуляторе без настоящего сервера
 
 ```bash

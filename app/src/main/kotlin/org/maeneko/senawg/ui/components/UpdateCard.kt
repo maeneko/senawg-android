@@ -101,12 +101,14 @@ fun UpdateCard(ui: UpdateUi, version: String, units: ByteUnits) {
                     is UpdateState.Available -> "Загрузка — ${formatBytes(state.total, units)}."
                     is UpdateState.Downloading -> "${formatBytes(state.received, units)} из ${formatBytes(state.total, units)}"
                     is UpdateState.Paused -> "${formatBytes(state.received, units)} из ${formatBytes(state.total, units)}. Продолжится с того же места."
-                    is UpdateState.Ready -> "Android спросит подтверждение; если VPN включён, он прервётся на несколько секунд и подключится снова сам." +
-                        (state.message?.let { "\n$it" } ?: "")
+                    is UpdateState.Ready -> "Android спросит подтверждение; если VPN включён, он прервётся на несколько секунд и подключится снова сам."
                     is UpdateState.Installing -> "Подтвердите установку в окне Android."
-                    is UpdateState.Failed -> state.message
+                    is UpdateState.Failed -> null
                 }
                 hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted) }
+                // Why it failed, or why it still waits: with the code of the error, as everywhere.
+                val said = (state as? UpdateState.Failed)?.message ?: (state as? UpdateState.Ready)?.message
+                said?.let { ErrorText(it, color = MaterialTheme.sen.onSurfaceMuted) }
                 // Filling as the file comes, then running on its own while Android installs it.
                 when (state) {
                     is UpdateState.Downloading -> LinearProgressIndicator(

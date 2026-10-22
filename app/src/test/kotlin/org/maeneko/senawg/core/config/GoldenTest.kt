@@ -19,6 +19,7 @@ import kotlinx.serialization.json.put
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.maeneko.senawg.core.errors.AppError
 
 /**
  * The desktop's pure logic is the reference: golden.json is written by awg-test's scripts/dump-golden.mjs from
@@ -38,7 +39,7 @@ class GoldenTest {
     private fun expectOutcome(label: String, expected: JsonObject, run: () -> JsonElement) {
         val actual = try {
             buildJsonObject { put("ok", run()) }
-        } catch (e: VpnLinkError) {
+        } catch (e: AppError) {
             buildJsonObject { put("error", e.message) }
         } catch (e: IllegalArgumentException) {
             buildJsonObject { put("error", e.message) }

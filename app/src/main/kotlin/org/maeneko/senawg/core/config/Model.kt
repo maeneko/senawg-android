@@ -1,6 +1,8 @@
 package org.maeneko.senawg.core.config
 
 import kotlinx.serialization.Serializable
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 
 /** Same shapes and field names as the desktop's tunnels.json (src/shared/types.ts), so both read each other's data. */
 @Serializable
@@ -43,8 +45,8 @@ data class TunnelSecrets(val privateKey: String, val presharedKey: String? = nul
 
 data class ParsedTunnel(val tunnel: Tunnel, val secrets: TunnelSecrets)
 
-/** A message written for the user, as the desktop's VpnLinkError. */
-class VpnLinkError(message: String) : Exception(message)
+/** A link or a config that cannot be imported, as the desktop's VpnLinkError: an error of the catalog (LNK, CFG). */
+class VpnLinkError(code: ErrorCode, params: Map<String, String> = emptyMap(), detail: String? = null) : AppError(code, params, detail)
 
 @Serializable
 data class TunnelStats(val rxBytes: Long = 0, val txBytes: Long = 0, val lastHandshakeSec: Long = 0)

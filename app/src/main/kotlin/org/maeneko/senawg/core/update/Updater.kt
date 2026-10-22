@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.supervisorScope
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.asAppError
+import org.maeneko.senawg.core.errors.failureLine
 
 /** What the «Обновления» card shows. */
 sealed interface UpdateState {
@@ -32,7 +36,7 @@ sealed interface UpdateState {
 }
 
 /** An install that was called off, not one that failed: the person declined the system's question, or has still to allow installing. */
-class InstallCancelled(message: String) : Exception(message)
+class InstallCancelled(code: ErrorCode) : AppError(code)
 
 interface UpdateHost {
     /** The newer version (null: none), or fails with [UpdateException]. */
@@ -61,10 +65,11 @@ class Updater(private val host: UpdateHost) {
     /** The download under way, which [pause] stops. */
     private var running: Job? = null
 
-    private fun fail(e: Throwable, installing: Boolean = false) {
-        val message = e.message ?: e.javaClass.simpleName
-        _state.value = UpdateState.Failed(message, installing)
-        host.log("warn", "Обновления: $message")
+    /** The card says it in the catalog's words — [fallback] when it has none; the journal gets the details. */
+    private fun fail(e: Throwable, installing: Boolean = false, fallback: ErrorCode = ErrorCode.UPD_01, level: String = "warn") {
+        val err = e.asAppError(fallback)
+        _state.value = UpdateState.Failed(err.message, installing)
+        host.log(level, failureLine(err))
     }
 
     suspend fun check() {
@@ -133,7 +138,7 @@ class Updater(private val host: UpdateHost) {
 
     suspend fun install() {
         val s = _state.value as? UpdateState.Ready ?: return
-        val f = file ?: return fail(UpdateException("Загруженный файл потерян, проверьте обновления ещё раз"), installing = true)
+        val f = file ?: return fail(UpdateException(ErrorCode.UPD_16), installing = true)
         _state.value = UpdateState.Installing(s.version)
         host.log("info", "Установка обновления ${s.version}")
         try {
@@ -143,11 +148,10 @@ class Updater(private val host: UpdateHost) {
         } catch (e: CancellationException) {
             throw e
         } catch (e: InstallCancelled) {
-            host.log("info", "Обновление ${s.version} не установлено: ${e.message}")
+            host.log("info", failureLine(e))
             _state.value = UpdateState.Ready(s.version, e.message)
         } catch (e: Exception) {
-            host.log("error", "Обновление ${s.version} не установилось: ${e.message}")
-            fail(e, installing = true)
+            fail(e, installing = true, ErrorCode.UPD_24, "error")
         }
     }
 }

@@ -12,6 +12,8 @@ import kotlinx.coroutines.withTimeoutOrNull
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.TunnelSecrets
 import org.maeneko.senawg.core.config.TunnelStats
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.tunnel.ActiveTunnel
 import org.maeneko.senawg.core.tunnel.TunnelBackend
 import org.maeneko.senawg.core.tunnel.UserCancelledException
@@ -26,7 +28,7 @@ class ServiceBackend(private val app: Application, network: NetworkMonitor) : Tu
         return try {
             withTimeout(5000) { AwgVpnService.instance.filterNotNull().first() }
         } catch (_: kotlinx.coroutines.TimeoutCancellationException) {
-            throw IllegalStateException("Не удалось запустить службу VPN")
+            throw AppError(ErrorCode.TUN_15, detail = "служба не ответила за 5 с")
         }
     }
 

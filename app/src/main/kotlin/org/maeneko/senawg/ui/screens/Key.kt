@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.maeneko.senawg.core.errors.shownMessage
 import org.maeneko.senawg.core.format.formatAgo
 import org.maeneko.senawg.core.sen.KeyDevice
 import org.maeneko.senawg.core.sen.CachedDevices
@@ -55,6 +56,7 @@ import org.maeneko.senawg.core.sen.accountName
 import org.maeneko.senawg.ui.components.BindingsBar
 import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.Meter
 import org.maeneko.senawg.ui.components.Mono
 import org.maeneko.senawg.ui.components.SenButton
@@ -187,7 +189,7 @@ private fun KeySection(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Не удалось получить список устройств"
+            error = e.shownMessage()
         } finally {
             loading = false
         }
@@ -234,7 +236,7 @@ private fun KeySection(
                 if (data != null) Text("${data.devices.size} из ${data.limit}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
             }
             if (data != null) Meter(used, full = used >= 1f, Modifier.padding(horizontal = 4.dp).padding(top = 0.dp))
-            error?.let { Text(it, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            error?.let { ErrorText(it, Modifier.padding(horizontal = 4.dp)) }
             if (data != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) { data.devices.forEach { DeviceRow(it, nowMs) } }
             } else if (loading) {
@@ -278,7 +280,7 @@ private fun KeySection(
                                 throw e
                             } catch (e: Exception) {
                                 confirming = false
-                                error = e.message ?: "Не удалось отвязать устройство"
+                                error = e.shownMessage()
                             } finally {
                                 unbinding = false
                             }

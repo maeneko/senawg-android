@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonPrimitive
 import org.maeneko.senawg.core.config.ParsedTunnel
 import org.maeneko.senawg.core.config.VpnLinkError
 import org.maeneko.senawg.core.config.parseWgConfig
+import org.maeneko.senawg.core.errors.ErrorCode
 
 private val ENDPOINT = Regex("^[^\\s]+:\\d{1,5}$")
 private val AWG_KEY = Regex("^[A-Za-z0-9_]{1,40}$")
@@ -38,7 +39,7 @@ private fun clean(v: String) = !LINE_BREAK.containsMatchIn(v)
  * signature is already checked by the time this runs; this guards the parser, not the trust.
  */
 fun parseSenConfig(raw: JsonElement?): SenConfig {
-    fun bad(what: String): Nothing = throw VpnLinkError("Сервер подписки прислал неверные данные: $what")
+    fun bad(what: String): Nothing = throw VpnLinkError(ErrorCode.KEY_03, detail = what)
     val cfg = raw as? JsonObject ?: bad("нет config")
     val rev = cfg["rev"].string()
     if (rev.isNullOrEmpty()) bad("rev")

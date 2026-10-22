@@ -4,6 +4,8 @@ import java.security.MessageDigest
 import java.util.zip.CRC32
 import org.maeneko.senawg.core.config.lenientBase64
 import org.maeneko.senawg.core.config.toHex
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 
 /**
  * sen:// — subscription link (master key) and the signatures of the /sub/v1 protocol. Byte layout and signing
@@ -20,7 +22,7 @@ private const val ADDR_V4 = 0x04
 private const val ADDR_V6 = 0x06
 private const val ADDR_DOMAIN = 0x44
 
-class SenLinkError(message: String) : Exception(message)
+class SenLinkError(code: ErrorCode, params: Map<String, String> = emptyMap(), detail: String? = null) : AppError(code, params, detail)
 
 data class SenAddr(val host: String, val port: Int)
 
@@ -65,34 +67,34 @@ private fun bytesToIpv6(b: ByteArray): String {
 
 fun decodeSenLink(link: String): SenLink {
     val t = link.trim()
-    if (!isSenLink(t)) throw SenLinkError("Ссылка должна начинаться с sen://")
+    if (!isSenLink(t)) throw SenLinkError(ErrorCode.LNK_02)
     val hash = t.indexOf('#')
     // «sen://…#» with nothing after it is a link without an account, not a broken one.
     val login = if (hash == -1) "" else t.substring(hash + 1).trim()
-    if (login.isNotEmpty() && !LOGIN.matches(login)) throw SenLinkError("Неверный логин после # в ссылке")
+    if (login.isNotEmpty() && !LOGIN.matches(login)) throw SenLinkError(ErrorCode.LNK_06)
     val payload = t.substring(SEN_PREFIX.length, if (hash == -1) t.length else hash).filterNot { it.isWhitespace() }
-    if (!PAYLOAD.matches(payload)) throw SenLinkError("Ссылка повреждена: недопустимые символы")
+    if (!PAYLOAD.matches(payload)) throw SenLinkError(ErrorCode.LNK_04, mapOf("kind" to "sen://"), "недопустимые символы")
     val raw = lenientBase64(payload)
-    if (raw.size < 3 + 4) throw SenLinkError("Ссылка слишком короткая")
+    if (raw.size < 3 + 4) throw SenLinkError(ErrorCode.LNK_07, detail = "слишком короткая")
 
     val body = raw.copyOfRange(0, raw.size - 4)
     val crc = ((raw[raw.size - 4].toLong() and 0xff) shl 24) or ((raw[raw.size - 3].toLong() and 0xff) shl 16) or
         ((raw[raw.size - 2].toLong() and 0xff) shl 8) or (raw[raw.size - 1].toLong() and 0xff)
-    if (crc != CRC32().apply { update(body) }.value) throw SenLinkError("Ссылка повреждена: не сошлась контрольная сумма")
+    if (crc != CRC32().apply { update(body) }.value) throw SenLinkError(ErrorCode.LNK_08)
 
     var off = 0
     fun take(n: Int): ByteArray {
-        if (off + n > body.size) throw SenLinkError("Ссылка обрезана")
+        if (off + n > body.size) throw SenLinkError(ErrorCode.LNK_07, detail = "обрезана")
         return body.copyOfRange(off, off + n).also { off += n }
     }
     fun u8() = take(1)[0].toInt() and 0xff
 
     val version = u8()
-    if (version != SEN_VERSION) throw SenLinkError("Неизвестная версия ссылки: $version. Обновите SenAWG")
+    if (version != SEN_VERSION) throw SenLinkError(ErrorCode.LNK_09, detail = "версия $version")
     val flags = u8()
-    if (flags and FLAG_TLS.inv() != 0) throw SenLinkError("Неизвестные флаги ссылки. Обновите SenAWG")
+    if (flags and FLAG_TLS.inv() != 0) throw SenLinkError(ErrorCode.LNK_09, detail = "флаги $flags")
     val n = u8()
-    if (n < 1 || n > 3) throw SenLinkError("Неверное число адресов")
+    if (n < 1 || n > 3) throw SenLinkError(ErrorCode.LNK_10, detail = "адресов: $n")
 
     val addrs = ArrayList<SenAddr>()
     repeat(n) {
@@ -101,14 +103,14 @@ fun decodeSenLink(link: String): SenLink {
             ADDR_V6 -> bytesToIpv6(take(16))
             ADDR_DOMAIN -> {
                 val len = u8()
-                if (len < 1) throw SenLinkError("Пустой домен")
-                String(take(len), Charsets.UTF_8).also { if (!DOMAIN.matches(it)) throw SenLinkError("Неверный домен") }
+                if (len < 1) throw SenLinkError(ErrorCode.LNK_10, detail = "пустой домен")
+                String(take(len), Charsets.UTF_8).also { if (!DOMAIN.matches(it)) throw SenLinkError(ErrorCode.LNK_10, detail = "неверный домен") }
             }
-            else -> throw SenLinkError("Неизвестный тип адреса: $type")
+            else -> throw SenLinkError(ErrorCode.LNK_10, detail = "тип адреса $type")
         }
         val p = take(2)
         val port = ((p[0].toInt() and 0xff) shl 8) or (p[1].toInt() and 0xff)
-        if (port == 0) throw SenLinkError("Порт 0")
+        if (port == 0) throw SenLinkError(ErrorCode.LNK_10, detail = "порт 0")
         addrs += SenAddr(host, port)
     }
 
@@ -117,9 +119,9 @@ fun decodeSenLink(link: String): SenLink {
     val tls = flags and FLAG_TLS != 0
     val tlsPin = if (tls) take(32) else null
     val nameLen = u8()
-    if (nameLen > 64) throw SenLinkError("Имя длиннее 64 байт")
+    if (nameLen > 64) throw SenLinkError(ErrorCode.LNK_11, detail = "имя длиннее 64 байт")
     val name = String(take(nameLen), Charsets.UTF_8)
-    if (off != body.size) throw SenLinkError("Лишние данные в конце ссылки")
+    if (off != body.size) throw SenLinkError(ErrorCode.LNK_11, detail = "лишние данные в конце")
 
     return SenLink(tls, addrs, secret, signPub, tlsPin, name, login.ifEmpty { null })
 }

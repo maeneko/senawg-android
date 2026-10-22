@@ -1,5 +1,8 @@
 package org.maeneko.senawg.core.config
 
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
+
 /**
  * Builds the `set=1` UAPI body. Order matters: device keys (private key, obfuscation) first, then the peer.
  * Keys are hex, everything is lowercase. Same lines as the desktop's buildUapiSet.
@@ -41,7 +44,7 @@ private val V6_ENDPOINT = Regex("^\\[(.+)]:(\\d+)$")
 fun splitEndpoint(endpoint: String): Pair<String, String> {
     V6_ENDPOINT.matchEntire(endpoint)?.let { return it.groupValues[1] to it.groupValues[2] }
     val idx = endpoint.lastIndexOf(':')
-    require(idx != -1) { "Endpoint должен быть в формате host:port" }
+    if (idx == -1) throw AppError(ErrorCode.CFG_07, detail = endpoint)
     return endpoint.substring(0, idx) to endpoint.substring(idx + 1)
 }
 

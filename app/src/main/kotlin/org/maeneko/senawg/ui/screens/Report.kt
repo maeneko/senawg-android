@@ -32,6 +32,7 @@ import org.maeneko.senawg.core.ma7.REPORT_MESSAGE_MAX
 import org.maeneko.senawg.core.sen.accountName
 import org.maeneko.senawg.ui.ProfileApi
 import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.SelectOption
 import org.maeneko.senawg.ui.components.SenSelect
 import org.maeneko.senawg.ui.components.FactRow
@@ -83,7 +84,7 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Не удалось собрать репорт"
+                error = api.failed(e)
             }
             busy = false
         }
@@ -102,7 +103,7 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Не удалось отправить репорт"
+                error = api.failed(e)
             }
             busy = false
         }
@@ -147,7 +148,7 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
                     )
                 }
             }
-            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            error?.let { ErrorText(it) }
         }
         RStep.Form -> SenDialog(
             "Репорт", onClose = { if (!busy) onClose() },
@@ -167,7 +168,7 @@ fun ReportDialog(logins: List<String>, tunnels: List<Tunnel>, currentId: String?
                 placeholder = "Что случилось? Например: не подключается к серверу, после обновления пропал интернет…",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
-            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            error?.let { ErrorText(it) }
             // Several MA7 accounts on this phone: the report goes from the one picked.
             if (logins.size > 1) Segmented(logins.map(::accountName), logins.indexOf(login).coerceAtLeast(0), onSelect = { login = logins[it] })
             SwitchRow(

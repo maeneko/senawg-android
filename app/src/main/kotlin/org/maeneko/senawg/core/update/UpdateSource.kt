@@ -14,6 +14,9 @@ import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import org.maeneko.senawg.core.config.toHex
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.codedMessage
 import org.maeneko.senawg.core.sen.SenCrypto
 
 const val UPDATE_ORIGIN = "https://amnesia.ma7neko.ru"
@@ -105,8 +108,8 @@ interface UpdateTransport {
     suspend fun download(url: String, from: Long, begin: (status: Int, start: Long, length: Long) -> Unit, sink: (ByteArray, Int) -> Unit)
 }
 
-/** An update that cannot be had: said to the person as it is. */
-class UpdateException(message: String) : Exception(message)
+/** An update that cannot be had: said to the person in the catalog's words, [detail] to the journal. */
+class UpdateException(code: ErrorCode, params: Map<String, String> = emptyMap(), detail: String? = null) : AppError(code, params, detail)
 
 /** The installer a check found; download hands back only version and size. */
 private class Offer(val version: String, val url: String, val name: String)
@@ -143,37 +146,37 @@ class UpdateSource(
             retry("проверка версии") { transport.get("$origin/api/page/downloads/$UPDATE_OS", 64 * 1024) }
         } catch (e: UpdateHttpException) {
             if (e.status == 400 || e.status == 404) return null
-            throw UpdateException("Сервер обновлений ответил ${e.status}")
+            throw UpdateException(ErrorCode.UPD_02, detail = "HTTP ${e.status}")
         }
         val json = try {
             JSON.parseToJsonElement(body.toString(Charsets.UTF_8)) as? JsonObject
-        } catch (_: Exception) {
-            null
-        } ?: throw UpdateException("Сервер обновлений ответил не так, как ожидалось")
+        } catch (e: Exception) {
+            throw UpdateException(ErrorCode.UPD_03, detail = e.message)
+        } ?: throw UpdateException(ErrorCode.UPD_03, detail = "не объект")
         val ok = json["success"]?.jsonPrimitive?.boolean == true
         val version = json["version"]?.jsonPrimitive?.contentOrNull
         val path = json["url"]?.jsonPrimitive?.contentOrNull
-        if (!ok || version.isNullOrEmpty() || path.isNullOrEmpty()) throw UpdateException("Сервер обновлений ответил без версии")
+        if (!ok || version.isNullOrEmpty() || path.isNullOrEmpty()) throw UpdateException(ErrorCode.UPD_04)
         if (!isNewer(version, current)) return null
 
         val url = try {
             URI(origin).resolve(path)
         } catch (_: Exception) {
-            throw UpdateException("Сервер обновлений прислал неверный адрес")
+            throw UpdateException(ErrorCode.UPD_05, detail = path)
         }
         val site = URI(origin)
         // Same site, over HTTPS, and our own installer — nothing else is downloaded, let alone started.
-        if (url.scheme != site.scheme || url.host != site.host || url.port != site.port) throw UpdateException("Обновление ведёт на чужой адрес: ${url.host}")
+        if (url.scheme != site.scheme || url.host != site.host || url.port != site.port) throw UpdateException(ErrorCode.UPD_06, detail = url.host)
         val name = java.net.URLDecoder.decode(url.path.substringAfterLast('/'), "UTF-8")
-        val named = APK_NAME.matchEntire(name) ?: throw UpdateException("Сервер предлагает не установщик SenAWG: $name")
+        val named = APK_NAME.matchEntire(name) ?: throw UpdateException(ErrorCode.UPD_07, detail = name)
         // The signature covers the name, so the version in it is the one that counts: an older installer, signed in its day,
         // must not come back as an update under a newer number.
-        if (!isNewer(named.groupValues[1], current)) throw UpdateException("Сервер предлагает $name под видом версии $version")
+        if (!isNewer(named.groupValues[1], current)) throw UpdateException(ErrorCode.UPD_08, detail = "$name под видом версии $version")
 
         val total = try {
             retry("размер установщика") { transport.size(url.toString()) }
         } catch (e: UpdateHttpException) {
-            throw UpdateException("Установщик $version недоступен: ${e.status}")
+            throw UpdateException(ErrorCode.UPD_09, mapOf("version" to version), "HTTP ${e.status}")
         }
         offered = Offer(version, url.toString(), name)
         return Found(version, total)
@@ -181,7 +184,7 @@ class UpdateSource(
 
     /** The installer on disk, whole and signed by us. [report]: bytes received so far, and how many there are. */
     suspend fun download(found: Found, report: (received: Long, total: Long) -> Unit): File {
-        val pick = offered?.takeIf { it.version == found.version } ?: throw UpdateException("Обновление больше не предлагается")
+        val pick = offered?.takeIf { it.version == found.version } ?: throw UpdateException(ErrorCode.UPD_10)
         dir.mkdirs()
         // What a pause left of this very installer is gone on from; anything else here is old.
         dir.listFiles()?.forEach { if (it.name != pick.name) it.delete() }
@@ -222,7 +225,7 @@ class UpdateSource(
                             out!!.close()
                             out = FileOutputStream(file)
                         } else if (from > 0 && (status != 206 || start != from)) {
-                            throw UpdateHttpException(status, "Установщик не докачался: $status")
+                            throw UpdateHttpException(status, codedMessage(ErrorCode.UPD_09, mapOf("version" to pick.version)))
                         }
                         if (received == 0L && length > 0) expected = length
                     },
@@ -234,22 +237,22 @@ class UpdateSource(
                         report(received, expected)
                     },
                 )
-                if (expected > 0 && received != expected) throw IOException("Установщик скачался не целиком: $received из $expected байт")
+                if (expected > 0 && received != expected) throw IOException(codedMessage(ErrorCode.UPD_11))
             }
             out!!.close()
             // An APK is a zip: «PK\u0003\u0004».
             if (head.size < 4 || head[0] != 'P'.code.toByte() || head[1] != 'K'.code.toByte() || head[2] != 3.toByte() || head[3] != 4.toByte()) {
-                throw UpdateException("Скачанный файл повреждён или подменён")
+                throw UpdateException(ErrorCode.UPD_12)
             }
             // Last, and nothing is started before it: the file is ours only if our key signed exactly it.
             val sig = try {
                 retry("подпись") { transport.get("${pick.url}.sig", MAX_SIG + 1) }
             } catch (e: UpdateHttpException) {
-                throw UpdateException("У обновления нет подписи: ${e.status}")
+                throw UpdateException(ErrorCode.UPD_13, detail = "HTTP ${e.status}")
             }
-            if (sig.size > MAX_SIG) throw UpdateException("Подпись обновления повреждена")
+            if (sig.size > MAX_SIG) throw UpdateException(ErrorCode.UPD_14, detail = "${sig.size} байт")
             if (!verifyUpdate(crypto, updateMessage(UPDATE_OS, pick.name, received, digest.digest().toHex()), sig.toString(Charsets.UTF_8), keys)) {
-                throw UpdateException("Подпись обновления не сошлась — файл не от SenAWG, он удалён")
+                throw UpdateException(ErrorCode.UPD_15)
             }
             return file
         } catch (e: Throwable) {

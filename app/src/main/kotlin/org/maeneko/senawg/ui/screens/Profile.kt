@@ -55,6 +55,7 @@ import org.maeneko.senawg.core.sen.hasAccessToken
 import org.maeneko.senawg.ui.ProfileApi
 import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.FactRow
 import org.maeneko.senawg.ui.components.MA7_BOT_URL
 import org.maeneko.senawg.ui.components.Meter
@@ -153,7 +154,7 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Не удалось получить аккаунт"
+            error = api.failed(e)
         } finally {
             loading = false
         }
@@ -251,7 +252,7 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
                 }
             }
             discount?.let { Text("Промокод применён: скидка ${formatDiscount(it)}", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.okDot) }
-            error?.let { Text(it, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            error?.let { ErrorText(it, Modifier.padding(horizontal = 4.dp)) }
             if (p == null && loading) Text("Загрузка…", Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
 
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.sen.outlineVariant)
@@ -352,7 +353,7 @@ private fun PromoDialog(login: String, api: ProfileApi, onClose: () -> Unit, onA
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Не удалось применить промокод"
+                error = api.failed(e)
             }
             busy = false
         }
@@ -369,7 +370,7 @@ private fun PromoDialog(login: String, api: ProfileApi, onClose: () -> Unit, onA
             code, { code = it; error = null }, Modifier.fillMaxWidth(), placeholder = "Введите код", mono = true, error = error != null, readOnly = busy,
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.None, autoCorrectEnabled = false),
         )
-        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        error?.let { ErrorText(it) }
         Text("Скидка по промокоду действует на следующие платежи за подписку.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
     }
 }

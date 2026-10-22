@@ -29,6 +29,7 @@ import org.maeneko.senawg.core.ma7.paymentOutcome
 import org.maeneko.senawg.ui.ProfileApi
 import org.maeneko.senawg.ui.components.AmountBox
 import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.PaymentDetailsBlock
 import org.maeneko.senawg.ui.components.PaymentResult
 import org.maeneko.senawg.ui.components.RejectedText
@@ -63,7 +64,7 @@ internal fun PayDialog(p: Profile, api: ProfileApi, onClose: () -> Unit, onPaid:
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            error = e.message ?: "Не удалось получить реквизиты"
+            error = api.failed(e)
         }
     }
     LaunchedEffect(Unit) { fetchDetails() }
@@ -92,7 +93,7 @@ internal fun PayDialog(p: Profile, api: ProfileApi, onClose: () -> Unit, onPaid:
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                error = e.message ?: "Не удалось отправить заявку"
+                error = api.failed(e)
             } finally {
                 sending = false
             }
@@ -126,10 +127,10 @@ internal fun PayDialog(p: Profile, api: ProfileApi, onClose: () -> Unit, onPaid:
                 if (details == null && error == null) Text("Загружаю реквизиты…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
                 if (error != null && details == null) {
                     // The requisites did not come: «Подтвердить» stays where it is, the retry sits by the reason.
-                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    ErrorText(error!!)
                     SenButton("Повторить", { scope.launch { fetchDetails() } }, variant = BtnVariant.Tonal)
                 } else if (error != null) {
-                    Text(error!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                    ErrorText(error!!)
                 }
                 Text(
                     "Переведите сумму по номеру телефона через СБП, затем нажмите «Подтвердить». Администратор проверит перевод и продлит подписку.",

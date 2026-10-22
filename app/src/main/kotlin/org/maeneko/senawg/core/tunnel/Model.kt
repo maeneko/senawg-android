@@ -4,6 +4,8 @@ import kotlinx.coroutines.flow.StateFlow
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.TunnelSecrets
 import org.maeneko.senawg.core.config.TunnelStats
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 
 enum class TunnelStatus { DOWN, CONNECTING, UP, ERROR }
 
@@ -32,7 +34,7 @@ data class AppState(
 class ActiveTunnel(val id: String, val iface: String, val endpointIp: String? = null, val startedAt: Long = 0)
 
 /** The user refused what the connect needed (the system's VPN permission). Not an error to put in the journal. */
-class UserCancelledException : Exception("Подключение отменено")
+class UserCancelledException : AppError(ErrorCode.PRM_01)
 
 /** What the manager needs from the platform: the tunnel itself. Android's implementation lives in the VPN service. */
 interface TunnelBackend {

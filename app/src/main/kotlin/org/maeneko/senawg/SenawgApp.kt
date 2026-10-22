@@ -19,6 +19,9 @@ import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.toHex
 import org.maeneko.senawg.core.config.detectAwgVersion
 import org.maeneko.senawg.core.config.parseImport
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.reported
 import org.maeneko.senawg.core.log.LogStore
 import org.maeneko.senawg.core.settings.resolveDns
 import org.maeneko.senawg.core.ma7.Ma7Accounts
@@ -226,7 +229,7 @@ class Graph(val app: Application) {
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
-        ImportResult.Failed(e.message ?: "Не удалось сохранить туннель")
+        ImportResult.Failed(e.reported(log, ErrorCode.STO_02))
     }
 
     /** How many slots of a pasted master key are taken; null for anything else, or when the server cannot say. */
@@ -269,7 +272,7 @@ class Graph(val app: Application) {
     }
 
     suspend fun removeTunnel(id: String) {
-        check(!manager.isActive(id)) { "Сначала отключите туннель" }
+        if (manager.isActive(id)) throw AppError(ErrorCode.TUN_03)
         val tunnel = tunnels.tunnels().find { it.id == id }
         // A card of a master key cannot be told apart from the key: the next refresh would bring it back.
         tunnel?.source?.let { return sen.removeSubscription(it.subId) }

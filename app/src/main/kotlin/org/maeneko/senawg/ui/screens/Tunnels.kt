@@ -78,6 +78,7 @@ import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.PingModel
 import org.maeneko.senawg.ui.components.EmphasizedAccelerate
 import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.Notice
 import org.maeneko.senawg.ui.components.NoticeList
 import org.maeneko.senawg.ui.components.PowerRing
@@ -170,7 +171,7 @@ fun TunnelsScreen(
                                     onClick = onPower,
                                 )
                                 if (routing.isNotEmpty()) RoutingChip(routing, routingOn, onOpenRouting)
-                                st.error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, textAlign = TextAlign.Center) }
+                                st.error?.let { ErrorText(it, textAlign = TextAlign.Center) }
                             }
                         }
                     }

@@ -12,6 +12,8 @@ import java.io.File
 import kotlinx.coroutines.CompletableDeferred
 import org.maeneko.senawg.SenawgApp
 import kotlinx.coroutines.launch
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.update.InstallCancelled
 
 /** The answer of the system's installer, from [InstallReceiver] to the install that is waiting for it. */
@@ -31,7 +33,7 @@ class ApkInstaller(private val context: Context) {
             context.startActivity(
                 Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             )
-            throw InstallCancelled("Разрешите SenAWG устанавливать обновления в открывшемся окне и нажмите кнопку ещё раз")
+            throw InstallCancelled(ErrorCode.PRM_05)
         }
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
@@ -78,14 +80,12 @@ class InstallReceiver : BroadcastReceiver() {
                 if (confirm != null) context.startActivity(confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
             PackageInstaller.STATUS_SUCCESS -> pending?.complete(Unit)
-            PackageInstaller.STATUS_FAILURE_ABORTED -> pending?.completeExceptionally(InstallCancelled("Установка отменена"))
+            PackageInstaller.STATUS_FAILURE_ABORTED -> pending?.completeExceptionally(InstallCancelled(ErrorCode.PRM_05))
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                pending?.completeExceptionally(IllegalStateException("Android не принял файл: он подписан другим ключом или не подходит этому телефону${message.suffix()}"))
-            else -> pending?.completeExceptionally(IllegalStateException("Не удалось установить обновление${message.suffix()}"))
+                pending?.completeExceptionally(AppError(ErrorCode.UPD_23, detail = message.ifEmpty { null }))
+            else -> pending?.completeExceptionally(AppError(ErrorCode.UPD_24, detail = "статус $status" + if (message.isEmpty()) "" else ": $message"))
         }
     }
-
-    private fun String.suffix() = if (isEmpty()) "" else " ($this)"
 }
 
 /** The updated app starts again by itself and brings the VPN back if it was up: the system took the old process away with the old file. */

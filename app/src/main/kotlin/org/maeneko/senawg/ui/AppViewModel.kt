@@ -2,6 +2,7 @@ package org.maeneko.senawg.ui
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -15,6 +16,9 @@ import kotlinx.coroutines.launch
 import org.maeneko.senawg.Graph
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.config.Tunnel
+import org.maeneko.senawg.core.errors.asAppError
+import org.maeneko.senawg.core.errors.failureLine
+import org.maeneko.senawg.core.errors.reported
 import org.maeneko.senawg.core.log.LogEntry
 import org.maeneko.senawg.core.ma7.AppNotice
 import org.maeneko.senawg.core.ma7.AppView
@@ -94,10 +98,11 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     fun cachedDevices(id: String): CachedDevices? = graph.devices.get(id)
 
     /** Asks the key's server for its devices; the last answer stands in until the next one comes, and outlives the app. */
-    suspend fun loadDevices(id: String): CachedDevices =
+    suspend fun loadDevices(id: String): CachedDevices = reporting {
         CachedDevices(graph.sen.devices(id), System.currentTimeMillis()).also { graph.devices.put(id, it) }
-    suspend fun refreshKey(id: String) { graph.sen.refresh(id) }
-    suspend fun unbindKey(id: String) { graph.sen.removeSubscription(id); graph.devices.remove(id) }
+    }
+    suspend fun refreshKey(id: String) { reporting { graph.sen.refresh(id) } }
+    suspend fun unbindKey(id: String) { reporting { graph.sen.removeSubscription(id); graph.devices.remove(id) } }
 
     private val _ping = MutableStateFlow(PingModel())
     val ping: StateFlow<PingModel> = _ping.asStateFlow()
@@ -151,12 +156,21 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     fun update(change: (UiSettings) -> UiSettings) = graph.settings.update(change)
     fun clearLogs() = graph.log.clear()
 
+    /** What a screen asks for directly: a failure goes to the journal with its details, and on as «КОД: текст». */
+    private suspend fun <T> reporting(block: suspend () -> T): T = try {
+        block()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        throw e.asAppError().also { graph.log.error(failureLine(it)) }
+    }
+
     private fun run(block: suspend () -> Unit) {
         viewModelScope.launch {
             try {
                 block()
             } catch (e: Exception) {
-                _messages.tryEmit(e.message ?: e.toString())
+                _messages.tryEmit(e.reported(graph.log))
             }
         }
     }

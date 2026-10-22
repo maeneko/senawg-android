@@ -13,6 +13,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.log.LogEntry
 import org.maeneko.senawg.core.log.LogLevel
 import org.maeneko.senawg.core.log.LogSource
@@ -51,21 +52,21 @@ class Ma7Test {
 
     @Test fun anUnknownAccountAndAMuddledAnswerAreSaidSo() = runTest {
         val t = Fake().apply { on("getinfologin", 404, """{"success":false}""") }
-        try { Ma7Client(t).profile(login); fail() } catch (e: Ma7Error) { assertEquals("MA7 не нашёл этот аккаунт", e.message) }
+        try { Ma7Client(t).profile(login); fail() } catch (e: Ma7Error) { assertEquals(ErrorCode.MA7_05, e.code) }
         t.on("getinfologin", 200, """{"success":true,"data":{"status":9,"balance":1,"reqBalance":1}}""")
-        try { Ma7Client(t).profile(login); fail() } catch (e: Ma7Error) { assertEquals("MA7 прислал непонятный ответ", e.message) }
+        try { Ma7Client(t).profile(login); fail() } catch (e: Ma7Error) { assertEquals(ErrorCode.MA7_02, e.code) }
     }
 
     @Test fun promoRefusedIsAnAnswerNotAFailure() = runTest {
         val t = Fake().apply { on("applypromo", 400, """{"success":false,"message":"Промокод не найден"}""") }
-        assertEquals(PromoResult.Refused("Промокод не найден"), Ma7Client(t).promo(login, "X"))
+        assertEquals(PromoResult.Refused("MA7-06: Промокод не найден"), Ma7Client(t).promo(login, "X"))
         t.on("applypromo", 200, """{"success":true,"discount_type":1,"discount_value":10,"applies_to":2}""")
         assertEquals(PromoResult.Applied(PromoDiscount(true, 10.0, true)), Ma7Client(t).promo(login, "X"))
     }
 
     @Test fun anOldMa7WithoutARouteSaysSoInWords() = runTest {
         val t = Fake().apply { on("payment", 404, """{"message":"Маршрут не найден"}""") }
-        try { Ma7Client(t).payment(login); fail() } catch (e: Ma7Error) { assertTrue(e.message!!.startsWith("Оплата из приложения пока недоступна")) }
+        try { Ma7Client(t).payment(login); fail() } catch (e: Ma7Error) { assertEquals(ErrorCode.MA7_07, e.code) }
         assertEquals(emptyList<Ma7Notice>(), Ma7Client(t).notices(login))
     }
 
@@ -88,7 +89,7 @@ class Ma7Test {
 
     @Test fun aKeyNodeThatFailedAfterTheMoneyWentIsToldApart() = runTest {
         val t = Fake().apply { on("setkeycount", 502, """{"success":false,"charged":50}""") }
-        try { Ma7Client(t).buyKeys(login, 4, 50.0); fail() } catch (e: Ma7Error) { assertTrue(e.message!!.startsWith("Доплата прошла")) }
+        try { Ma7Client(t).buyKeys(login, 4, 50.0); fail() } catch (e: Ma7Error) { assertEquals(ErrorCode.MA7_09, e.code) }
         t.on("setkeycount", 502, """{"success":false}""")
         try { Ma7Client(t).buyKeys(login, 4, 50.0); fail() } catch (e: Ma7Error) { assertTrue(e.message!!.contains("деньги не списаны")) }
     }
@@ -101,7 +102,7 @@ class Ma7Test {
     }
 
     @Test fun aQuoteThatCannotBeReadIsRefused() {
-        try { parseQuote(Json.parseToJsonElement("""{"currentKeys":1}""")); fail() } catch (e: Ma7Error) { assertEquals("MA7 прислал непонятный расчёт", e.message) }
+        try { parseQuote(Json.parseToJsonElement("""{"currentKeys":1}""")); fail() } catch (e: Ma7Error) { assertEquals(ErrorCode.MA7_03, e.code) }
     }
 
     @Test fun noticesThatDoNotFitAreDropped() {

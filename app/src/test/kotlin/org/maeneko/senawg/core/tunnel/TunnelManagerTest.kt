@@ -12,6 +12,8 @@ import org.maeneko.senawg.core.config.AwgParams
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.TunnelSecrets
 import org.maeneko.senawg.core.config.TunnelStats
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.log.LogLevel
 import org.maeneko.senawg.core.log.LogStore
 import org.maeneko.senawg.core.settings.UiSettings
@@ -153,10 +155,11 @@ class TunnelManagerTest {
         r.manager.connect("a")
         val s = r.manager.state.value.states["a"]!!
         assertEquals(TunnelStatus.ERROR, s.status)
-        assertEquals("порт занят", s.error)
+        // Not in the catalog: «VPN не включился» on screen, its own words in the journal.
+        assertEquals("TUN-07: VPN не включился — попробуйте ещё раз", s.error)
         assertNull(r.manager.state.value.activeId)
         assertFalse(r.manager.state.value.busy)
-        assertTrue(r.log.list().any { it.level == LogLevel.ERROR && it.message == "Не удалось подключиться: порт занят" })
+        assertTrue(r.log.list().any { it.level == LogLevel.ERROR && it.message == "[TUN-07] VPN не включился — попробуйте ещё раз · порт занят" })
     }
 
     @Test
@@ -202,7 +205,7 @@ class TunnelManagerTest {
         advanceTimeBy(1100); runCurrent()
         val s = r.manager.state.value.states["a"]!!
         assertEquals(TunnelStatus.ERROR, s.status)
-        assertEquals("Туннель остановился неожиданно", s.error)
+        assertEquals("TUN-08: VPN неожиданно отключился", s.error)
         assertNull(r.manager.state.value.activeId)
     }
 
@@ -213,8 +216,8 @@ class TunnelManagerTest {
         val first = backgroundScope.launch { r.manager.connect("a") }
         runCurrent()
         assertTrue(r.manager.state.value.busy)
-        val e = assertThrows(IllegalStateException::class.java) { kotlinx.coroutines.runBlocking { r.manager.connect("b") } }
-        assertEquals(BUSY_MESSAGE, e.message)
+        val e = assertThrows(AppError::class.java) { kotlinx.coroutines.runBlocking { r.manager.connect("b") } }
+        assertEquals(ErrorCode.TUN_04, e.code)
         r.backend.gate!!.complete(Unit)
         runCurrent()
         assertTrue(first.isCompleted)
@@ -323,6 +326,6 @@ class TunnelManagerTest {
     @Test
     fun unknownTunnelIsRefused() = runTest {
         val r = rig("a")
-        assertThrows(IllegalStateException::class.java) { kotlinx.coroutines.runBlocking { r.manager.connect("zzz") } }
+        assertEquals(ErrorCode.TUN_01, assertThrows(AppError::class.java) { kotlinx.coroutines.runBlocking { r.manager.connect("zzz") } }.code)
     }
 }

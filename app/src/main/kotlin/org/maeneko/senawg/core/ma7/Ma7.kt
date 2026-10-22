@@ -13,6 +13,9 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
 import kotlinx.serialization.json.put
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.codedMessage
 import org.maeneko.senawg.core.sen.KeyDevice
 import org.maeneko.senawg.core.sen.KeyDevices
 
@@ -24,7 +27,7 @@ import org.maeneko.senawg.core.sen.KeyDevices
 const val MA7_ORIGIN = "https://amnesia.ma7neko.ru"
 
 /** A failure with a message for the person; the screen shows it as it is. */
-class Ma7Error(message: String) : Exception(message)
+class Ma7Error(code: ErrorCode, params: Map<String, String> = emptyMap(), detail: String? = null) : AppError(code, params, detail)
 
 /** Users.status in MA7: 0 not paid, 1 active, 2 payment being checked, 3 payment overdue. */
 @Serializable
@@ -141,7 +144,7 @@ fun parseProfile(login: String, data: JsonElement?): Profile {
     val status = d["status"].int()
     val balance = d["balance"].num()
     val monthly = d["reqBalance"].num()
-    if (status == null || status !in STATUSES.indices || balance == null || monthly == null) throw Ma7Error("MA7 прислал непонятный ответ")
+    if (status == null || status !in STATUSES.indices || balance == null || monthly == null) throw Ma7Error(ErrorCode.MA7_02)
     return Profile(login, STATUSES[status], parseTime(d["end_time"]), balance, monthly, d["activeKeys"].int() ?: 0)
 }
 
@@ -155,7 +158,7 @@ fun parseDiscount(d: JsonObject) = PromoDiscount(
 /** keyquote (and the `quote` of a refused setkeycount) as MA7 counts it. A sum that cannot be read is refused: the person is about to be charged it. */
 fun parseQuote(data: JsonElement?, maxKeys: Int? = null): KeyQuote {
     val d = data as? JsonObject ?: JsonObject(emptyMap())
-    fun need(key: String): Double = d[key].num() ?: throw Ma7Error("MA7 прислал непонятный расчёт")
+    fun need(key: String): Double = d[key].num() ?: throw Ma7Error(ErrorCode.MA7_03)
     fun needInt(key: String): Int = need(key).toInt()
     return KeyQuote(
         current = needInt("currentKeys"), paid = needInt("paidKeys"), target = needInt("targetCount"),
@@ -194,13 +197,10 @@ fun parseNotices(data: JsonElement?): List<Ma7Notice> {
 /** The answer to one POST: the status, and the JSON when there was one (a route MA7 does not have answers with HTML). */
 class Ma7Response(val status: Int, val data: JsonObject?)
 
-/** The HTTPS exchange itself; throws [Ma7Error] «Нет связи с MA7» when none happened. */
+/** The HTTPS exchange itself; throws [Ma7Error] MA7-01 «Нет связи с MA7» when none happened. */
 fun interface Ma7Transport {
     suspend fun post(path: String, body: JsonObject): Ma7Response
 }
-
-private const val NO_PAYMENT = "Оплата из приложения пока недоступна. Оплатите подписку в Telegram-боте MA7"
-private const val NO_KEYS = "Добавить устройства из приложения пока нельзя. Это делается в Telegram-боте MA7: «Изменить количество»"
 
 class Ma7Client(private val transport: Ma7Transport) {
     private fun said(data: JsonObject?): String? = data?.get("message").text()
@@ -210,7 +210,9 @@ class Ma7Client(private val transport: Ma7Transport) {
 
     private fun ok(data: JsonObject?) = (data?.get("success") as? JsonPrimitive)?.contentOrNull == "true"
 
-    private fun fail(status: Int, data: JsonObject?): Nothing = throw Ma7Error(said(data) ?: "MA7 ответил $status")
+    /** MA7 refusing in its own words (MA7-06), or in ours when it gave none; the status goes to the journal. */
+    private fun fail(status: Int, data: JsonObject?): Nothing =
+        throw Ma7Error(ErrorCode.MA7_06, mapOf("reason" to (said(data) ?: "MA7 ответил ошибкой — попробуйте позже")), "HTTP $status")
 
     private suspend fun post(path: String, vararg fields: Pair<String, Any?>): Ma7Response = transport.post(path, buildJsonObject {
         for ((k, v) in fields) when (v) {
@@ -224,7 +226,7 @@ class Ma7Client(private val transport: Ma7Transport) {
 
     suspend fun profile(login: String): Profile {
         val (status, data) = post("getinfologin", "login" to login).let { it.status to it.data }
-        if (status == 404) throw Ma7Error("MA7 не нашёл этот аккаунт")
+        if (status == 404) throw Ma7Error(ErrorCode.MA7_05)
         if (status != 200 || !ok(data)) fail(status, data)
         return parseProfile(login, data!!["data"])
     }
@@ -241,29 +243,29 @@ class Ma7Client(private val transport: Ma7Transport) {
         val r = post("applypromo", "login" to login, "code" to code)
         if (r.status == 200 && ok(r.data)) return PromoResult.Applied(parseDiscount(r.data!!))
         // A code that does not apply is an answer, not a failure: MA7 says why in so many words.
-        if (r.status in 400..499 && said(r.data) != null) return PromoResult.Refused(said(r.data)!!)
+        if (r.status in 400..499 && said(r.data) != null) return PromoResult.Refused(codedMessage(ErrorCode.MA7_06, mapOf("reason" to said(r.data)!!)))
         fail(r.status, r.data)
     }
 
     suspend fun payment(login: String): PaymentDetails {
         val r = post("payment", "login" to login)
-        if (noRoute(r.status, r.data)) throw Ma7Error(NO_PAYMENT)
+        if (noRoute(r.status, r.data)) throw Ma7Error(ErrorCode.MA7_07)
         if (r.status != 200 || !ok(r.data)) fail(r.status, r.data)
         val bank = r.data!!["bank"].text()
         val phone = r.data["phone"].text()
-        if (bank == null || phone == null) throw Ma7Error("MA7 прислал реквизиты не полностью")
+        if (bank == null || phone == null) throw Ma7Error(ErrorCode.MA7_04)
         return PaymentDetails(bank, phone, r.data["recipient"].text())
     }
 
     suspend fun paid(login: String) {
         val r = post("paid", "login" to login)
-        if (noRoute(r.status, r.data)) throw Ma7Error(NO_PAYMENT)
+        if (noRoute(r.status, r.data)) throw Ma7Error(ErrorCode.MA7_07)
         if (r.status != 200 || !ok(r.data)) fail(r.status, r.data)
     }
 
     suspend fun keyQuote(login: String, count: Int): KeyQuote {
         val r = post("keyquote", "login" to login, "count" to count)
-        if (noRoute(r.status, r.data)) throw Ma7Error(NO_KEYS)
+        if (noRoute(r.status, r.data)) throw Ma7Error(ErrorCode.MA7_08)
         // Inactive (403), over the limit (400), no token (401): MA7 says why in so many words.
         if (r.status != 200 || !ok(r.data)) fail(r.status, r.data)
         return parseQuote(r.data)
@@ -272,16 +274,16 @@ class Ma7Client(private val transport: Ma7Transport) {
     /** Without a count MA7 prices every one from the next up to the most, in one answer. */
     suspend fun keyQuotes(login: String): KeyQuotes {
         val r = post("keyquote", "login" to login)
-        if (noRoute(r.status, r.data)) throw Ma7Error(NO_KEYS)
+        if (noRoute(r.status, r.data)) throw Ma7Error(ErrorCode.MA7_08)
         if (r.status != 200 || !ok(r.data)) fail(r.status, r.data)
-        val quotes = r.data!!["quotes"] as? JsonArray ?: throw Ma7Error("MA7 прислал непонятный расчёт")
-        val maxKeys = r.data["maxKeys"].int() ?: throw Ma7Error("MA7 прислал непонятный расчёт")
+        val quotes = r.data!!["quotes"] as? JsonArray ?: throw Ma7Error(ErrorCode.MA7_03)
+        val maxKeys = r.data["maxKeys"].int() ?: throw Ma7Error(ErrorCode.MA7_03)
         return KeyQuotes(maxKeys, quotes.map { parseQuote(it, maxKeys) }.sortedBy { it.target })
     }
 
     suspend fun buyKeys(login: String, count: Int, amount: Double): KeyPurchase {
         val r = post("setkeycount", "login" to login, "count" to count, "confirm_amount" to amount)
-        if (noRoute(r.status, r.data)) throw Ma7Error(NO_KEYS)
+        if (noRoute(r.status, r.data)) throw Ma7Error(ErrorCode.MA7_08)
         val data = r.data
         if (r.status == 200 && ok(data)) {
             return KeyPurchase.Done(data!!["activeKeys"].int() ?: count, data["charged"].num() ?: 0.0, data["balance"].num())
@@ -295,15 +297,15 @@ class Ma7Client(private val transport: Ma7Transport) {
         }
         // The node did not answer after the money went: the slots are paid, a retry gives the devices for free.
         if (r.status == 502 && (data?.get("charged").num() ?: 0.0) > 0) {
-            throw Ma7Error("Доплата прошла, но сервер ключей не ответил. Повторите чуть позже — второй раз не спишем")
+            throw Ma7Error(ErrorCode.MA7_09, detail = "HTTP ${r.status}")
         }
-        if (r.status == 502) throw Ma7Error("Сервер ключей не ответил. Повторите чуть позже — деньги не списаны")
+        if (r.status == 502) throw Ma7Error(ErrorCode.MA7_10, detail = "HTTP 502")
         fail(r.status, data)
     }
 
     suspend fun topup(login: String, count: Int, amount: Double) {
         val r = post("topup", "login" to login, "count" to count, "amount" to amount)
-        if (noRoute(r.status, r.data)) throw Ma7Error(NO_KEYS)
+        if (noRoute(r.status, r.data)) throw Ma7Error(ErrorCode.MA7_08)
         if (r.status != 200 || !ok(r.data)) fail(r.status, r.data)
     }
 
@@ -336,7 +338,7 @@ class Ma7Client(private val transport: Ma7Transport) {
             "report", "login" to login, "message" to report.message, "server" to report.server?.takeIf { it.isNotEmpty() },
             "logs" to report.logs?.takeIf { it.isNotEmpty() }, "app_version" to report.appVersion, "system_info" to report.systemInfo?.takeIf { it.isNotEmpty() },
         )
-        if (noRoute(r.status, r.data)) throw Ma7Error("MA7 пока не принимает репорты. Напишите в Telegram-бот MA7")
+        if (noRoute(r.status, r.data)) throw Ma7Error(ErrorCode.REP_01)
         // 201 — saved. Too many in an hour (429), no token (401), an empty text (400): MA7 says why in so many words.
         if ((r.status != 201 && r.status != 200) || !ok(r.data)) fail(r.status, r.data)
     }

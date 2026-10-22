@@ -32,6 +32,9 @@ import org.maeneko.senawg.core.config.TunnelStats
 import org.maeneko.senawg.core.config.buildUapiSet
 import org.maeneko.senawg.core.config.parseStats
 import org.maeneko.senawg.core.config.splitEndpoint
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.logMessage
 import org.maeneko.senawg.core.routing.AppRouting
 import org.maeneko.senawg.core.routing.BuilderRoutes
 import org.maeneko.senawg.core.routing.RoutingPlan
@@ -46,6 +49,7 @@ import org.maeneko.senawg.core.tunnel.ActiveTunnel
 import org.maeneko.senawg.core.tunnel.AppState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
 import org.maeneko.senawg.core.tunnel.UserCancelledException
+import org.maeneko.senawg.core.tunnel.engineError
 import org.maeneko.senawg.mobile.Callbacks
 import org.maeneko.senawg.mobile.Mobile
 
@@ -131,7 +135,7 @@ class AwgVpnService : VpnService() {
     override fun onRevoke() {
         graph.revoked()
         // Another VPN took over, or the user withdrew the permission: the interface is already gone.
-        graph.manager.onRevoked("Система отключила VPN: другое приложение заняло его или разрешение отозвано")
+        graph.manager.onRevoked(logMessage(ErrorCode.TUN_16))
         shutdown()
     }
 
@@ -162,7 +166,13 @@ class AwgVpnService : VpnService() {
                 val pfd = configure(tunnel, plan.apps, routes).establish() ?: throw UserCancelledException()
                 pfd.detachFd() // the engine owns the descriptor from here on
             }
-            val started = withContext(Dispatchers.IO) { Mobile.start(fd, uapi, true, options, EngineCallbacks()) }
+            val started = withContext(Dispatchers.IO) {
+                try {
+                    Mobile.start(fd, uapi, true, options, EngineCallbacks())
+                } catch (e: Exception) {
+                    throw engineError(e)
+                }
+            }
             if (options.isNotEmpty()) graph.log.info("Маршрутизация по правилам: ${plan.engine?.rules?.size ?: 0}")
             engine?.stop()
             engine = started
@@ -203,7 +213,7 @@ class AwgVpnService : VpnService() {
         val all = try {
             if (network != null) network.getAllByName(host) else InetAddress.getAllByName(host)
         } catch (e: java.net.UnknownHostException) {
-            throw IllegalStateException(if (network == null) "Нет подключения к интернету" else "Не удалось найти сервер $host: проверьте адрес и интернет")
+            throw if (network == null) AppError(ErrorCode.NET_01, detail = host) else AppError(ErrorCode.NET_02, mapOf("host" to host), e.message)
         }
         (all.firstOrNull { it is Inet4Address } ?: all.first()).hostAddress!!
     }
@@ -270,7 +280,7 @@ class AwgVpnService : VpnService() {
                 setUnderlyingNetworks(lastNetwork?.let { arrayOf(it) })
                 fd
             } catch (e: Exception) {
-                graph.log.warn("Не удалось перестроить интерфейс: ${e.message}")
+                graph.log.warn(logMessage(ErrorCode.RTE_17, "не удалось перестроить интерфейс: ${e.message}"))
                 -1
             }
         }

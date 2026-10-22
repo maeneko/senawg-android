@@ -25,6 +25,8 @@ import org.maeneko.senawg.core.config.TunnelSecrets
 import org.maeneko.senawg.core.config.VpnLinkError
 import org.maeneko.senawg.core.config.lenientBase64
 import org.maeneko.senawg.core.config.toHex
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.log.LogStore
 
 /** How often every master key is asked for its settings, besides at start and before each connect. */
@@ -174,7 +176,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
             // the login to take.
             val first = host.tunnels.list().find { it.source?.subId == known.id }
             val login = l.login?.let { resolveLogin(it) }
-            if (login == null || login == known.login || first == null) throw VpnLinkError("Этот мастер-ключ уже добавлен")
+            if (login == null || login == known.login || first == null) throw VpnLinkError(ErrorCode.KEY_14)
             host.subs.save(known.copy(login = login))
             adoptAccount(login)
             host.log.info("Мастер-ключ «${known.name}»: привязан аккаунт MA7")
@@ -216,9 +218,9 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
                     version = host.version,
                 ),
             )
-            device = res.data["device"].integer()?.toInt() ?: throw VpnLinkError("Сервер подписки не назвал номер устройства")
+            device = res.data["device"].integer()?.toInt() ?: throw VpnLinkError(ErrorCode.KEY_03, detail = "нет номера устройства")
             val cfg = parseSenConfig(res.data["config"])
-            if (cfg.servers.isEmpty()) throw VpnLinkError("У этого мастер-ключа пока нет серверов")
+            if (cfg.servers.isEmpty()) throw VpnLinkError(ErrorCode.KEY_15)
 
             val name = l.name.ifEmpty { cfg.servers[0].name }
             val tunnels = LinkedHashMap<Int, TunnelRef>()
@@ -295,7 +297,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
      */
     suspend fun removeSubscription(id: String) {
         val sub = subscription(id) ?: return
-        if (sub.tunnels.values.any { host.control.isActive(it.tunnelId) }) throw IllegalStateException("Сначала отключите туннель")
+        if (sub.tunnels.values.any { host.control.isActive(it.tunnelId) }) throw AppError(ErrorCode.TUN_03)
         locked(id) {
             if (sub.status != SubscriptionStatus.REVOKED) {
                 val released = withTimeoutOrNull(BEFORE_CONNECT_MS) {
@@ -318,13 +320,13 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
 
     /** «Ключ»: who else is bound to this master key. Read-only; a device can only unbind itself. */
     suspend fun devices(id: String): KeyDevices {
-        val sub = subscription(id) ?: throw IllegalStateException("Мастер-ключ не найден")
+        val sub = subscription(id) ?: throw AppError(ErrorCode.KEY_16)
         val data = try {
             locked(id) { call(sub, "GET", "/sub/v1/devices") }.data
         } catch (e: SenError) {
-            if (e.code == SenErrorCode.UNAUTHORIZED || e.code == SenErrorCode.REVOKED) failed(sub, e)
+            if (e.server == SenErrorCode.UNAUTHORIZED || e.server == SenErrorCode.REVOKED) failed(sub, e)
             // A server from before the tab has no such route, and says «not found» to it.
-            if (e.code == SenErrorCode.NOT_FOUND) throw IllegalStateException("Сервер этого ключа пока не отдаёт список устройств — его нужно обновить")
+            if (e.server == SenErrorCode.NOT_FOUND) throw AppError(ErrorCode.KEY_17)
             throw e
         }
         val list = data["devices"] as? JsonArray ?: throw SenError(SenErrorCode.BAD_RESPONSE, "devices")
@@ -377,7 +379,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
 
     private suspend fun failed(sub: Subscription, err: Throwable) {
         val message = err.message ?: err.toString()
-        if (err is SenError && err.code == SenErrorCode.REVOKED) {
+        if (err is SenError && err.server == SenErrorCode.REVOKED) {
             // 410 is final (the device ids are never reused): the peer is off the servers, the key cannot come back.
             // Its servers leave this device; the account, if the key named one, stays for «Профиль».
             for (t in sub.tunnels.values) if (host.control.isActive(t.tunnelId)) runCatching { host.control.disconnect(t.tunnelId) }
@@ -394,7 +396,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
             return
         }
         // Possibly the clock (the signature is out of its window), so the key and its servers stay.
-        if (err is SenError && (err.code == SenErrorCode.UNAUTHORIZED || err.code == SenErrorCode.NOT_FOUND)) {
+        if (err is SenError && (err.server == SenErrorCode.UNAUTHORIZED || err.server == SenErrorCode.NOT_FOUND)) {
             patch(sub.id) { it.copy(status = SubscriptionStatus.REVOKED, checkedAt = host.now()) }
             host.log.warn("Мастер-ключ «${sub.name}»: сервер не узнаёт это устройство (отозвано в панели, а если нет — проверьте время на телефоне)")
             return
@@ -596,7 +598,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
 
     /** Signs with the auth key. */
     private fun sign(id: String, message: String): ByteArray {
-        val secrets = host.secrets.get(authKeyId(id)) ?: throw SenError(SenErrorCode.UNAUTHORIZED, "ключ устройства не найден")
+        val secrets = host.secrets.get(authKeyId(id)) ?: throw SenError(SenErrorCode.UNAUTHORIZED, "ключ устройства не найден", ErrorCode.KEY_18)
         return crypto.ed25519Sign(lenientBase64(secrets.privateKey), message.toByteArray(Charsets.UTF_8))
     }
 

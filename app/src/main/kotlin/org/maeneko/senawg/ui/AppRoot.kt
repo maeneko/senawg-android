@@ -14,6 +14,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
@@ -59,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.ImportResult
+import org.maeneko.senawg.core.errors.splitErrorCode
 import org.maeneko.senawg.core.routing.ANDROID_CAPABILITIES
 import org.maeneko.senawg.core.routing.routingChip
 import org.maeneko.senawg.core.ma7.AppView
@@ -66,6 +68,8 @@ import org.maeneko.senawg.core.ma7.REPORT_LOGS_WINDOW_MS
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.hasAccessToken
 import org.maeneko.senawg.core.update.UpdateState
+import org.maeneko.senawg.ui.components.ErrorText
+import org.maeneko.senawg.ui.components.copyToClipboard
 import org.maeneko.senawg.ui.screens.ProfileScreen
 import org.maeneko.senawg.ui.screens.ReportDialog
 import org.maeneko.senawg.ui.components.BAR_MS
@@ -138,7 +142,15 @@ fun AppRoot(vm: AppViewModel) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = batteryUnrestricted(ctx); alwaysOn = systemAlwaysOn(ctx); notificationsGranted = notificationsAllowed(ctx); vm.poke() }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
-    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(Unit) {
+        vm.messages.collect {
+            // The code of an error is the snackbar's action: a tap copies it, as on the error lines of the screens.
+            val (code, text) = splitErrorCode(it)
+            if (snackbar.showSnackbar(text, actionLabel = code?.id) == SnackbarResult.ActionPerformed && code != null) {
+                copyToClipboard(ctx, "Код ошибки", code.id)
+            }
+        }
+    }
     // The uptime in «12 мин» only needs a clock while a tunnel is up.
     // The last key unbound (or revoked): nothing left to show on its tab.
     // Only the accounts a key still names keep their cached profile; a new one is fetched in the background.
@@ -408,7 +420,7 @@ private fun AddServerDialog(onClose: () -> Unit, onAdd: suspend (String, String?
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             KeyField(link, { link = it; error = null }, fileName, { fileName = it }, locked = saving, peek = onPeek, registered = registered)
-            error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+            error?.let { ErrorText(it) }
         }
     }
 }

@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.ma7.MA7_ORIGIN
 import org.maeneko.senawg.core.ma7.Ma7Error
 import org.maeneko.senawg.core.ma7.Ma7Response
@@ -31,7 +32,7 @@ class HttpMa7Transport(private val origin: String = MA7_ORIGIN) : Ma7Transport {
                 val c = (URL("${originOverride ?: origin}/api/page/$path").openConnection() as HttpURLConnection).also { conn.set(it) }
                 exchange(c, body)
             } catch (e: IOException) {
-                throw Ma7Error("Нет связи с MA7")
+                throw Ma7Error(ErrorCode.MA7_01, detail = e.message ?: e.javaClass.simpleName)
             }
         }
         try {
