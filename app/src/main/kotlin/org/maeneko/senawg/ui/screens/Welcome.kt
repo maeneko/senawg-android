@@ -4,6 +4,9 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -66,9 +69,13 @@ private const val TOAST_MS = 1600L
 private const val LEAVE_MS = 300L
 private const val ENTER_MS = 420
 private const val STAGGER_MS = 90L
-private const val INTRO_OUT_MS = 120
-private const val GREET_IN_MS = 280
-private const val LOGO_MOVE_MS = 520
+private const val INTRO_OUT_MS = 260
+private const val GREET_IN_DELAY_MS = 320
+private const val GREET_IN_MS = 480
+private const val LOGO_MOVE_MS = 760
+
+/** Material's emphasized curve: a soft start and a long, gentle landing; nothing jumps at the tap. */
+private val Glide = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 private val INTRO_LOGO = 96.dp
 private val GREET_LOGO = 52.dp
 
@@ -97,11 +104,15 @@ fun WelcomeScreen(
         SharedTransitionLayout {
             AnimatedContent(
                 intro,
-                transitionSpec = { fadeIn(tween(GREET_IN_MS, INTRO_OUT_MS)) togetherWith fadeOut(tween(INTRO_OUT_MS)) using null },
+                // The intro lets go while the logo starts moving; the greeting gathers around it as it slows down.
+                transitionSpec = {
+                    fadeIn(tween(GREET_IN_MS, GREET_IN_DELAY_MS, LinearOutSlowInEasing)) togetherWith
+                        fadeOut(tween(INTRO_OUT_MS, easing = FastOutLinearInEasing)) using null
+                },
                 label = "welcome",
             ) { showIntro ->
                 // The same pixels in both: the logo flies from the middle to the greeting's corner rather than fading over.
-                val logo = Modifier.sharedElement(rememberSharedContentState("logo"), this@AnimatedContent, boundsTransform = { _, _ -> tween(LOGO_MOVE_MS, easing = EmphasizedDecelerate) })
+                val logo = Modifier.sharedElement(rememberSharedContentState("logo"), this@AnimatedContent, boundsTransform = { _, _ -> tween(LOGO_MOVE_MS, easing = Glide) })
                 if (showIntro) Intro(logo, version, onWelcomed) else Greeting(logo, onImport, onPeek, notices, onDismissNotice, hold)
             }
         }
