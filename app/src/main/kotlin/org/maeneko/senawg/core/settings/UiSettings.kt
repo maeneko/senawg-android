@@ -54,6 +54,8 @@ data class UiSettings(
     val autoUpdate: Boolean = true,
     /** Epoch ms of the last check the background made, so that it does not ask more often than it should. */
     val updateCheckedAt: Long = 0,
+    /** The first run's «Добро пожаловать» was pressed: the logo on its own is shown once, then the greeting with the key field. */
+    val welcomed: Boolean = false,
 )
 
 private val WITH_DEFAULTS = Json { encodeDefaults = true }

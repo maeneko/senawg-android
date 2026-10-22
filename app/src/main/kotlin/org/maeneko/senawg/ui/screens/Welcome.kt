@@ -1,8 +1,13 @@
 package org.maeneko.senawg.ui.screens
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -29,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
 import kotlinx.coroutines.launch
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -39,6 +45,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.maeneko.senawg.ui.components.EmphasizedDecelerate
 import org.maeneko.senawg.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import org.maeneko.senawg.ImportResult
@@ -57,12 +64,88 @@ import org.maeneko.senawg.ui.theme.sen
 
 private const val TOAST_MS = 1600L
 private const val LEAVE_MS = 300L
+private const val ENTER_MS = 420
+private const val BUTTON_DELAY_MS = 120L
+private const val INTRO_OUT_MS = 120
+private const val GREET_IN_MS = 280
+private const val LOGO_MOVE_MS = 520
+private val INTRO_LOGO = 96.dp
+private val GREET_LOGO = 52.dp
+
+/** The logo's corners, as a share of its side: the same shape at either size. */
+private const val LOGO_RADIUS = 14f / 52f
 
 private enum class Phase { Input, Saving, Done, Leaving }
 
-/** First run: one field for the first key; «Далее» appears once the key parses. */
+/**
+ * First run: the logo alone in the middle and «Добро пожаловать» (as the desktop's setup opens), once; the logo then moves to
+ * its place over the greeting, whose one field takes the first key.
+ */
 @Composable
-fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, onPeek: suspend (String) -> KeyBindings?, notices: List<AppNotice>, onDismissNotice: (String) -> Unit, hold: (Boolean) -> Unit) {
+fun WelcomeScreen(
+    intro: Boolean,
+    onWelcomed: () -> Unit,
+    onImport: suspend (String, String?) -> ImportResult,
+    onPeek: suspend (String) -> KeyBindings?,
+    notices: List<AppNotice>,
+    onDismissNotice: (String) -> Unit,
+    hold: (Boolean) -> Unit,
+) {
+    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+        SharedTransitionLayout {
+            AnimatedContent(
+                intro,
+                transitionSpec = { fadeIn(tween(GREET_IN_MS, INTRO_OUT_MS)) togetherWith fadeOut(tween(INTRO_OUT_MS)) using null },
+                label = "welcome",
+            ) { showIntro ->
+                // The same pixels in both: the logo flies from the middle to the greeting's corner rather than fading over.
+                val logo = Modifier.sharedElement(rememberSharedContentState("logo"), this@AnimatedContent, boundsTransform = { _, _ -> tween(LOGO_MOVE_MS, easing = EmphasizedDecelerate) })
+                if (showIntro) Intro(logo, onWelcomed) else Greeting(logo, onImport, onPeek, notices, onDismissNotice, hold)
+            }
+        }
+    }
+}
+
+/** The logo grows in, the button follows it up a moment later: nothing else on the screen. */
+@Composable
+private fun Intro(logo: Modifier, onWelcomed: () -> Unit) {
+    val shown = remember { Animatable(0f) }
+    val button = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        launch { shown.animateTo(1f, tween(ENTER_MS, easing = EmphasizedDecelerate)) }
+        delay(BUTTON_DELAY_MS)
+        button.animateTo(1f, tween(ENTER_MS, easing = EmphasizedDecelerate))
+    }
+    Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Image(
+                painterResource(R.drawable.logo), null,
+                logo.size(INTRO_LOGO).graphicsLayer {
+                    alpha = shown.value
+                    val s = 0.92f + 0.08f * shown.value
+                    scaleX = s; scaleY = s
+                    translationY = (1 - shown.value) * 14.dp.toPx()
+                }.clip(RoundedCornerShape(INTRO_LOGO * LOGO_RADIUS)),
+            )
+        }
+        SenButton(
+            "Добро пожаловать", onWelcomed,
+            Modifier.graphicsLayer { alpha = button.value; translationY = (1 - button.value) * 14.dp.toPx() },
+            block = true,
+        )
+    }
+}
+
+/** One field for the first key; «Далее» appears once the key parses. */
+@Composable
+private fun Greeting(
+    logo: Modifier,
+    onImport: suspend (String, String?) -> ImportResult,
+    onPeek: suspend (String) -> KeyBindings?,
+    notices: List<AppNotice>,
+    onDismissNotice: (String) -> Unit,
+    hold: (Boolean) -> Unit,
+) {
     var link by rememberSaveable { mutableStateOf("") }
     var fileName by rememberSaveable { mutableStateOf<String?>(null) }
     var phase by remember { mutableStateOf(Phase.Input) }
@@ -79,7 +162,7 @@ fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, onPeek: s
         }
     }
 
-    Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+    Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(start = 24.dp, end = 24.dp, bottom = 24.dp)) {
             // The greeting and the key field in the middle, «Далее» at the very bottom, in thumb reach.
             Column(
@@ -88,7 +171,7 @@ fun WelcomeScreen(onImport: suspend (String, String?) -> ImportResult, onPeek: s
             ) {
                 // A key revoked while it was the only one leaves the list empty: this is where the person lands, and should hear why.
                 if (notices.isNotEmpty()) NoticeList(notices, onDismissNotice, onAction = null)
-                Image(painterResource(R.drawable.logo), null, Modifier.padding(bottom = 12.dp).size(52.dp).clip(RoundedCornerShape(14.dp)))
+                Box(Modifier.padding(bottom = 12.dp)) { Image(painterResource(R.drawable.logo), null, logo.size(GREET_LOGO).clip(RoundedCornerShape(GREET_LOGO * LOGO_RADIUS))) }
                 Text("Приветствую вас!", style = MaterialTheme.typography.headlineMedium)
                 Text(
                     if (valid) "Ваш первый сервер:" else "Вставьте ваш первый ключ:",

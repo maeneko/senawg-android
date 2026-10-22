@@ -186,7 +186,10 @@ fun AppRoot(vm: AppViewModel) {
     val pageScrolled = remember { mutableStateOf(false) }
     SenTheme(settings.theme, settings.dynamicColor) {
         if (app.tunnels.isEmpty() || welcomeHold) {
-            WelcomeScreen(onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it })
+            WelcomeScreen(
+                intro = !settings.welcomed, onWelcomed = { vm.update { it.copy(welcomed = true) } },
+                onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it },
+            )
             return@SenTheme
         }
         val current = vm.current(app, settings)
