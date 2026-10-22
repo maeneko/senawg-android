@@ -48,8 +48,10 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.core.errors.shownMessage
 import org.maeneko.senawg.core.format.formatAgo
+import org.maeneko.senawg.core.format.pluralDays
 import org.maeneko.senawg.core.sen.KeyDevice
 import org.maeneko.senawg.core.sen.CachedDevices
+import org.maeneko.senawg.core.sen.OFFLINE_GRACE_MS
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
 import org.maeneko.senawg.core.sen.accountName
@@ -228,6 +230,20 @@ private fun KeySection(
                     if (sub.checkedAt > 0) "Проверено ${formatAgo(sub.checkedAt / 1000, nowMs)}" else "Ещё не проверялся",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted,
                 )
+                // Without the key's server its servers work for OFFLINE_GRACE_MS after its last answer, then not until it answers.
+                if (sub.status == SubscriptionStatus.OFFLINE) {
+                    val left = sub.checkedAt + OFFLINE_GRACE_MS - nowMs
+                    val days = (left / 86_400_000L).toInt()
+                    Text(
+                        when {
+                            left <= 0 -> "Нет связи больше 3 дней — серверы ключа не работают, пока он не ответит"
+                            days >= 1 -> "Без связи серверы ключа работают ещё ${pluralDays(days)}"
+                            else -> "Без связи серверы ключа работают ещё ${maxOf(1, left / 3_600_000L)} ч"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (left <= 0) MaterialTheme.colorScheme.error else MaterialTheme.sen.onSurfaceMuted,
+                    )
+                }
             }
 
             HorizontalDivider(thickness = 1.dp, color = MaterialTheme.sen.outlineVariant)

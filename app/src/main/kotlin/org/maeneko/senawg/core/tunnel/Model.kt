@@ -36,6 +36,9 @@ class ActiveTunnel(val id: String, val iface: String, val endpointIp: String? = 
 /** The user refused what the connect needed (the system's VPN permission). Not an error to put in the journal. */
 class UserCancelledException : AppError(ErrorCode.PRM_01)
 
+/** A hook's «no»: the connect is not made (a master key whose server has been silent too long). Shown on the card, and in the journal. */
+class ConnectRefused(code: ErrorCode, detail: String? = null) : AppError(code, detail = detail)
+
 /** What the manager needs from the platform: the tunnel itself. Android's implementation lives in the VPN service. */
 interface TunnelBackend {
     /** Brings the tunnel up, replacing the running one when [replace]. On failure nothing is left running. */
@@ -57,7 +60,7 @@ interface TunnelRepository {
 
 /** What a master key (sen://) needs to know about a tunnel's life; none of it applies to a vpn:// key. */
 class TunnelHooks(
-    /** Before a connect is made: a chance to fetch the newest settings. Its errors never stop the connect. */
+    /** Before a connect is made: a chance to fetch the newest settings. Its errors never stop the connect, but a [ConnectRefused]. */
     val beforeConnect: (suspend (id: String) -> Unit)? = null,
     /** The handshake of [id] went stale, or never came within STALE_FIRST_MS of connecting. Once per connection. */
     val onStale: (suspend (id: String) -> Unit)? = null,

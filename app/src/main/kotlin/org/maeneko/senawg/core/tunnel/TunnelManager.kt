@@ -182,7 +182,18 @@ class TunnelManager(
     private suspend fun start(id: String) {
         if (repo.tunnels().none { it.id == id }) throw AppError(ErrorCode.TUN_01)
         // Only awaited when there is a hook: without one a connect must start on the very call.
-        if (hooks.beforeConnect != null) beforeConnect(id)
+        if (hooks.beforeConnect != null) {
+            try {
+                beforeConnect(id)
+            } catch (e: ConnectRefused) {
+                // Refused again for the running one (a reconnect): it is refused as much as a new connect.
+                active?.takeIf { it.id == id }?.let { runCatching { backend.down(it) }; stopPolling(); active = null }
+                log.error(failureLine(e))
+                set(id, TunnelStatus.ERROR, error = e.message)
+                push()
+                return
+            }
+        }
         // Re-read: the hook may have brought newer settings.
         val stored = repo.tunnels().find { it.id == id } ?: throw AppError(ErrorCode.KEY_20)
         val secrets = repo.secrets(id) ?: throw AppError(ErrorCode.TUN_02)
@@ -238,6 +249,8 @@ class TunnelManager(
         try {
             hook(id)
         } catch (e: CancellationException) {
+            throw e
+        } catch (e: ConnectRefused) {
             throw e
         } catch (e: Exception) {
             log.warn("Не удалось обновить настройки перед подключением: ${e.message ?: e}")

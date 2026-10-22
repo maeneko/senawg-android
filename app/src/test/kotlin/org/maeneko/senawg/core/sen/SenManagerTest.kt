@@ -440,4 +440,20 @@ class SenManagerTest {
         assertEquals(asked, r.server.requests.size)
         r.manager.dispose()
     }
+
+    @Test
+    fun aSilentKeyServerKeepsItsServersForThreeDaysOnly() = runTest {
+        val r = rig()
+        r.manager.import(r.server.link())
+        val tunnel = r.tunnels.tunnels.single().id
+        r.server.down = true
+        r.clock += OFFLINE_GRACE_MS - 60_000
+        r.manager.beforeConnect(tunnel) // still within the grace: the connect goes ahead
+        assertEquals(SubscriptionStatus.OFFLINE, r.sub.status)
+        r.clock += 2 * 60_000
+        assertEquals(ErrorCode.KEY_01, assertFailsWith<org.maeneko.senawg.core.tunnel.ConnectRefused> { r.manager.beforeConnect(tunnel) }.code)
+        r.server.down = false
+        r.manager.beforeConnect(tunnel) // the server answered: the key works again
+        assertEquals(SubscriptionStatus.OK, r.sub.status)
+    }
 }

@@ -27,7 +27,9 @@ import org.maeneko.senawg.core.config.lenientBase64
 import org.maeneko.senawg.core.config.toHex
 import org.maeneko.senawg.core.errors.AppError
 import org.maeneko.senawg.core.errors.ErrorCode
+import org.maeneko.senawg.core.errors.logMessage
 import org.maeneko.senawg.core.log.LogStore
+import org.maeneko.senawg.core.tunnel.ConnectRefused
 
 /** How often every master key is asked for its settings, besides at start and before each connect. */
 const val SEN_POLL_MS = 15 * 60_000L
@@ -44,6 +46,16 @@ private const val FRESH_MS = 60_000L
 
 /** A dead tunnel is fixed by fetching the settings, but not by hammering the server. */
 private const val STALE_RETRY_MS = 2 * 60_000L
+
+/**
+ * Without a word from the key's server its servers go on working this long after its last answer; then not until it answers
+ * again. A device unbound in the panel while it could not hear about it does not keep the key for good.
+ */
+const val OFFLINE_GRACE_MS = 3 * 24 * 60 * 60_000L
+
+/** The key's server has not answered for longer than [OFFLINE_GRACE_MS]: its servers do not work. [Subscription.checkedAt] is its last answer. */
+fun outOfGrace(status: SubscriptionStatus, checkedAt: Long, now: Long): Boolean =
+    status == SubscriptionStatus.OFFLINE && now - checkedAt >= OFFLINE_GRACE_MS
 
 /** What the manager asks of the tunnel manager. */
 interface TunnelControl {
@@ -403,7 +415,14 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
         }
         patch(sub.id) { it.copy(status = SubscriptionStatus.OFFLINE) }
         host.log.warn("Мастер-ключ «${sub.name}»: не удалось получить настройки — $message")
+        if (!outOfGrace(SubscriptionStatus.OFFLINE, sub.checkedAt, host.now())) return
+        // Past the grace: a running server of the key goes down (a connect under way is refused in beforeConnect instead).
+        val running = sub.tunnels.values.filter { host.control.isActive(it.tunnelId) }
+        for (t in running) runCatching { host.control.disconnect(t.tunnelId) }
+        if (running.isNotEmpty()) host.log.warn(logMessage(ErrorCode.KEY_01, offGrace(sub.name)))
     }
+
+    private fun offGrace(name: String) = "Мастер-ключ «$name»: нет связи с сервером ключа больше 3 дней — его серверы не работают, пока он не ответит"
 
     /**
      * Brings the tunnels of the key to the config the server just sent. A running tunnel is left alone when the
@@ -492,6 +511,8 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
         // The refresh goes on in the background past the wait: a rekey cut off halfway would lose the device its key.
         val work = scope.async { refresh(sub.id, force = true) }
         withTimeoutOrNull(BEFORE_CONNECT_MS) { work.await() }
+        val now = subscription(sub.id) ?: return
+        if (outOfGrace(now.status, now.checkedAt, host.now())) throw ConnectRefused(ErrorCode.KEY_01, offGrace(now.name))
     }
 
     /**
