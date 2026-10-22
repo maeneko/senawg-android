@@ -21,8 +21,8 @@ android {
         applicationId = "org.maeneko.senawg"
         minSdk = 26
         targetSdk = 36
-        versionCode = 802 // major·10000 + minor·100 + patch
-        versionName = "0.8.2"
+        versionCode = 900 // major·10000 + minor·100 + patch
+        versionName = "0.9.0"
         // scripts/update-demo.sh builds a «newer» debug copy to update into; a release never sets these.
         providers.gradleProperty("demoVersionName").orNull?.let { versionName = it }
         providers.gradleProperty("demoVersionCode").orNull?.let { versionCode = it.toInt() }
