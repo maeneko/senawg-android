@@ -60,7 +60,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.routing.ANDROID_CAPABILITIES
-import org.maeneko.senawg.core.routing.routingSummary
+import org.maeneko.senawg.core.routing.routingChip
 import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.core.ma7.REPORT_LOGS_WINDOW_MS
 import org.maeneko.senawg.core.sen.KeyBindings
@@ -236,7 +236,7 @@ fun AppRoot(vm: AppViewModel) {
                                 AppView.SETTINGS -> { tab = SettingsTab.App; view = View.Settings }
                             }
                         },
-                        routing = routingSummary(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingSummary(settings.routing, ANDROID_CAPABILITIES).on,
+                        routing = routingChip(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingChip(settings.routing, ANDROID_CAPABILITIES).on,
                         onOpenRouting = { routingOpen = true },
                         routingStale = routingStale, onReconnect = vm::reconnect,
                         update = updateState,
@@ -300,6 +300,7 @@ fun AppRoot(vm: AppViewModel) {
         if (routingOpen) {
             RoutingSheet(
                 settings.routing, { change -> vm.update { it.copy(routing = change(it.routing)) } }, vm.strictPrivateDns(),
+                locked = app.activeId != null,
                 onDismiss = { routingOpen = false },
             )
         }

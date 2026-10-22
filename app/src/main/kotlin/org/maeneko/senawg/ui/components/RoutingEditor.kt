@@ -1,6 +1,14 @@
 package org.maeneko.senawg.ui.components
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,6 +20,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Checkbox
+import androidx.compose.runtime.toMutableStateList
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -24,6 +37,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
@@ -35,128 +49,155 @@ import org.maeneko.senawg.core.routing.LineIssue
 import org.maeneko.senawg.core.routing.MAX_ADVANCED_RULES
 import org.maeneko.senawg.core.routing.MAX_ROUTING_NAME
 import org.maeneko.senawg.core.routing.MAX_ROUTING_TEXT
-import org.maeneko.senawg.core.routing.MAX_SIMPLE_APPS
 import org.maeneko.senawg.core.routing.RouteAction
 import org.maeneko.senawg.core.routing.RoutingMode
 import org.maeneko.senawg.core.routing.RoutingSettings
-import org.maeneko.senawg.core.routing.SimpleKind
+import org.maeneko.senawg.core.routing.asAdvanced
+import org.maeneko.senawg.core.routing.asLists
 import org.maeneko.senawg.core.routing.inertRouting
-import org.maeneko.senawg.core.routing.listsFromSimple
 import org.maeneko.senawg.core.routing.parseRouting
 import org.maeneko.senawg.core.routing.parseRoutingText
 import org.maeneko.senawg.core.routing.planRouting
 import org.maeneko.senawg.core.routing.resolveRouting
-import org.maeneko.senawg.core.routing.rulesFromLists
 import org.maeneko.senawg.ui.theme.sen
+
+private const val SLIDE_OUT_MS = 90
+private const val SLIDE_IN_MS = 220
+
+/** Applications of a list shown before «Показать все». */
+private const val APPS_SHOWN = 5
 
 private val ACTION_LABELS = listOf("Через VPN", "Напрямую", "Блокировать")
 private val ACTIONS = listOf(RouteAction.PROXY, RouteAction.DIRECT, RouteAction.BLOCK)
 
 /**
- * The split-tunnelling editor, the desktop's: «Простой» (sites only) and «Продвинутый» (three lists, or rules in the user's own
- * order). Everything typed is saved as it is typed; a line that does not parse is explained under its field and skipped.
+ * The split-tunnelling editor. First two tabs, «Через VPN» and «В обход VPN», each its own list of sites and applications, both in
+ * force at once, and «Всё остальное» for the rest; «Продвинутые» at the bottom opens rules in order, put in force by their switch.
+ * What is not in force is shown dimmed and not changed, and switching keeps both. Everything typed is saved as it is typed; a line
+ * that does not parse is explained under its field and skipped. [locked]: shown, not changed (the VPN is on). [advancedOpen]: the
+ * sheet keeps it, for its title's way back.
  */
 @Composable
-fun RoutingEditor(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, strictPrivateDns: Boolean, modifier: Modifier = Modifier) {
+fun RoutingEditor(
+    value: RoutingSettings,
+    onChange: ((RoutingSettings) -> RoutingSettings) -> Unit,
+    strictPrivateDns: Boolean,
+    locked: Boolean,
+    advancedOpen: Boolean,
+    onAdvancedOpen: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val ctx = LocalContext.current
-    val parsed = remember(value) { parseRouting(value) }
+    val rulesOn = value.mode == RoutingMode.RULES
     val plan = remember(value) { planRouting(value, ctx.packageName) }
     val inert = remember(value) { inertRouting(resolveRouting(value, ANDROID_CAPABILITIES)) }
-    var picking by remember { mutableStateOf<((String) -> Unit)?>(null) }
+    // The applications already chosen, and what to do with the new choice.
+    var picking by remember { mutableStateOf<Pair<List<String>, (List<String>) -> Unit>?>(null) }
     var help by remember { mutableStateOf(false) }
 
-    Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Segmented(listOf("Простой", "Продвинутый"), if (value.mode == RoutingMode.SIMPLE) 0 else 1, onSelect = { i ->
-            if (i == 0) onChange { it.copy(mode = RoutingMode.SIMPLE) }
-            else onChange { s -> if (s.mode != RoutingMode.SIMPLE) s else (listsFromSimple(s) ?: s).copy(mode = RoutingMode.LISTS) }
-        })
-        if (value.mode != RoutingMode.SIMPLE) {
-            Segmented(listOf("Списки", "По порядку"), if (value.mode == RoutingMode.LISTS) 0 else 1, onSelect = { i ->
-                if (i == 0) onChange { it.copy(mode = RoutingMode.LISTS) }
-                else onChange { s -> s.copy(mode = RoutingMode.RULES, rules = s.rules.ifEmpty { rulesFromLists(s) }) }
-            })
-        }
-
-        when (value.mode) {
-            RoutingMode.SIMPLE -> Simple(value, parsed.siteErrors, onChange) { add -> picking = add }
-            RoutingMode.LISTS -> Lists(value, parsed.errors, onChange) { add -> picking = add }
-            RoutingMode.RULES -> Rules(value, parsed.ruleErrors, onChange) { add -> picking = add }
+    // Forward to «Продвинутые» the page comes in from the right, back to the lists from the left; the sheet's height follows.
+    AnimatedContent(
+        advancedOpen, modifier,
+        transitionSpec = {
+            val dir = if (targetState) 1 else -1
+            (slideInHorizontally(tween(SLIDE_IN_MS, SLIDE_OUT_MS, EmphasizedDecelerate)) { dir * it / 5 } + fadeIn(tween(SLIDE_IN_MS, SLIDE_OUT_MS, EmphasizedDecelerate))) togetherWith
+                (slideOutHorizontally(tween(SLIDE_OUT_MS, easing = EmphasizedAccelerate)) { -dir * it / 5 } + fadeOut(tween(SLIDE_OUT_MS, easing = EmphasizedAccelerate))) using
+                SizeTransform(clip = false) { _, _ -> tween(SLIDE_IN_MS + SLIDE_OUT_MS, easing = EmphasizedDecelerate) }
+        },
+        label = "routing",
+    ) { open ->
+    Column(Modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        if (!open) {
+            if (rulesOn) Hint("Сейчас действуют продвинутые правила, эти списки не применяются. Выключить их — в «Продвинутых».", warn = true)
+            Column(Modifier.alpha(if (rulesOn) 0.38f else 1f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                ListTabs(value, onChange, locked || rulesOn) { chosen, done -> picking = chosen to done }
+            }
+        } else {
+            // With the lists in force, the rules they would start from.
+            val advanced = remember(value) { asAdvanced(value) }
+            val errors = remember(advanced) { parseRouting(advanced).ruleErrors }
+            SwitchRow(
+                rulesOn, "Использовать продвинутые правила",
+                { on -> onChange { if (on) asAdvanced(it) else asLists(it) } },
+                hint = if (rulesOn) null else "Сейчас действуют списки «Через VPN» и «В обход VPN»", enabled = !locked,
+            )
+            // Off: the rules are only shown, dimmed, until the switch puts them in force.
+            Column(Modifier.alpha(if (rulesOn) 1f else 0.38f), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Rules(advanced, errors, onChange, locked || !rulesOn) { chosen, done -> picking = chosen to done }
+            }
         }
 
         RoutingHints(strictPrivateDns, inert != null, plan.warnings)
-        SenButton("Как писать правила", { help = true }, variant = BtnVariant.Text, icon = SenIcon.Info)
+        if (open) SenButton("Как писать правила", { help = true }, variant = BtnVariant.Text, icon = SenIcon.Info)
+        // At the very bottom, across the sheet: the way to the rules and back.
+        SenButton(
+            if (open) "Назад" else "Продвинутые", { onAdvancedOpen(!open) }, Modifier.fillMaxWidth().padding(vertical = 8.dp),
+            variant = BtnVariant.Tonal, icon = if (open) SenIcon.Back else null, trailingIcon = if (open) null else SenIcon.Forward,
+        )
+    }
     }
 
-    picking?.let { add -> AppPickerDialog(onPick = { pkg -> add(pkg); picking = null }, onClose = { picking = null }) }
+    picking?.let { (chosen, done) -> AppPickerDialog(chosen, onDone = { apps -> done(apps); picking = null }, onClose = { picking = null }) }
     if (help) RoutingHelp { help = false }
 }
 
-/** Whether [RoutingTabs] can show these settings as they are: no block list and no rules in order, which only the full editor has. */
-fun fitsRoutingTabs(value: RoutingSettings): Boolean = when (value.mode) {
-    RoutingMode.SIMPLE -> value.simple.kind != SimpleKind.BLOCK
-    RoutingMode.LISTS -> value.block.isBlank()
-    RoutingMode.RULES -> false
-}
-
-/** The settings as the two lists: «Простой» turned into the lists it stands for, which is what the engine does with it anyway. */
-private fun asLists(value: RoutingSettings): RoutingSettings =
-    (if (value.mode == RoutingMode.SIMPLE) listsFromSimple(value) ?: value else value).copy(mode = RoutingMode.LISTS)
-
 /**
- * Two tabs, «Через VPN» and «Напрямую», each its own list of sites and applications; both are in force at once, and «Всё остальное»
- * says where the rest goes. These are the «Списки» of the full editor (proxy and direct), so the desktop reads them as they are;
- * the first change turns «Простой» into them.
+ * The two lists, a tab each, and «Всё остальное». These are the «Списки» the desktop has (proxy and direct), so it reads them as they
+ * are; the first change turns «Простой» into them. A block list, which only «Продвинутые» start, is shown under them while it has lines.
  */
 @Composable
-fun RoutingTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, strictPrivateDns: Boolean, modifier: Modifier = Modifier) {
-    val ctx = LocalContext.current
+private fun ListTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, locked: Boolean, pickApps: (List<String>, (List<String>) -> Unit) -> Unit) {
     val shown = remember(value) { asLists(value) }
-    val plan = remember(value) { planRouting(value, ctx.packageName) }
-    val inert = remember(value) { inertRouting(resolveRouting(value, ANDROID_CAPABILITIES)) }
     var tab by rememberSaveable { mutableStateOf(0) }
-    var picking by remember { mutableStateOf<((String) -> Unit)?>(null) }
     val action = if (tab == 0) RouteAction.PROXY else RouteAction.DIRECT
     fun edit(change: (RoutingSettings) -> RoutingSettings) = onChange { change(asLists(it)) }
+    fun setList(change: (String) -> String) = edit { if (action == RouteAction.PROXY) it.copy(proxy = change(it.proxy)) else it.copy(direct = change(it.direct)) }
 
-    Column(modifier.padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Segmented(listOf("Через VPN", "Напрямую"), tab, onSelect = { tab = it })
-        val (sites, apps) = remember(shown, action) { splitApps(shown.list(action)) }
-        fun setList(change: (String) -> String) = edit { if (action == RouteAction.PROXY) it.copy(proxy = change(it.proxy)) else it.copy(direct = change(it.direct)) }
-        // key: each tab its own field, so what is typed in one never shows up in the other.
-        key(action) {
-            TextArea(
-                label = "Сайты, по одному в строке",
-                // Errors of the sites alone, so their line numbers are the field's.
-                value = sites, errors = remember(sites) { parseRoutingText(sites, action).errors },
-                placeholder = "example.com\nvideo.example.org",
-                onValue = { t -> setList { joinApps(t, splitApps(it).second) } },
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("Приложения", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
-            apps.forEach { pkg -> AppRow(pkg) { setList { list -> splitApps(list).let { (t, a) -> joinApps(t, a - pkg) } } } }
-            SenButton(
+    // The tabs only show a list: they work while the rest is locked.
+    Segmented(listOf("Через VPN", "В обход VPN"), tab, onSelect = { tab = it })
+    val (sites, apps) = remember(shown, action) { splitApps(shown.list(action)) }
+    // key: each tab its own field, so what is typed in one never shows up in the other.
+    key(action) {
+        TextArea(
+            label = "Сайты, по одному в строке",
+            // Errors of the sites alone, so their line numbers are the field's.
+            value = sites, errors = remember(sites) { parseRoutingText(sites, action).errors }, locked = locked,
+            placeholder = "example.com\nvideo.example.org",
+            onValue = { t -> setList { joinApps(t, splitApps(it).second) } },
+        )
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // The way to add on top, by the title, so a long list never pushes it out of reach.
+        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Приложения", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.weight(1f))
+            if (!locked) SenButton(
                 "Добавить приложение",
-                { picking = { pkg -> setList { list -> splitApps(list).let { (t, a) -> if (pkg in a) list else joinApps(t, a + pkg) } } } },
+                { pickApps(apps) { chosen -> setList { list -> joinApps(splitApps(list).first, chosen) } } },
                 variant = BtnVariant.Text, icon = SenIcon.Plus,
             )
         }
-        Column {
-            Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
-            Choice(shown.`final` == Final.PROXY, "Через VPN", { edit { it.copy(`final` = Final.PROXY) } })
-            Choice(shown.`final` == Final.DIRECT, "Напрямую", { edit { it.copy(`final` = Final.DIRECT) } })
-        }
-
-        RoutingHints(strictPrivateDns, inert != null, plan.warnings)
-        // «Как писать правила» is in «Продвинутые», with the rules it explains.
+        // A few at first, the rest on demand: each tab its own.
+        var all by rememberSaveable(action) { mutableStateOf(false) }
+        (if (all) apps else apps.take(APPS_SHOWN)).forEach { pkg -> AppRow(pkg, { setList { list -> splitApps(list).let { (t, a) -> joinApps(t, a - pkg) } } }, locked) }
+        if (apps.size > APPS_SHOWN) SenButton(
+            if (all) "Свернуть" else "Показать все (${apps.size})", { all = !all },
+            variant = BtnVariant.Text, trailingIcon = if (all) SenIcon.Up else SenIcon.Down,
+        )
     }
-
-    picking?.let { add -> AppPickerDialog(onPick = { pkg -> add(pkg); picking = null }, onClose = { picking = null }) }
+    if (shown.block.isNotBlank()) TextArea(
+        label = "Блокировать", value = shown.block, errors = remember(shown.block) { parseRoutingText(shown.block, RouteAction.BLOCK).errors }, locked = locked,
+        placeholder = "", onValue = { t -> edit { it.copy(block = t) } },
+    )
+    Column {
+        Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
+        Choice(shown.`final` == Final.PROXY, "Через VPN", { edit { it.copy(`final` = Final.PROXY) } }, enabled = !locked)
+        Choice(shown.`final` == Final.DIRECT, "Напрямую", { edit { it.copy(`final` = Final.DIRECT) } }, enabled = !locked)
+    }
 }
 
 /** A chosen application: its name and package (or that it is not installed), and a way to take it off. */
 @Composable
-private fun AppRow(pkg: String, onRemove: () -> Unit) {
+private fun AppRow(pkg: String, onRemove: () -> Unit, locked: Boolean) {
     val pm = LocalContext.current.packageManager
     val label = remember(pkg) { runCatching { pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0)).toString() }.getOrNull() }
     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +206,7 @@ private fun AppRow(pkg: String, onRemove: () -> Unit) {
             if (label != null) Text(pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono, maxLines = 1)
             else Text("не установлено", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
         }
-        SenIconButton(SenIcon.Trash, "Убрать", onRemove, danger = true)
+        if (!locked) SenIconButton(SenIcon.Trash, "Убрать", onRemove, danger = true)
     }
 }
 
@@ -185,68 +226,12 @@ internal fun splitApps(text: String): Pair<String, List<String>> {
 internal fun joinApps(sites: String, apps: List<String>): String =
     (listOf(sites).filter { it.isNotEmpty() } + apps.map { "processName:$it" }).joinToString("\n")
 
-@Composable
-private fun Simple(value: RoutingSettings, errors: List<LineIssue>, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, pickApp: (((String) -> Unit)) -> Unit) {
-    val kind = value.simple.kind
-    Column {
-        Choice(kind == SimpleKind.EXCEPT, "Все сайты через VPN, кроме этих", { onChange { it.copy(simple = it.simple.copy(kind = SimpleKind.EXCEPT)) } })
-        Choice(kind == SimpleKind.ONLY, "Через VPN только эти сайты", { onChange { it.copy(simple = it.simple.copy(kind = SimpleKind.ONLY)) } })
-        Choice(kind == SimpleKind.BLOCK, "Заблокировать эти сайты", { onChange { it.copy(simple = it.simple.copy(kind = SimpleKind.BLOCK)) } })
-    }
-    TextArea(
-        label = "Сайты, по одному в строке", value = value.simple.sites, errors = errors,
-        placeholder = "example.com\nvideo.example.org", onValue = { t -> onChange { it.copy(simple = it.simple.copy(sites = t)) } },
-    )
-    if (kind != SimpleKind.BLOCK) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(if (kind == SimpleKind.ONLY) "Приложения через VPN" else "Приложения напрямую", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
-            value.simple.apps.forEach { pkg -> AppRow(pkg) { onChange { s -> s.copy(simple = s.simple.copy(apps = s.simple.apps - pkg)) } } }
-            SenButton(
-                "Добавить приложение",
-                { pickApp { pkg -> onChange { s -> if (pkg in s.simple.apps || s.simple.apps.size >= MAX_SIMPLE_APPS) s else s.copy(simple = s.simple.copy(apps = s.simple.apps + pkg)) } } },
-                variant = BtnVariant.Text, icon = SenIcon.Plus,
-            )
-        }
-    }
-}
-
-@Composable
-private fun Lists(
-    value: RoutingSettings,
-    errors: Map<RouteAction, List<LineIssue>>,
-    onChange: ((RoutingSettings) -> RoutingSettings) -> Unit,
-    pickApp: (((String) -> Unit)) -> Unit,
-) {
-    Column {
-        Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
-        Choice(value.`final` == Final.PROXY, "Через VPN", { onChange { it.copy(`final` = Final.PROXY) } })
-        Choice(value.`final` == Final.DIRECT, "Напрямую", { onChange { it.copy(`final` = Final.DIRECT) } })
-    }
-    ACTIONS.forEachIndexed { i, action ->
-        TextArea(
-            label = ACTION_LABELS[i], value = value.list(action), errors = errors[action].orEmpty(),
-            placeholder = "suffix:example.com\nip:203.0.113.0/24\nprocessName:org.telegram.messenger",
-            onValue = { t ->
-                onChange {
-                    when (action) {
-                        RouteAction.PROXY -> it.copy(proxy = t)
-                        RouteAction.DIRECT -> it.copy(direct = t)
-                        RouteAction.BLOCK -> it.copy(block = t)
-                    }
-                }
-            },
-            onApp = { pickApp { pkg -> onChange { s -> s.withLine(action, "processName:$pkg") } } },
-        )
-    }
-}
-
-private fun RoutingSettings.withLine(action: RouteAction, line: String): RoutingSettings {
-    fun add(text: String) = if (text.isBlank()) line else text.trimEnd('\n', ' ') + "\n" + line
-    return when (action) {
-        RouteAction.PROXY -> copy(proxy = add(proxy))
-        RouteAction.DIRECT -> copy(direct = add(direct))
-        RouteAction.BLOCK -> copy(block = add(block))
-    }
+/** A rule's lines with exactly these applications: the lines of the others dropped, the new ones added at the end, the rest where they were. */
+internal fun withApps(text: String, apps: List<String>): String {
+    fun app(line: String) = PROCESS_LINE.matchEntire(line)?.groupValues?.get(1)
+    val lines = text.split('\n').filter { line -> app(line)?.let { it in apps } ?: true }
+    val have = lines.mapNotNull(::app).toSet()
+    return (listOf(lines.joinToString("\n").trimEnd('\n', ' ')).filter { it.isNotEmpty() } + apps.filter { it !in have }.map { "processName:$it" }).joinToString("\n")
 }
 
 @Composable
@@ -254,39 +239,43 @@ private fun Rules(
     value: RoutingSettings,
     errors: List<List<LineIssue>>,
     onChange: ((RoutingSettings) -> RoutingSettings) -> Unit,
-    pickApp: (((String) -> Unit)) -> Unit,
+    locked: Boolean,
+    pickApps: (List<String>, (List<String>) -> Unit) -> Unit,
 ) {
     Column {
         Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
-        Choice(value.`final` == Final.PROXY, "Через VPN", { onChange { it.copy(`final` = Final.PROXY) } })
-        Choice(value.`final` == Final.DIRECT, "Напрямую", { onChange { it.copy(`final` = Final.DIRECT) } })
+        Choice(value.`final` == Final.PROXY, "Через VPN", { onChange { it.copy(`final` = Final.PROXY) } }, enabled = !locked)
+        Choice(value.`final` == Final.DIRECT, "Напрямую", { onChange { it.copy(`final` = Final.DIRECT) } }, enabled = !locked)
     }
     SenTextField(
         value.name, { t -> onChange { it.copy(name = t.take(MAX_ROUTING_NAME)) } },
-        Modifier.fillMaxWidth(), label = "Название набора",
+        Modifier.fillMaxWidth(), label = "Название набора", readOnly = locked,
     )
+    Text("Правила проверяются сверху вниз: первое подходящее решает.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 4.dp))
     fun edit(i: Int, change: (AdvancedRule) -> AdvancedRule) = onChange { s -> s.copy(rules = s.rules.mapIndexed { j, r -> if (j == i) change(r) else r }) }
     value.rules.forEachIndexed { i, rule ->
         Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    SenTextField(rule.name, { t -> edit(i) { it.copy(name = t.take(MAX_ROUTING_NAME)) } }, Modifier.weight(1f), placeholder = "Название правила")
-                    SenIconButton(SenIcon.Up, "Выше", { onChange { s -> s.copy(rules = s.rules.swap(i, i - 1)) } }, enabled = i > 0)
-                    SenIconButton(SenIcon.Down, "Ниже", { onChange { s -> s.copy(rules = s.rules.swap(i, i + 1)) } }, enabled = i < value.rules.lastIndex)
-                    SenIconButton(SenIcon.Trash, "Удалить правило", { onChange { s -> s.copy(rules = s.rules.filterIndexed { j, _ -> j != i }) } }, danger = true)
+                    SenTextField(rule.name, { t -> edit(i) { it.copy(name = t.take(MAX_ROUTING_NAME)) } }, Modifier.weight(1f), placeholder = "Название правила", readOnly = locked)
+                    if (!locked) {
+                        SenIconButton(SenIcon.Up, "Выше", { onChange { s -> s.copy(rules = s.rules.swap(i, i - 1)) } }, enabled = i > 0)
+                        SenIconButton(SenIcon.Down, "Ниже", { onChange { s -> s.copy(rules = s.rules.swap(i, i + 1)) } }, enabled = i < value.rules.lastIndex)
+                        SenIconButton(SenIcon.Trash, "Удалить правило", { onChange { s -> s.copy(rules = s.rules.filterIndexed { j, _ -> j != i }) } }, danger = true)
+                    }
                 }
-                SwitchRow(rule.enabled, "Правило включено", { v -> edit(i) { it.copy(enabled = v) } })
-                Segmented(ACTION_LABELS, ACTIONS.indexOf(rule.action), onSelect = { k -> edit(i) { it.copy(action = ACTIONS[k]) } })
+                SwitchRow(rule.enabled, "Правило включено", { v -> edit(i) { it.copy(enabled = v) } }, enabled = !locked)
+                Segmented(ACTION_LABELS, ACTIONS.indexOf(rule.action), onSelect = { k -> edit(i) { it.copy(action = ACTIONS[k]) } }, enabled = !locked)
                 TextArea(
-                    label = null, value = rule.lines, errors = errors.getOrNull(i).orEmpty(),
-                    placeholder = "suffix:example.com\nprocessName:org.telegram.messenger",
+                    label = null, value = rule.lines, errors = errors.getOrNull(i).orEmpty(), locked = locked,
+                    placeholder = "suffix:example.com\nip:203.0.113.0/24\nprocessName:org.telegram.messenger",
                     onValue = { t -> edit(i) { it.copy(lines = t) } },
-                    onApp = { pickApp { pkg -> edit(i) { r -> r.copy(lines = if (r.lines.isBlank()) "processName:$pkg" else r.lines.trimEnd('\n', ' ') + "\nprocessName:$pkg") } } },
+                    onApp = { pickApps(splitApps(rule.lines).second) { chosen -> edit(i) { r -> r.copy(lines = withApps(r.lines, chosen)) } } },
                 )
             }
         }
     }
-    SenButton(
+    if (!locked) SenButton(
         "Добавить правило",
         { onChange { s -> s.copy(rules = s.rules + AdvancedRule("Правило ${s.rules.size + 1}", RouteAction.PROXY, "")) } },
         variant = BtnVariant.Tonal, icon = SenIcon.Plus, enabled = value.rules.size < MAX_ADVANCED_RULES,
@@ -300,19 +289,19 @@ private fun <T> List<T>.swap(a: Int, b: Int): List<T> {
 
 /** A list of lines: typed text is kept locally so the cursor never jumps, and saved on every change. */
 @Composable
-private fun TextArea(label: String?, value: String, errors: List<LineIssue>, placeholder: String, onValue: (String) -> Unit, onApp: (() -> Unit)? = null) {
+private fun TextArea(label: String?, value: String, errors: List<LineIssue>, locked: Boolean, placeholder: String, onValue: (String) -> Unit, onApp: (() -> Unit)? = null) {
     var text by remember { mutableStateOf(value) }
     LaunchedEffect(value) { if (value != text) text = value } // changed from elsewhere: an app was added
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SenTextField(
             text, { t -> val cut = t.take(MAX_ROUTING_TEXT); text = cut; onValue(cut) }, Modifier.fillMaxWidth(),
-            label = label, placeholder = placeholder, mono = true, multiline = true, error = errors.isNotEmpty(),
+            label = label, placeholder = placeholder, mono = true, multiline = true, error = errors.isNotEmpty(), readOnly = locked,
         )
         errors.take(5).forEach {
             Text("строка ${it.line}: ${it.message}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp))
         }
         if (errors.size > 5) Text("и ещё ${errors.size - 5}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 4.dp))
-        if (onApp != null) SenButton("Добавить приложение", onApp, variant = BtnVariant.Text, icon = SenIcon.Plus)
+        if (onApp != null && !locked) SenButton("Добавить приложение", onApp, variant = BtnVariant.Text, icon = SenIcon.Plus)
     }
 }
 
@@ -323,12 +312,16 @@ private fun Hint(text: String, warn: Boolean = false) {
 
 private data class InstalledApp(val label: String, val pkg: String)
 
-/** The launchable applications, searchable; picking one adds a `processName:` line for it. */
+/**
+ * The launchable applications, searchable, with a box each: several can be chosen at once. Those [chosen] already come ticked, and
+ * «Готово» gives the choice back (an application no longer installed stays in it).
+ */
 @Composable
-private fun AppPickerDialog(onPick: (String) -> Unit, onClose: () -> Unit) {
+private fun AppPickerDialog(chosen: List<String>, onDone: (List<String>) -> Unit, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
     var query by remember { mutableStateOf("") }
+    val picked = remember { chosen.toMutableStateList() }
     LaunchedEffect(Unit) {
         apps = withContext(Dispatchers.Default) {
             val pm = ctx.packageManager
@@ -343,9 +336,12 @@ private fun AppPickerDialog(onPick: (String) -> Unit, onClose: () -> Unit) {
     }
     val shown = apps?.filter { query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true) }
     SenDialog(
-        title = "Приложение",
+        title = "Приложения",
         onClose = onClose,
-        actions = { SenButton("Отмена", onClose, variant = BtnVariant.Tonal) },
+        actions = {
+            SenButton("Отмена", onClose, variant = BtnVariant.Tonal)
+            SenButton("Готово", { onDone(picked.toList()) })
+        },
     ) {
         SenTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Поиск")
         when {
@@ -353,9 +349,19 @@ private fun AppPickerDialog(onPick: (String) -> Unit, onClose: () -> Unit) {
             shown.isEmpty() -> Text("Ничего не найдено", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
             else -> LazyColumn(Modifier.fillMaxWidth().height(360.dp)) {
                 items(shown, key = { it.pkg }) { app ->
-                    Column(Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable { onPick(app.pkg) }.padding(horizontal = 4.dp, vertical = 8.dp)) {
-                        Text(app.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                        Text(app.pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono, maxLines = 1)
+                    val on = app.pkg in picked
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                            .toggleable(on, role = Role.Checkbox) { if (it) picked += app.pkg else picked -= app.pkg }
+                            .padding(horizontal = 4.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(on, onCheckedChange = null)
+                        Column(Modifier.weight(1f)) {
+                            Text(app.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                            Text(app.pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono, maxLines = 1)
+                        }
                     }
                 }
             }
@@ -363,13 +369,12 @@ private fun AppPickerDialog(onPick: (String) -> Unit, onClose: () -> Unit) {
     }
 }
 
-/** Under both editors: what may keep the rules from working, then the browser's own DNS, which always may. */
+/** Under both editors: what may keep the rules from working. */
 @Composable
 private fun RoutingHints(strictPrivateDns: Boolean, inert: Boolean, warnings: List<String>) {
     if (strictPrivateDns) Hint("Частный DNS телефона включён с именем сервера: система спрашивает адреса сайтов в обход нашего DNS, и правила по сайтам могут не сработать. Выберите «Автоматически» в настройках «Частный DNS».", warn = true)
     if (inert) Hint("Правила ничего не меняют: все они ведут туда же, куда «Всё остальное».", warn = true)
     warnings.forEach { Hint(it, warn = true) }
-    Hint("Браузер с собственным защищённым DNS (DoH) обходит правила по сайтам: отключите «Безопасный DNS» в его настройках.")
 }
 
 @Composable

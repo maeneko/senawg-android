@@ -71,12 +71,12 @@ fun SettingsGroup(title: String, hint: String? = null, content: @Composable () -
 
 /** One radio row: the label, and under it a muted line saying what it looks like. */
 @Composable
-fun Choice(selected: Boolean, label: String, onSelect: () -> Unit, hint: String? = null, mono: Boolean = false) {
+fun Choice(selected: Boolean, label: String, onSelect: () -> Unit, hint: String? = null, mono: Boolean = false, enabled: Boolean = true) {
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).selectable(selected, role = Role.RadioButton, onClick = onSelect).padding(horizontal = 12.dp, vertical = 10.dp),
+        Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(MaterialTheme.shapes.small).selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).padding(horizontal = 12.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        RadioButton(selected, onClick = null, modifier = Modifier.padding(end = 14.dp).size(20.dp))
+        RadioButton(selected, onClick = null, modifier = Modifier.padding(end = 14.dp).size(20.dp), enabled = enabled)
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.bodyMedium)
             if (hint != null) Text(hint, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = if (mono) Mono else null)
@@ -141,7 +141,7 @@ fun SwitchRow(checked: Boolean, label: String, onChange: (Boolean) -> Unit, hint
 
 /** The desktop's pill-shaped segmented switch (a few labels, one chosen). */
 @Composable
-fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, scrollable: Boolean = false, fill: Boolean = true) {
+fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, scrollable: Boolean = false, fill: Boolean = true, enabled: Boolean = true) {
     androidx.compose.material3.Surface(if (fill) modifier.fillMaxWidth() else modifier, shape = org.maeneko.senawg.ui.theme.PillShape, color = MaterialTheme.colorScheme.surfaceContainer) {
         // Many or long labels keep their own width and the row scrolls, as the desktop's tab bar does; a few share the width.
         val row = if (scrollable) Modifier.padding(3.dp).horizontalScroll(androidx.compose.foundation.rememberScrollState()) else Modifier.padding(3.dp)
@@ -149,7 +149,7 @@ fun Segmented(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modi
             labels.forEachIndexed { i, label ->
                 val on = i == selected
                 androidx.compose.material3.Surface(
-                    (if (scrollable || !fill) Modifier else Modifier.weight(1f)).heightIn(min = 32.dp).selectable(on, role = Role.Tab) { onSelect(i) },
+                    (if (scrollable || !fill) Modifier else Modifier.weight(1f)).heightIn(min = 32.dp).selectable(on, enabled = enabled, role = Role.Tab) { onSelect(i) },
                     shape = org.maeneko.senawg.ui.theme.PillShape,
                     color = if (on) MaterialTheme.sen.surfaceBright else androidx.compose.ui.graphics.Color.Transparent,
                     contentColor = if (on) MaterialTheme.colorScheme.onSurface else MaterialTheme.sen.navText,

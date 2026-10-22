@@ -354,11 +354,11 @@ fun parseRouting(settings: RoutingSettings): ParsedRouting {
     return ParsedRouting(final, rules, siteErrors, errors, ruleErrors)
 }
 
+private val LIST_NAMES = mapOf(RouteAction.PROXY to "Через VPN", RouteAction.DIRECT to "Напрямую", RouteAction.BLOCK to "Блокировать")
+
 /** The `rules` view starts from the three lists, one rule each, so switching over loses nothing. */
-fun rulesFromLists(settings: RoutingSettings): List<AdvancedRule> {
-    val names = mapOf(RouteAction.PROXY to "Через VPN", RouteAction.DIRECT to "Напрямую", RouteAction.BLOCK to "Блокировать")
-    return LISTS.filter { settings.list(it).isNotBlank() }.map { AdvancedRule(names.getValue(it), it, settings.list(it), true) }
-}
+fun rulesFromLists(settings: RoutingSettings): List<AdvancedRule> =
+    LISTS.filter { settings.list(it).isNotBlank() }.map { AdvancedRule(LIST_NAMES.getValue(it), it, settings.list(it), true) }
 
 /**
  * The first time «Продвинутый» is opened, the sites of «Простой» become `suffix:` lines in the list their kind names (and
@@ -377,6 +377,27 @@ fun listsFromSimple(settings: RoutingSettings): RoutingSettings? {
         direct = if (action == RouteAction.DIRECT) text else "",
         block = if (action == RouteAction.BLOCK) text else "",
     )
+}
+
+/** The three lists as rules, all three (an empty one is a place to type), in the order the lists are matched. */
+private fun listRules(settings: RoutingSettings): List<AdvancedRule> =
+    LISTS.map { AdvancedRule(LIST_NAMES.getValue(it), it, settings.list(it), true) }
+
+/**
+ * The settings as the two lists, «Через VPN» and «В обход VPN» (and «Блокировать», when it has lines), are in force: «Простой» turned into
+ * the lists it stands for, which is what the engine does with it anyway. The rules of «Продвинутый» are kept.
+ */
+fun asLists(settings: RoutingSettings): RoutingSettings =
+    (if (settings.mode == RoutingMode.SIMPLE) listsFromSimple(settings) ?: settings else settings).copy(mode = RoutingMode.LISTS)
+
+/**
+ * The settings with «Продвинутый» in force: rules in order. Rules already set are kept; with none, the lists become the first three
+ * rules, with the same answers, so nothing has to be typed again. The lists are kept; «Всё остальное» is the same for both.
+ */
+fun asAdvanced(settings: RoutingSettings): RoutingSettings {
+    if (settings.mode == RoutingMode.RULES) return settings
+    val lists = asLists(settings)
+    return lists.copy(mode = RoutingMode.RULES, rules = settings.rules.ifEmpty { listRules(lists) })
 }
 
 /** What this platform can do with a rule; the rest is shown as a warning and not applied. */
@@ -450,6 +471,29 @@ fun routingSummary(settings: RoutingSettings, caps: RoutingCapabilities = NO_CAP
         return RoutingSummary("$what ${plural(n, "сайт", "сайта", "сайтов")}" + if (apps > 0) ", ${plural(apps, "приложение", "приложения", "приложений")}" else "", true)
     }
     return RoutingSummary("${settings.name} · ${plural(config.rules.size, "правило", "правила", "правил")}", true)
+}
+
+/**
+ * The chip's text on Android, where the lists are the main editor: what goes where, «Через VPN: 2 сайта, 8 приложений», rather than the
+ * desktop's «Default · 10 правил». Rules in order keep the desktop's text, as does anything that changes nothing.
+ */
+fun routingChip(settings: RoutingSettings, caps: RoutingCapabilities = NO_CAPABILITIES): RoutingSummary {
+    val desktop = routingSummary(settings, caps)
+    if (settings.mode == RoutingMode.RULES || !desktop.on) return desktop
+    val config = resolveRouting(asLists(settings), caps) ?: return desktop
+    if (inertRouting(config) != null) return desktop
+    val parts = listOf(RouteAction.PROXY to "Через VPN", RouteAction.DIRECT to "В обход VPN", RouteAction.BLOCK to "Блок").mapNotNull { (action, label) ->
+        val rules = config.rules.filter { it.action == action }
+        val apps = rules.count { it.kind == RuleKind.PROCESS_NAME }
+        if (rules.isEmpty()) null else Triple(label, rules.size - apps, apps)
+    }
+    val text = parts.singleOrNull()?.let { (label, sites, apps) ->
+        "$label: " + listOfNotNull(
+            sites.takeIf { it > 0 }?.let { plural(it, "сайт", "сайта", "сайтов") },
+            apps.takeIf { it > 0 }?.let { plural(it, "приложение", "приложения", "приложений") },
+        ).joinToString(", ")
+    } ?: parts.joinToString(" · ") { (label, sites, apps) -> "$label: ${sites + apps}" }
+    return RoutingSummary(text, true)
 }
 
 private fun plural(n: Int, one: String, few: String, many: String): String {

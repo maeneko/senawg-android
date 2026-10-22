@@ -31,4 +31,11 @@ class RoutingAppsTest {
     @Test fun anApplicationIsListedOnce() {
         assertEquals(listOf("x.y"), splitApps("processName:x.y\nPROCESSNAME: x.y").second)
     }
+
+    @Test fun aRuleGetsExactlyTheChosenApplications() {
+        val text = "suffix:a.com\nprocessName:x.y\n# note\nprocessName:old.app"
+        assertEquals("suffix:a.com\nprocessName:x.y\n# note\nprocessName:new.app", withApps(text, listOf("x.y", "new.app")))
+        assertEquals("processName:x.y", withApps("", listOf("x.y")))
+        assertEquals("suffix:a.com", withApps("suffix:a.com\nprocessName:x.y\n", emptyList()))
+    }
 }

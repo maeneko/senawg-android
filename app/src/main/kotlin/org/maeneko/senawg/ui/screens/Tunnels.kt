@@ -65,6 +65,7 @@ import org.maeneko.senawg.core.format.formatBytes
 import org.maeneko.senawg.core.format.formatUptime
 import org.maeneko.senawg.core.ma7.AppNotice
 import org.maeneko.senawg.core.ma7.AppView
+import org.maeneko.senawg.core.routing.RoutingMode
 import org.maeneko.senawg.core.routing.RoutingSettings
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
@@ -75,7 +76,6 @@ import org.maeneko.senawg.core.tunnel.TunnelState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
 import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.PingModel
-import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.EmphasizedAccelerate
 import org.maeneko.senawg.ui.components.EmphasizedDecelerate
 import org.maeneko.senawg.ui.components.Notice
@@ -83,8 +83,6 @@ import org.maeneko.senawg.ui.components.NoticeList
 import org.maeneko.senawg.ui.components.PowerRing
 import org.maeneko.senawg.ui.components.RingState
 import org.maeneko.senawg.ui.components.RoutingEditor
-import org.maeneko.senawg.ui.components.RoutingTabs
-import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenIcon
 import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SenIconImage
@@ -92,7 +90,6 @@ import org.maeneko.senawg.ui.components.ServerBar
 import org.maeneko.senawg.ui.components.ServerSubline
 import org.maeneko.senawg.ui.components.UpdatePill
 import org.maeneko.senawg.ui.components.UsageLine
-import org.maeneko.senawg.ui.components.fitsRoutingTabs
 import org.maeneko.senawg.ui.components.rememberPageScroll
 import org.maeneko.senawg.ui.theme.PillShape
 import org.maeneko.senawg.ui.theme.sen
@@ -223,12 +220,12 @@ private fun listItems(tunnels: List<Tunnel>): List<ListItem> {
 }
 
 /**
- * «Маршрутизация» from the chip under the ring: two tabs, «Через VPN» and «Напрямую», and the full editor a tap away. Takes effect from
- * the next connection (the main screen then offers to reconnect).
+ * «Маршрутизация» from the chip under the ring: «Простой» and «Продвинутый», one switch. While the VPN is on it is only shown: a change
+ * would need a new connection, so it waits for the VPN to be off.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, strictPrivateDns: Boolean, onDismiss: () -> Unit) {
+fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, strictPrivateDns: Boolean, locked: Boolean, onDismiss: () -> Unit) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -237,21 +234,30 @@ fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> Routing
     ) {
         // The keyboard comes up under the fields: the sheet scrolls above it.
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Маршрутизация", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(horizontal = 12.dp))
+            var advancedOpen by rememberSaveable { mutableStateOf(value.mode == RoutingMode.RULES) }
+            Row(Modifier.padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Маршрутизация", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                // Back from «Продвинутые» to the lists: a square button, as the checklist rows have.
+                androidx.compose.animation.AnimatedVisibility(
+                    advancedOpen,
+                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.8f),
+                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.8f),
+                ) { Surface(
+                    onClick = { advancedOpen = false },
+                    modifier = Modifier.size(40.dp).semantics { contentDescription = "Назад" },
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Box(contentAlignment = Alignment.Center) { SenIconImage(SenIcon.Back, size = 20.dp) }
+                } }
+            }
             Text(
-                "Какие сайты и приложения идут через VPN, а какие напрямую. Действует со следующего подключения.",
+                "Какие сайты и приложения идут через VPN, а какие напрямую.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             )
-            // The two tabs; block lists and rules in order live in the full editor, which opens by itself when they are in use.
-            var full by rememberSaveable { mutableStateOf(!fitsRoutingTabs(value)) }
-            if (full) RoutingEditor(value, onChange, strictPrivateDns) else RoutingTabs(value, onChange, strictPrivateDns)
-            // Back to the tabs only while they can show what is set.
-            // At the very bottom, across the sheet: block lists and rules in order are there.
-            if (!full || fitsRoutingTabs(value)) SenButton(
-                if (full) "Через VPN и напрямую" else "Продвинутые",
-                { full = !full }, Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), variant = BtnVariant.Tonal,
-                icon = if (full) SenIcon.Back else null, trailingIcon = if (full) null else SenIcon.Forward,
-            )
+            if (locked) Notice("Чтобы изменить маршрутизацию, отключите VPN", modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+            RoutingEditor(value, onChange, strictPrivateDns, locked, advancedOpen, { advancedOpen = it })
         }
     }
 }
