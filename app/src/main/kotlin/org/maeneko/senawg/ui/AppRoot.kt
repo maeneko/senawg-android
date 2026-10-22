@@ -10,11 +10,17 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.layout.Box
@@ -69,7 +75,9 @@ import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.hasAccessToken
 import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.components.ErrorText
+import org.maeneko.senawg.ui.components.LocalLogoScope
 import org.maeneko.senawg.ui.components.copyToClipboard
+import org.maeneko.senawg.ui.components.sharedLogo
 import org.maeneko.senawg.ui.screens.ProfileScreen
 import org.maeneko.senawg.ui.screens.ReportDialog
 import org.maeneko.senawg.ui.components.BAR_MS
@@ -185,167 +193,181 @@ fun AppRoot(vm: AppViewModel) {
 
     val pageScrolled = remember { mutableStateOf(false) }
     SenTheme(settings.theme, settings.dynamicColor) {
-        if (app.tunnels.isEmpty() || welcomeHold) {
-            WelcomeScreen(
-                intro = !settings.welcomed, version = appVersion(ctx), onWelcomed = { vm.update { it.copy(welcomed = true) } },
-                onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it },
-            )
-            return@SenTheme
-        }
-        val current = vm.current(app, settings)
-        // A report goes from an account that has the access token.
-        val reportLogins = accounts.filter(::hasAccessToken)
-        BackHandler(enabled = view != View.Tunnels) { view = View.Tunnels }
+        val welcome = app.tunnels.isEmpty() || welcomeHold
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalLogoScope provides this) {
+                // The first key in: the greeting lets go, the logo flies to the header's corner, and the application comes in around it.
+                AnimatedContent(
+                    welcome,
+                    // Both screens are half see-through while they cross: the window's light background must not show between them.
+                    Modifier.background(MaterialTheme.colorScheme.surface),
+                    transitionSpec = { fadeIn(tween(APP_IN_MS, APP_IN_DELAY_MS)) togetherWith fadeOut(tween(WELCOME_OUT_MS)) using null },
+                    label = "app",
+                ) { welcomeShown ->
+                    if (welcomeShown) {
+                        WelcomeScreen(
+                            intro = !settings.welcomed, here = welcome, version = appVersion(ctx), onWelcomed = { vm.update { it.copy(welcomed = true) } },
+                            onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it },
+                        )
+                        return@AnimatedContent
+                    }
+                val current = vm.current(app, settings)
+                // A report goes from an account that has the access token.
+                val reportLogins = accounts.filter(::hasAccessToken)
+                BackHandler(enabled = view != View.Tunnels) { view = View.Tunnels }
 
-        Scaffold(
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0), // the header takes the status bar itself, so the sheet's dimming can cover it
-            bottomBar = {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                    val colors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                        unselectedIconColor = MaterialTheme.sen.navText, unselectedTextColor = MaterialTheme.sen.navText,
-                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                    )
-                    @Composable fun label(text: String, on: Boolean) =
-                        Text(text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal))
-                    NavigationBarItem(view == View.Tunnels, { view = View.Tunnels }, { SenIconImage(SenIcon.Tunnel, size = 24.dp) }, label = { label("Туннели", view == View.Tunnels) }, colors = colors)
-                    if (keys.subscriptions.isNotEmpty()) {
-                        NavigationBarItem(view == View.Key, { view = View.Key }, { SenIconImage(SenIcon.Key, size = 24.dp) }, label = { label("Ключ", view == View.Key) }, colors = colors)
-                    }
-                    if (accounts.isNotEmpty()) {
-                        NavigationBarItem(view == View.Profile, { view = View.Profile }, { SenIconImage(SenIcon.User, size = 24.dp) }, label = { label("Профиль", view == View.Profile) }, colors = colors)
-                    }
-                    NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { label("Настройки", view == View.Settings) }, colors = colors)
-                }
-            },
-            snackbarHost = { SnackbarHost(snackbar) },
-        ) { padding ->
-            androidx.compose.runtime.CompositionLocalProvider(LocalPageScrolled provides pageScrolled) {
-            Column(Modifier.padding(padding).fillMaxSize()) {
-                // One header for every section, so its title can roll from one to the next as the desktop's does.
-                // In «Настройки» the hairline goes under the tabs, which are that page's own (so they come and go with it, and no page jumps when they do).
-                PageTop(line = view != View.Settings) { TopBar(view, appVersion(ctx), onAdd = { adding = true }) }
-                // The page changes in the same beat as the title above it (one goes out, the next comes in), so the two never
-                // disagree on screen: a title of one section over the page of another.
-                androidx.compose.animation.AnimatedContent(
-                    view, Modifier.weight(1f).fillMaxWidth(),
-                    transitionSpec = {
-                        androidx.compose.animation.fadeIn(tween(PAGE_IN_MS, PAGE_OUT_MS, EmphasizedDecelerate)) togetherWith
-                            androidx.compose.animation.fadeOut(tween(PAGE_OUT_MS, easing = EmphasizedAccelerate)) using
-                            SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
+                Scaffold(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    contentWindowInsets = WindowInsets(0, 0, 0, 0), // the header takes the status bar itself, so the sheet's dimming can cover it
+                    bottomBar = {
+                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+                            val colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface,
+                                unselectedIconColor = MaterialTheme.sen.navText, unselectedTextColor = MaterialTheme.sen.navText,
+                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                            )
+                            @Composable fun label(text: String, on: Boolean) =
+                                Text(text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal))
+                            NavigationBarItem(view == View.Tunnels, { view = View.Tunnels }, { SenIconImage(SenIcon.Tunnel, size = 24.dp) }, label = { label("Туннели", view == View.Tunnels) }, colors = colors)
+                            if (keys.subscriptions.isNotEmpty()) {
+                                NavigationBarItem(view == View.Key, { view = View.Key }, { SenIconImage(SenIcon.Key, size = 24.dp) }, label = { label("Ключ", view == View.Key) }, colors = colors)
+                            }
+                            if (accounts.isNotEmpty()) {
+                                NavigationBarItem(view == View.Profile, { view = View.Profile }, { SenIconImage(SenIcon.User, size = 24.dp) }, label = { label("Профиль", view == View.Profile) }, colors = colors)
+                            }
+                            NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { label("Настройки", view == View.Settings) }, colors = colors)
+                        }
                     },
-                    label = "page",
-                ) { shown -> Column(Modifier.fillMaxSize()) {
-                when (shown) {
-                    View.Tunnels -> if (current != null) TunnelsScreen(
-                        tunnel = current, app = app, settings = settings, ping = ping, nowMs = nowMs, listOpen = listOpen,
-                        onPower = { if (app.activeId == current.id) vm.disconnect() else requestConnect(current.id) },
-                        onOpenList = { listOpen = true },
-                        onPing = vm::checkPing,
-                        notices = notices, onDismissNotice = vm::dismissNotice,
-                        onOpenView = { target ->
-                            when (target) {
-                                AppView.PROFILE -> if (accounts.isNotEmpty()) view = View.Profile
-                                AppView.KEY -> if (keys.subscriptions.isNotEmpty()) view = View.Key
-                                AppView.SETTINGS -> { tab = SettingsTab.App; view = View.Settings }
+                    snackbarHost = { SnackbarHost(snackbar) },
+                ) { padding ->
+                    androidx.compose.runtime.CompositionLocalProvider(LocalPageScrolled provides pageScrolled) {
+                    Column(Modifier.padding(padding).fillMaxSize()) {
+                        // One header for every section, so its title can roll from one to the next as the desktop's does.
+                        // In «Настройки» the hairline goes under the tabs, which are that page's own (so they come and go with it, and no page jumps when they do).
+                        PageTop(line = view != View.Settings) { TopBar(view, appVersion(ctx), logoHere = !welcome, onAdd = { adding = true }) }
+                        // The page changes in the same beat as the title above it (one goes out, the next comes in), so the two never
+                        // disagree on screen: a title of one section over the page of another.
+                        androidx.compose.animation.AnimatedContent(
+                            view, Modifier.weight(1f).fillMaxWidth(),
+                            transitionSpec = {
+                                androidx.compose.animation.fadeIn(tween(PAGE_IN_MS, PAGE_OUT_MS, EmphasizedDecelerate)) togetherWith
+                                    androidx.compose.animation.fadeOut(tween(PAGE_OUT_MS, easing = EmphasizedAccelerate)) using
+                                    SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
+                            },
+                            label = "page",
+                        ) { shown -> Column(Modifier.fillMaxSize()) {
+                        when (shown) {
+                            View.Tunnels -> if (current != null) TunnelsScreen(
+                                tunnel = current, app = app, settings = settings, ping = ping, nowMs = nowMs, listOpen = listOpen,
+                                onPower = { if (app.activeId == current.id) vm.disconnect() else requestConnect(current.id) },
+                                onOpenList = { listOpen = true },
+                                onPing = vm::checkPing,
+                                notices = notices, onDismissNotice = vm::dismissNotice,
+                                onOpenView = { target ->
+                                    when (target) {
+                                        AppView.PROFILE -> if (accounts.isNotEmpty()) view = View.Profile
+                                        AppView.KEY -> if (keys.subscriptions.isNotEmpty()) view = View.Key
+                                        AppView.SETTINGS -> { tab = SettingsTab.App; view = View.Settings }
+                                    }
+                                },
+                                routing = routingChip(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingChip(settings.routing, ANDROID_CAPABILITIES).on,
+                                onOpenRouting = { routingOpen = true },
+                                routingStale = routingStale, onReconnect = vm::reconnect,
+                                update = updateState,
+                                onUpdate = {
+                                    when (updateState) {
+                                        is UpdateState.Ready -> vm.installUpdate()
+                                        is UpdateState.Available, is UpdateState.Paused -> vm.downloadUpdate()
+                                        else -> { tab = SettingsTab.App; view = View.Settings }
+                                    }
+                                },
+                            )
+                            View.Key -> {
+                                val runningKey = app.tunnels.find { it.id == app.activeId }?.source?.subId
+                                KeyScreen(
+                                    subscriptions = keys.subscriptions, runningSubIds = setOfNotNull(runningKey), nowMs = nowMs,
+                                    cached = vm::cachedDevices, load = vm::loadDevices, refresh = vm::refreshKey, unbind = vm::unbindKey,
+                                )
                             }
-                        },
-                        routing = routingChip(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingChip(settings.routing, ANDROID_CAPABILITIES).on,
-                        onOpenRouting = { routingOpen = true },
-                        routingStale = routingStale, onReconnect = vm::reconnect,
-                        update = updateState,
-                        onUpdate = {
-                            when (updateState) {
-                                is UpdateState.Ready -> vm.installUpdate()
-                                is UpdateState.Available, is UpdateState.Paused -> vm.downloadUpdate()
-                                else -> { tab = SettingsTab.App; view = View.Settings }
+                            View.Profile -> {
+                                ProfileScreen(accounts, keyless, vm.profile, nowMs)
                             }
-                        },
+                            View.Settings -> {
+                                PageTop { SettingsTabs(tab, { tab = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
+                                // Another tab opens at its top, as it did when each was its own page.
+                                androidx.compose.runtime.key(tab) { SettingsScreen(
+                                    tab = tab, settings = settings, keyDns = current?.dns.orEmpty(), logs = logs,
+                                    facts = AppFacts(
+                                        version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
+                                        canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
+                                        alwaysOn = alwaysOn.first, lockdown = alwaysOn.second,
+                                    ),
+                                    onChange = vm::update, onClearLogs = vm::clearLogs,
+                                    onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                                    // Asked once in the system's dialog; once refused, only its settings can change it.
+                                    onAskNotifications = {
+                                        if (!notificationsGranted && !notificationsAsked) { notificationsAsked = true; notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } else openNotificationSettings(ctx)
+                                    },
+                                    onAllowBackground = { allowBackground(ctx) },
+                                    onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
+                                    update = UpdateUi(
+                                        state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
+                                        onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onPause = vm::pauseUpdate, onInstall = vm::installUpdate,
+                                    ),
+                                ) }
+                            }
+                        }
+                        } }
+                    }
+                    }
+                }
+
+                if (listOpen) {
+                    ServerSheet(
+                        app, keys.subscriptions, current?.id,
+                        onPick = { id -> vm.pick(id); if (app.activeId == null) listOpen = false },
+                        onAdd = { listOpen = false; adding = true },
+                        onRemove = { removingId = it.id },
+                        onDismiss = { listOpen = false },
                     )
-                    View.Key -> {
-                        val runningKey = app.tunnels.find { it.id == app.activeId }?.source?.subId
-                        KeyScreen(
-                            subscriptions = keys.subscriptions, runningSubIds = setOfNotNull(runningKey), nowMs = nowMs,
-                            cached = vm::cachedDevices, load = vm::loadDevices, refresh = vm::refreshKey, unbind = vm::unbindKey,
+                }
+                if (routingOpen) {
+                    RoutingSheet(
+                        settings.routing, { change -> vm.update { it.copy(routing = change(it.routing)) } }, vm.strictPrivateDns(),
+                        locked = app.activeId != null,
+                        onDismiss = { routingOpen = false },
+                    )
+                }
+                if (reporting && reportLogins.isNotEmpty()) {
+                    val since = System.currentTimeMillis() - REPORT_LOGS_WINDOW_MS
+                    ReportDialog(
+                        reportLogins, app.tunnels, current?.id, logEntries.count { it.ts >= since }, appVersion(ctx), vm.profile,
+                        onClose = { reporting = false },
+                    )
+                }
+                // A downloaded update is asked about once per version and launch; «Позже» leaves it on the card in «Настройки».
+                val ready = (updateState as? UpdateState.Ready)?.takeIf { it.message == null }
+                if (ready != null && ready.version != updateAnswered) {
+                    SenDialog(
+                        title = "Обновить SenAWG?",
+                        onClose = { updateAnswered = ready.version },
+                        actions = {
+                            SenButton("Позже", { updateAnswered = ready.version }, variant = BtnVariant.Tonal)
+                            SenButton("Обновить", { updateAnswered = ready.version; vm.installUpdate() }, icon = SenIcon.Up)
+                        },
+                    ) {
+                        Text(
+                            "Загружена версия ${ready.version}. SenAWG перезапустится, а VPN, если он включён, поднимется сам.",
+                            style = MaterialTheme.typography.bodyMedium,
                         )
                     }
-                    View.Profile -> {
-                        ProfileScreen(accounts, keyless, vm.profile, nowMs)
-                    }
-                    View.Settings -> {
-                        PageTop { SettingsTabs(tab, { tab = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
-                        // Another tab opens at its top, as it did when each was its own page.
-                        androidx.compose.runtime.key(tab) { SettingsScreen(
-                            tab = tab, settings = settings, keyDns = current?.dns.orEmpty(), logs = logs,
-                            facts = AppFacts(
-                                version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
-                                canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
-                                alwaysOn = alwaysOn.first, lockdown = alwaysOn.second,
-                            ),
-                            onChange = vm::update, onClearLogs = vm::clearLogs,
-                            onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                            // Asked once in the system's dialog; once refused, only its settings can change it.
-                            onAskNotifications = {
-                                if (!notificationsGranted && !notificationsAsked) { notificationsAsked = true; notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } else openNotificationSettings(ctx)
-                            },
-                            onAllowBackground = { allowBackground(ctx) },
-                            onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
-                            update = UpdateUi(
-                                state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
-                                onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onPause = vm::pauseUpdate, onInstall = vm::installUpdate,
-                            ),
-                        ) }
-                    }
                 }
-                } }
+                if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import, onPeek = vm::peek)
+                app.tunnels.find { it.id == removingId }?.let { t ->
+                    RemoveDialog(t, onClose = { removingId = null }, onRemove = { removingId = null; vm.remove(t.id) })
+                }
+                }
             }
-            }
-        }
-
-        if (listOpen) {
-            ServerSheet(
-                app, keys.subscriptions, current?.id,
-                onPick = { id -> vm.pick(id); if (app.activeId == null) listOpen = false },
-                onAdd = { listOpen = false; adding = true },
-                onRemove = { removingId = it.id },
-                onDismiss = { listOpen = false },
-            )
-        }
-        if (routingOpen) {
-            RoutingSheet(
-                settings.routing, { change -> vm.update { it.copy(routing = change(it.routing)) } }, vm.strictPrivateDns(),
-                locked = app.activeId != null,
-                onDismiss = { routingOpen = false },
-            )
-        }
-        if (reporting && reportLogins.isNotEmpty()) {
-            val since = System.currentTimeMillis() - REPORT_LOGS_WINDOW_MS
-            ReportDialog(
-                reportLogins, app.tunnels, current?.id, logEntries.count { it.ts >= since }, appVersion(ctx), vm.profile,
-                onClose = { reporting = false },
-            )
-        }
-        // A downloaded update is asked about once per version and launch; «Позже» leaves it on the card in «Настройки».
-        val ready = (updateState as? UpdateState.Ready)?.takeIf { it.message == null }
-        if (ready != null && ready.version != updateAnswered) {
-            SenDialog(
-                title = "Обновить SenAWG?",
-                onClose = { updateAnswered = ready.version },
-                actions = {
-                    SenButton("Позже", { updateAnswered = ready.version }, variant = BtnVariant.Tonal)
-                    SenButton("Обновить", { updateAnswered = ready.version; vm.installUpdate() }, icon = SenIcon.Up)
-                },
-            ) {
-                Text(
-                    "Загружена версия ${ready.version}. SenAWG перезапустится, а VPN, если он включён, поднимется сам.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
-        }
-        if (adding) AddServerDialog(onClose = { adding = false }, onAdd = vm::import, onPeek = vm::peek)
-        app.tunnels.find { it.id == removingId }?.let { t ->
-            RemoveDialog(t, onClose = { removingId = null }, onRemove = { removingId = null; vm.remove(t.id) })
         }
     }
 }
@@ -354,15 +376,20 @@ fun AppRoot(vm: AppViewModel) {
 private const val PAGE_OUT_MS = 90
 private const val PAGE_IN_MS = 220
 
+/** Into the application after the first key: the greeting goes quickly, the application gathers while the logo lands. */
+private const val WELCOME_OUT_MS = 200
+private const val APP_IN_DELAY_MS = 120
+private const val APP_IN_MS = 520
+
 /** The title rolls as one strip: the old line and the new one move together, at the same pace. */
 private const val TITLE_ROLL_MS = 300
 private val TitleRoll = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /** Logo, the title (the app and its version on «Туннели», the section's name elsewhere) and, there, a plain «+». */
 @Composable
-private fun TopBar(view: View, version: String, onAdd: () -> Unit) {
+private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> Unit) {
     Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Image(painterResource(R.drawable.logo), null, Modifier.size(32.dp).clip(RoundedCornerShape(9.dp)))
+        Image(painterResource(R.drawable.logo), null, Modifier.sharedLogo(logoHere).size(32.dp).clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
         // On a change of section the title rolls: the old one goes up out of its line as the new one comes up into it, like a drum turning,
         // so the two never lie over each other; opening the app just stands there. Both lines of the application's title fit the height, so nothing below moves.

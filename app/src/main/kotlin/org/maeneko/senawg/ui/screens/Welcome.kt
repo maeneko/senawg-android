@@ -3,9 +3,7 @@ package org.maeneko.senawg.ui.screens
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -49,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.components.sharedLogo
 import org.maeneko.senawg.ui.theme.PillShape
 import kotlinx.coroutines.delay
 import org.maeneko.senawg.ImportResult
@@ -73,10 +72,6 @@ private const val INTRO_OUT_MS = 200
 private const val GREET_IN_DELAY_MS = 140L
 private const val RISE_MS = 520
 private const val RISE_STAGGER_MS = 70L
-private const val LOGO_MOVE_MS = 900
-
-/** Off at once, then a long, slow landing: most of the way is covered in the first third of the time. */
-private val Glide = CubicBezierEasing(0.05f, 0.8f, 0.1f, 1f)
 private val INTRO_LOGO = 96.dp
 private val GREET_LOGO = 52.dp
 
@@ -87,11 +82,13 @@ private enum class Phase { Input, Saving, Done, Leaving }
 
 /**
  * First run: the logo alone in the middle and «Добро пожаловать» (as the desktop's setup opens), once; the logo then moves to
- * its place over the greeting, whose one field takes the first key.
+ * its place over the greeting, whose one field takes the first key, and from there, once the key is in, to the header.
  */
 @Composable
 fun WelcomeScreen(
     intro: Boolean,
+    /** The logo is on this screen; false while the application takes over and the logo flies to the header. */
+    here: Boolean,
     /** What the header shows: «0.8.2». */
     version: String,
     onWelcomed: () -> Unit,
@@ -102,17 +99,15 @@ fun WelcomeScreen(
     hold: (Boolean) -> Unit,
 ) {
     Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
-        SharedTransitionLayout {
-            AnimatedContent(
-                intro,
-                // The intro lets go as the logo shoots off; the greeting's parts rise in one by one (rise) while it slows down to its place.
-                transitionSpec = { EnterTransition.None togetherWith fadeOut(tween(INTRO_OUT_MS, easing = FastOutLinearInEasing)) using null },
-                label = "welcome",
-            ) { showIntro ->
-                // The same pixels in both: the logo flies from the middle to the greeting's corner rather than fading over.
-                val logo = Modifier.sharedElement(rememberSharedContentState("logo"), this@AnimatedContent, boundsTransform = { _, _ -> tween(LOGO_MOVE_MS, easing = Glide) })
-                if (showIntro) Intro(logo, version, onWelcomed) else Greeting(logo, onImport, onPeek, notices, onDismissNotice, hold)
-            }
+        AnimatedContent(
+            intro,
+            // The intro lets go as the logo shoots off; the greeting's parts rise in one by one (rise) while it slows down to its place.
+            transitionSpec = { EnterTransition.None togetherWith fadeOut(tween(INTRO_OUT_MS, easing = FastOutLinearInEasing)) using null },
+            label = "welcome",
+        ) { showIntro ->
+            // The same pixels everywhere: the logo flies from the middle to the greeting's corner rather than fading over.
+            if (showIntro) Intro(Modifier.sharedLogo(here && intro), version, onWelcomed)
+            else Greeting(Modifier.sharedLogo(here && !intro), onImport, onPeek, notices, onDismissNotice, hold)
         }
     }
 }
