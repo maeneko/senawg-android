@@ -29,14 +29,4 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         setContent { AppRoot(vm) }
     }
-
-    override fun onStart() {
-        super.onStart()
-        (application as SenawgApp).graph.onScreen.value = true
-    }
-
-    override fun onStop() {
-        (application as SenawgApp).graph.onScreen.value = false
-        super.onStop()
-    }
 }

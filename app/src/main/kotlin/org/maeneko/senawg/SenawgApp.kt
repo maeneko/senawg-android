@@ -1,6 +1,7 @@
 package org.maeneko.senawg
 
 import android.app.Application
+import android.app.NotificationManager
 import android.os.Build
 import android.provider.Settings
 import java.io.File
@@ -10,7 +11,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -38,7 +38,6 @@ import org.maeneko.senawg.core.tunnel.TunnelManager
 import org.maeneko.senawg.core.update.Found
 import org.maeneko.senawg.core.update.UpdateHost
 import org.maeneko.senawg.core.update.UpdateSource
-import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.core.update.Updater
 import org.maeneko.senawg.data.DevicesFileStore
 import org.maeneko.senawg.data.FileSubscriptionStore
@@ -55,7 +54,6 @@ import org.maeneko.senawg.vpn.HttpSenTransport
 import org.maeneko.senawg.vpn.HttpUpdateTransport
 import org.maeneko.senawg.vpn.NetworkMonitor
 import org.maeneko.senawg.vpn.ServiceBackend
-import org.maeneko.senawg.vpn.UpdateNotice
 import org.maeneko.senawg.vpn.probeTunnel
 
 /** The first look at the site a little after the app starts (not in the way of the start), then every six hours while the process lives. */
@@ -176,9 +174,6 @@ class Graph(val app: Application) {
         }
     })
 
-    /** Whether a screen of SenAWG is in front of the person: there a downloaded update is asked about; elsewhere a notification does. */
-    val onScreen = MutableStateFlow(false)
-
     /** Asks the site for a new version unless that was done lately, or the person turned checking off. */
     suspend fun checkUpdatesIfDue() {
         val s = settings.current()
@@ -204,13 +199,9 @@ class Graph(val app: Application) {
                 delay(UPDATE_EVERY_MS)
             }
         }
-        // A downloaded update goes in only once the person says so: SenAWG asks on its screen, and while it is closed a notification
-        // says the update is there (a tap opens SenAWG, which asks).
-        scope.launch {
-            combine(updates.state, onScreen) { s, shown -> (s as? UpdateState.Ready)?.takeIf { it.message == null }?.version to shown }
-                .distinctUntilChanged()
-                .collect { (version, shown) -> if (version != null && !shown) UpdateNotice.show(app, version) else UpdateNotice.clear(app) }
-        }
+        // A downloaded update is told about only in SenAWG itself (the question on opening, the pill, the card in «Настройки»); the
+        // notification channel older versions made for it goes, with any notice still in it.
+        app.getSystemService(NotificationManager::class.java).deleteNotificationChannel("updates")
         // The tunnel list changes under a master key's refresh; the screens read it through the tunnel manager.
         scope.launch { sen.state.collect { manager.refresh() } }
         // The background job runs while there is a key to refresh or a tunnel the system may take down.
