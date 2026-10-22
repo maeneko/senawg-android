@@ -451,7 +451,7 @@ class SenManagerTest {
         r.manager.beforeConnect(tunnel) // still within the grace: the connect goes ahead
         assertEquals(SubscriptionStatus.OFFLINE, r.sub.status)
         r.clock += 2 * 60_000
-        assertEquals(ErrorCode.KEY_01, assertFailsWith<org.maeneko.senawg.core.tunnel.ConnectRefused> { r.manager.beforeConnect(tunnel) }.code)
+        assertEquals(ErrorCode.KEY_21, assertFailsWith<org.maeneko.senawg.core.tunnel.ConnectRefused> { r.manager.beforeConnect(tunnel) }.code)
         r.server.down = false
         r.manager.beforeConnect(tunnel) // the server answered: the key works again
         assertEquals(SubscriptionStatus.OK, r.sub.status)

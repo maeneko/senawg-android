@@ -27,7 +27,7 @@ import org.maeneko.senawg.core.config.lenientBase64
 import org.maeneko.senawg.core.config.toHex
 import org.maeneko.senawg.core.errors.AppError
 import org.maeneko.senawg.core.errors.ErrorCode
-import org.maeneko.senawg.core.errors.logMessage
+import org.maeneko.senawg.core.errors.failureLine
 import org.maeneko.senawg.core.log.LogStore
 import org.maeneko.senawg.core.tunnel.ConnectRefused
 
@@ -419,10 +419,10 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
         // Past the grace: a running server of the key goes down (a connect under way is refused in beforeConnect instead).
         val running = sub.tunnels.values.filter { host.control.isActive(it.tunnelId) }
         for (t in running) runCatching { host.control.disconnect(t.tunnelId) }
-        if (running.isNotEmpty()) host.log.warn(logMessage(ErrorCode.KEY_01, offGrace(sub.name)))
+        if (running.isNotEmpty()) host.log.warn(failureLine(offGrace(sub.name)))
     }
 
-    private fun offGrace(name: String) = "Мастер-ключ «$name»: нет связи с сервером ключа больше 3 дней — его серверы не работают, пока он не ответит"
+    private fun offGrace(name: String) = ConnectRefused(ErrorCode.KEY_21, "Мастер-ключ «$name»")
 
     /**
      * Brings the tunnels of the key to the config the server just sent. A running tunnel is left alone when the
@@ -512,7 +512,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
         val work = scope.async { refresh(sub.id, force = true) }
         withTimeoutOrNull(BEFORE_CONNECT_MS) { work.await() }
         val now = subscription(sub.id) ?: return
-        if (outOfGrace(now.status, now.checkedAt, host.now())) throw ConnectRefused(ErrorCode.KEY_01, offGrace(now.name))
+        if (outOfGrace(now.status, now.checkedAt, host.now())) throw offGrace(now.name)
     }
 
     /**
