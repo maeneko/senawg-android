@@ -11,9 +11,13 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -248,10 +252,15 @@ fun AppRoot(vm: AppViewModel) {
                     },
                     snackbarHost = {
                         SnackbarHost(snackbar)
-                        // Just there and then just gone: no animation either way.
-                        if (breadShown) {
+                        // Comes up softly a few dp as it fades in, and settles down out of sight the same way.
+                        AnimatedVisibility(
+                            breadShown,
+                            enter = fadeIn(tween(BREAD_IN_MS, easing = EmphasizedDecelerate)) + slideInVertically(tween(BREAD_IN_MS, easing = EmphasizedDecelerate)) { it / 3 } +
+                                scaleIn(tween(BREAD_IN_MS, easing = EmphasizedDecelerate), initialScale = 0.94f),
+                            exit = fadeOut(tween(BREAD_OUT_MS, easing = EmphasizedAccelerate)) + slideOutVertically(tween(BREAD_OUT_MS, easing = EmphasizedAccelerate)) { it / 4 },
+                        ) {
                             Surface(Modifier.padding(bottom = 16.dp), shape = PillShape, color = MaterialTheme.sen.okBg, contentColor = MaterialTheme.sen.okFg, shadowElevation = 4.dp) {
-                                Text("Хлебушек старается о вас :З", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.sen.okFg)
+                                Text("Хлебушек старается для вас :З", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.sen.okFg)
                             }
                         }
                     },
@@ -396,6 +405,8 @@ private const val PAGE_IN_MS = 220
 /** Into the application after the first key: the greeting goes quickly, the application gathers while the logo lands. */
 private const val WELCOME_OUT_MS = 200
 private const val BREAD_MS = 2500L
+private const val BREAD_IN_MS = 420
+private const val BREAD_OUT_MS = 320
 private const val APP_IN_DELAY_MS = 120
 private const val APP_IN_MS = 520
 
