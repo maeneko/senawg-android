@@ -151,8 +151,18 @@ fun AppRoot(vm: AppViewModel) {
     var notificationsAsked by rememberSaveable { mutableStateOf(false) }
     var pendingConnect by rememberSaveable { mutableStateOf<String?>(null) }
     val snackbar = remember { SnackbarHostState() }
-    // «О SenAWG» tapped: the bread note, as many times as it is tapped (each restarts its time).
+    // Eight quick taps on «О SenAWG» (a longer pause starts the count over): the bread note; eight more show it again.
     var breadTaps by remember { mutableIntStateOf(0) }
+    val aboutTaps = remember { intArrayOf(0) }
+    val aboutLastTap = remember { longArrayOf(0L) }
+    fun aboutTapped() {
+        val now = android.os.SystemClock.uptimeMillis()
+        aboutTaps[0] = if (now - aboutLastTap[0] <= BREAD_TAP_GAP_MS) aboutTaps[0] + 1 else 1
+        aboutLastTap[0] = now
+        if (aboutTaps[0] < BREAD_TAPS) return
+        aboutTaps[0] = 0
+        breadTaps++
+    }
     var breadShown by remember { mutableStateOf(false) }
     LaunchedEffect(breadTaps) { if (breadTaps == 0) return@LaunchedEffect; breadShown = true; delay(BREAD_MS); breadShown = false }
     var notificationsGranted by remember { mutableStateOf(notificationsAllowed(ctx)) }
@@ -339,7 +349,7 @@ fun AppRoot(vm: AppViewModel) {
                                         state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
                                         onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onPause = vm::pauseUpdate, onInstall = vm::installUpdate,
                                     ),
-                                    onAbout = { breadTaps++ },
+                                    onAbout = ::aboutTapped,
                                 ) }
                             }
                         }
@@ -405,6 +415,8 @@ private const val PAGE_IN_MS = 220
 /** Into the application after the first key: the greeting goes quickly, the application gathers while the logo lands. */
 private const val WELCOME_OUT_MS = 200
 private const val BREAD_MS = 2500L
+private const val BREAD_TAPS = 8
+private const val BREAD_TAP_GAP_MS = 700L
 private const val BREAD_IN_MS = 420
 private const val BREAD_OUT_MS = 320
 private const val APP_IN_DELAY_MS = 120
