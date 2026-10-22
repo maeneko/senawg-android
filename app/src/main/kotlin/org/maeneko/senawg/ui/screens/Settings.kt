@@ -208,7 +208,7 @@ private fun DnsFields(custom: List<String>, keyDns: List<String>, onSave: (List<
 private fun AppTab(facts: AppFacts, units: ByteUnits, update: UpdateUi?, onOpenVpnSettings: () -> Unit, onAskNotifications: () -> Unit, onAllowBackground: () -> Unit) {
     if (update != null) UpdateCard(update, facts.version, units)
     // One card for all that keeps the VPN up: what is set up and what is not, each a tick or an empty circle, and beside what is not yet, the way to where it is set.
-    SettingsGroup("Постоянная работа") {
+    SettingsGroup("Разрешения") {
         CheckRow(
             facts.batteryUnrestricted, "Без ограничений экономии заряда",
             if (facts.batteryUnrestricted) "VPN не отключится в фоне, а ключи sen:// обновляются, пока приложение закрыто."
