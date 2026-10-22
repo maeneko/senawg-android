@@ -133,7 +133,7 @@ private fun NetworkTab(s: UiSettings, keyDns: List<String>, onChange: ((UiSettin
         "Проверка соединения",
         "Как часто, пока VPN включён, проверять, что через туннель проходит трафик. Если проверка не удалась два раза подряд, на главном экране появится предупреждение.",
     ) { RecheckChoices(s.recheckSec) { sec -> onChange { it.copy(recheckSec = sec) } } }
-    SettingsGroup("DNS", "Какие серверы система спрашивает об адресах сайтов, пока VPN включён. Действует со следующего подключения.") {
+    SettingsGroup("DNS") {
         DnsFields(s.dnsCustom, keyDns) { servers -> onChange { it.copy(dnsCustom = servers) } }
     }
 }
