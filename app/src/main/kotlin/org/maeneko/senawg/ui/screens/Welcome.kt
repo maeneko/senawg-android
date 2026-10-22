@@ -2,11 +2,11 @@ package org.maeneko.senawg.ui.screens
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -70,8 +70,9 @@ private const val LEAVE_MS = 300L
 private const val ENTER_MS = 420
 private const val STAGGER_MS = 90L
 private const val INTRO_OUT_MS = 200
-private const val GREET_IN_DELAY_MS = 180
-private const val GREET_IN_MS = 520
+private const val GREET_IN_DELAY_MS = 140L
+private const val RISE_MS = 520
+private const val RISE_STAGGER_MS = 70L
 private const val LOGO_MOVE_MS = 900
 
 /** Off at once, then a long, slow landing: most of the way is covered in the first third of the time. */
@@ -104,11 +105,8 @@ fun WelcomeScreen(
         SharedTransitionLayout {
             AnimatedContent(
                 intro,
-                // The intro lets go as the logo shoots off; the greeting gathers around it while it slows down to its place.
-                transitionSpec = {
-                    fadeIn(tween(GREET_IN_MS, GREET_IN_DELAY_MS, LinearOutSlowInEasing)) togetherWith
-                        fadeOut(tween(INTRO_OUT_MS, easing = FastOutLinearInEasing)) using null
-                },
+                // The intro lets go as the logo shoots off; the greeting's parts rise in one by one (rise) while it slows down to its place.
+                transitionSpec = { EnterTransition.None togetherWith fadeOut(tween(INTRO_OUT_MS, easing = FastOutLinearInEasing)) using null },
                 label = "welcome",
             ) { showIntro ->
                 // The same pixels in both: the logo flies from the middle to the greeting's corner rather than fading over.
@@ -194,14 +192,14 @@ private fun Greeting(
                 verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             ) {
                 // A key revoked while it was the only one leaves the list empty: this is where the person lands, and should hear why.
-                if (notices.isNotEmpty()) NoticeList(notices, onDismissNotice, onAction = null)
+                if (notices.isNotEmpty()) Box(Modifier.rise(0)) { NoticeList(notices, onDismissNotice, onAction = null) }
                 Box(Modifier.padding(bottom = 12.dp)) { Image(painterResource(R.drawable.logo), null, logo.size(GREET_LOGO).clip(RoundedCornerShape(GREET_LOGO * LOGO_RADIUS))) }
-                Text("Приветствую вас!", style = MaterialTheme.typography.headlineMedium)
+                Text("Приветствую вас!", Modifier.rise(1), style = MaterialTheme.typography.headlineMedium)
                 Text(
                     if (valid) "Ваш первый сервер:" else "Вставьте ваш первый ключ:",
-                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(top = 4.dp),
+                    style = MaterialTheme.typography.bodyLarge.copy(fontSize = 15.sp), color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.rise(2).padding(top = 4.dp),
                 )
-                KeyField(link, { link = it; saveError = null }, fileName, { fileName = it }, locked = phase != Phase.Input, peek = onPeek, registered = registered)
+                Box(Modifier.rise(3)) { KeyField(link, { link = it; saveError = null }, fileName, { fileName = it }, locked = phase != Phase.Input, peek = onPeek, registered = registered) }
                 saveError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
             }
             Box(Modifier.fillMaxWidth().heightIn(min = 44.dp), contentAlignment = Alignment.BottomCenter) {
@@ -238,4 +236,18 @@ private fun Greeting(
             }
         }
     }
+}
+
+/**
+ * Fades in and rises 14 dp, [order] beats after the greeting opens — the desktop's setup-in: its parts come one by one rather
+ * than all at once.
+ */
+@Composable
+private fun Modifier.rise(order: Int): Modifier {
+    val shown = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(GREET_IN_DELAY_MS + order * RISE_STAGGER_MS)
+        shown.animateTo(1f, tween(RISE_MS, easing = EmphasizedDecelerate))
+    }
+    return graphicsLayer { alpha = shown.value; translationY = (1 - shown.value) * 14.dp.toPx() }
 }
