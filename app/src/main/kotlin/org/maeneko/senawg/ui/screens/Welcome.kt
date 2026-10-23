@@ -90,7 +90,7 @@ fun WelcomeScreen(
     intro: Boolean,
     /** The logo is on this screen; false while the application takes over and the logo flies to the header. */
     here: Boolean,
-    /** What the header shows: «0.9.0». */
+    /** What the header shows: «0.9.1». */
     version: String,
     onWelcomed: () -> Unit,
     onImport: suspend (String, String?) -> ImportResult,
