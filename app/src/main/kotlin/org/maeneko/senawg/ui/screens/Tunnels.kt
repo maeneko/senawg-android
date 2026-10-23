@@ -107,7 +107,7 @@ fun usageItems(state: TunnelState, ui: UiSettings, nowMs: Long): List<String>? {
         TrafficView.SPLIT -> { items += "↓ ${formatBytes(stats.rxBytes, ui.units)}"; items += "↑ ${formatBytes(stats.txBytes, ui.units)}" }
         TrafficView.HIDDEN -> Unit
     }
-    state.since?.let { items += formatUptime(it, nowMs) }
+    state.since?.let { items += "подключено ${formatUptime(it, nowMs)}" }
     return items
 }
 
