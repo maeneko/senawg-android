@@ -3,6 +3,22 @@ package org.maeneko.senawg.ui.components
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.material3.LocalTextStyle
@@ -52,8 +68,40 @@ fun AmountBox(label: String, sum: String, sub: String, modifier: Modifier = Modi
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 14.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
-            Text(sum, style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium), color = if (dim) MaterialTheme.sen.onSurfaceMuted else MaterialTheme.colorScheme.onSurface)
+            RollingSum(sum, MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Medium, fontFeatureSettings = "tnum"), if (dim) MaterialTheme.sen.onSurfaceMuted else MaterialTheme.colorScheme.onSurface)
             Text(sub, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+private const val ROLL_MS = 300
+private val Roll = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+
+/**
+ * The sum as an odometer: on a change only the signs that differ turn, each in its own window — up when the sum grows, down when
+ * it shrinks. The signs are matched from the right, so the units stay over the units when «980 ₽» becomes «1 020 ₽».
+ */
+@Composable
+private fun RollingSum(sum: String, style: TextStyle, color: Color) {
+    val value = sum.filter { it.isDigit() || it == ',' }.replace(',', '.').toDoubleOrNull()
+    var last by remember { mutableStateOf(value) }
+    val up = remember(sum) { value == null || last.let { it == null || value >= it } }
+    SideEffect { last = value }
+    Row {
+        sum.forEachIndexed { i, ch ->
+            key(sum.length - i) {
+                AnimatedContent(
+                    ch, Modifier.clipToBounds(),
+                    transitionSpec = {
+                        val dir = if (up) 1 else -1
+                        (fadeIn(tween(ROLL_MS, easing = Roll)) + slideInVertically(tween(ROLL_MS, easing = Roll)) { it * dir }) togetherWith
+                            (fadeOut(tween(ROLL_MS / 2)) + slideOutVertically(tween(ROLL_MS, easing = Roll)) { -it * dir }) using
+                            SizeTransform(clip = false)
+                    },
+                    contentAlignment = Alignment.Center,
+                    label = "sum",
+                ) { Text(it.toString(), style = style, color = color) }
+            }
         }
     }
 }
