@@ -5,10 +5,12 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -237,16 +239,20 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
             }
             approved?.let { a ->
                 if (!processing) SideCard {
-                    PaymentResult(approved = true, title = "Оплата подтверждена", compact = true) {
-                        Text(if (a.until != null) "Подписка действует до ${formatDate(a.until)}." else "Деньги на балансе — с них продлится подписка.")
+                    Closable({ approved = null }) {
+                        PaymentResult(approved = true, title = "Оплата подтверждена", compact = true) {
+                            Text(if (a.until != null) "Подписка действует до ${formatDate(a.until)}." else "Деньги на балансе — с них продлится подписка.")
+                        }
                     }
                 }
             }
             if (rejected && !processing) {
-                // No «Понятно»: the card goes with either way on from it, or by itself after a few days.
+                // The card goes with either way on from it, with the cross, or by itself after a few days.
                 SideCard {
-                    PaymentResult(approved = false, title = "Оплата не подтверждена", compact = true) {
-                        RejectedText { accounts.dismissRejection(login); rejected = false; openBot(ctx) }
+                    Closable({ accounts.dismissRejection(login); rejected = false }) {
+                        PaymentResult(approved = false, title = "Оплата не подтверждена", compact = true) {
+                            RejectedText { accounts.dismissRejection(login); rejected = false; openBot(ctx) }
+                        }
                     }
                     if (canPay && token) SenButton("Оплатить снова", { accounts.dismissRejection(login); rejected = false; dlg = Dlg.Pay }, icon = SenIcon.Card, block = true)
                 }
@@ -283,6 +289,16 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
         Dlg.Pay -> if (p != null) PayDialog(p, api, onClose = { dlg = Dlg.None }, onPaid = { dlg = Dlg.None; scope.launch { load() } })
         // Whatever happened in it — devices bought, a top-up sent — the account is asked again on the way out.
         Dlg.More, Dlg.Fewer -> if (p != null) KeysDialog(login, p.keys, startFewer = dlg == Dlg.Fewer, api = api, onClose = { dlg = Dlg.None }, onChanged = { scope.launch { load() } })
+    }
+}
+
+/** The admin's answer on the account's card, a cross in its corner to put it away. */
+@Composable
+private fun Closable(onClose: () -> Unit, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.Top) {
+        Box(Modifier.weight(1f)) { content() }
+        // Into the card's corner: the button's own padding would push the words off the mark.
+        SenIconButton(SenIcon.Close, "Закрыть", onClose, Modifier.offset(x = 10.dp, y = (-10).dp), tint = MaterialTheme.sen.onSurfaceMuted)
     }
 }
 
