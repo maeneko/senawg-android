@@ -102,9 +102,10 @@ fun PaymentDetailsBlock(details: PaymentDetails) {
 @Composable
 fun PaymentSteps(text: String) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+        // Equal thirds, not SpaceEvenly: the labels differ in width, and the middle step would drift off the centre.
+        Row(Modifier.fillMaxWidth()) {
             listOf("Отправлена" to 2, "Проверка" to 1, "Готово" to 0).forEach { (label, state) ->
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Box(
                         Modifier.size(28.dp).clip(CircleShape).background(if (state == 2) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainerHighest),
                         contentAlignment = Alignment.Center,
