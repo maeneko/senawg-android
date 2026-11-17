@@ -21,8 +21,8 @@ android {
         applicationId = "org.maeneko.senawg"
         minSdk = 26
         targetSdk = 36
-        versionCode = 901 // major·10000 + minor·100 + patch
-        versionName = "0.9.1"
+        versionCode = 902 // major·10000 + minor·100 + patch
+        versionName = "0.9.2"
         // scripts/update-demo.sh builds a «newer» debug copy to update into; a release never sets these.
         providers.gradleProperty("demoVersionName").orNull?.let { versionName = it }
         providers.gradleProperty("demoVersionCode").orNull?.let { versionCode = it.toInt() }
@@ -65,6 +65,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-tooling-preview")
+    // The frosted bar over the wallpaper (the desktop's «Размытие навигации»).
+    implementation("dev.chrisbanes.haze:haze:1.7.2")
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.9.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.0")

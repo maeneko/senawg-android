@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.maeneko.senawg.ui.theme.screenMargin
 import org.maeneko.senawg.core.format.pluralEntries
 import org.maeneko.senawg.core.log.LogEntry
 import org.maeneko.senawg.core.log.LogFilter
@@ -106,7 +107,7 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(16.dp),
                     )
                 } else {
-                    LazyColumn(state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
+                    LazyColumn(state = list, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = screenMargin(), vertical = 12.dp)) {
                         items(runs.size, key = { runs[it].entry.id }) { LogLine(runs[it].entry, runs[it].count) }
                     }
                 }

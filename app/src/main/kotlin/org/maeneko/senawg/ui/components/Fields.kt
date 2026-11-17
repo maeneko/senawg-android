@@ -46,6 +46,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.ui.theme.PillShape
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
 /**
@@ -116,7 +117,7 @@ data class SelectOption<T>(val value: T, val label: String, val hint: String? = 
 fun <T> SenSelect(value: T, options: List<SelectOption<T>>, onChange: (T) -> Unit, modifier: Modifier = Modifier, label: String? = null, enabled: Boolean = true) {
     var open by remember { mutableStateOf(false) }
     var width by remember { mutableIntStateOf(0) }
-    val turn by animateFloatAsState(if (open) 0f else 180f, tween(200, easing = StandardEasing), label = "select-chevron")
+    val turn by animateFloatAsState(if (open) 0f else 180f, tween(SenMotion.Short4, easing = SenMotion.Emphasized), label = "select-chevron")
     val selected = options.firstOrNull { it.value == value } ?: options.firstOrNull()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         if (label != null) Text(label, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), color = MaterialTheme.sen.onSurfaceMuted)

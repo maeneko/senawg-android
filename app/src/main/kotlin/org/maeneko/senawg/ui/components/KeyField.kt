@@ -43,6 +43,7 @@ import org.maeneko.senawg.core.sen.MasterKeyPreview
 import org.maeneko.senawg.core.sen.addrString
 import org.maeneko.senawg.core.sen.decodeSenLink
 import org.maeneko.senawg.core.sen.isSenLink
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
 /** What a pasted key shows before it is saved. */
@@ -137,7 +138,7 @@ fun KeyField(
     AnimatedContent(
         targetState = preview?.valid == true,
         modifier = modifier.fillMaxWidth(),
-        transitionSpec = { fadeIn(tween(220, easing = StandardEasing)) togetherWith fadeOut(tween(150)) },
+        transitionSpec = { fadeIn(SenMotion.fadeThroughIn()) togetherWith fadeOut(SenMotion.fadeThroughOut()) },
         label = "key-face",
     ) { server ->
         if (server && preview != null && preview.valid) {

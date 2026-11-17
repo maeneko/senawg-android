@@ -30,6 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
 enum class RingState { Idle, Spinning, Up }
@@ -39,10 +40,10 @@ enum class RingState { Idle, Spinning, Up }
 fun PowerRing(text: String, state: RingState, enabled: Boolean, description: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val sen = MaterialTheme.sen
     val ring by animateColorAsState(
-        when (state) { RingState.Idle -> sen.outline; RingState.Spinning -> sen.outlineVariant; RingState.Up -> sen.okDot }, tween(200), label = "ring",
+        when (state) { RingState.Idle -> sen.outline; RingState.Spinning -> sen.outlineVariant; RingState.Up -> sen.okDot }, SenMotion.fastEffects(), label = "ring",
     )
     val ink by animateColorAsState(
-        when (state) { RingState.Idle -> MaterialTheme.colorScheme.onSurface; RingState.Spinning -> sen.onSurfaceMuted; RingState.Up -> sen.okFg }, tween(200), label = "ink",
+        when (state) { RingState.Idle -> MaterialTheme.colorScheme.onSurface; RingState.Spinning -> sen.onSurfaceMuted; RingState.Up -> sen.okFg }, SenMotion.fastEffects(), label = "ink",
     )
     val arc = MaterialTheme.colorScheme.primary
     val angle by rememberInfiniteTransition(label = "spin").animateFloat(

@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -60,6 +61,8 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
+import org.maeneko.senawg.ui.theme.screenMargin
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.format.formatBytes
 import org.maeneko.senawg.core.format.formatUptime
@@ -76,8 +79,7 @@ import org.maeneko.senawg.core.tunnel.TunnelState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
 import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.PingModel
-import org.maeneko.senawg.ui.components.EmphasizedAccelerate
-import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.components.LocalNavInset
 import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.Notice
 import org.maeneko.senawg.ui.components.NoticeList
@@ -157,7 +159,12 @@ fun TunnelsScreen(
                 // The ring is centred in what is left under the header, as the desktop's hero is; a notice above it scrolls the page a little.
                 BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
                     val room = maxHeight
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    // A notice above the ring is the only thing that can push the page past its own height. Without one
+                    // the ring fills the room exactly, so a scroller would only swallow the drag and stretch the page
+                    // for nothing — the bar already reserves its own strip under this box.
+                    val crowded = notices.isNotEmpty() || app.degraded != null || (routingStale && on)
+                    val scroller = if (crowded) Modifier.verticalScroll(rememberPageScroll()) else Modifier
+                    Column(Modifier.fillMaxSize().then(scroller).padding(start = screenMargin(), end = screenMargin()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (notices.isNotEmpty()) NoticeList(notices, onDismissNotice, onOpenView)
                         app.degraded?.let { Notice(it) }
                         if (routingStale && on) Notice("Правила маршрутизации изменились и пока не действуют.", action = "Переподключиться" to onReconnect)
@@ -179,9 +186,9 @@ fun TunnelsScreen(
             }
         }
         // The bar's strip dims with the page but the bar itself stays lit; the usage line only fades out, never collapses.
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().padding(bottom = LocalNavInset.current)) {
             // On the bar's left edge, over the usage line.
-            UpdatePill(update, onUpdate, Modifier.padding(horizontal = 16.dp))
+            UpdatePill(update, onUpdate, Modifier.padding(horizontal = screenMargin()))
             UsageLine(usageItems(st, settings, nowMs)?.takeIf { !listOpen })
             ServerBar(
                 tunnel, expanded = listOpen, ping = ping.text, canPing = st.status == TunnelStatus.UP && !ping.busy,
@@ -201,7 +208,11 @@ private fun groupNote(sub: SubscriptionView?): String? = when {
 }
 
 private sealed interface ListItem {
-    data class Row(val tunnel: Tunnel) : ListItem
+    /**
+     * The servers without a master key of their own: they read as one more group, just a headless one, so the
+     * list segments them like a key's servers — that is how the desktop draws the same run.
+     */
+    data class Singles(val tunnels: List<Tunnel>) : ListItem
     data class Group(val subId: String, val tunnels: List<Tunnel>) : ListItem
 }
 
@@ -209,15 +220,28 @@ private sealed interface ListItem {
 private fun listItems(tunnels: List<Tunnel>): List<ListItem> {
     val items = ArrayList<ListItem>()
     val groups = LinkedHashMap<String, MutableList<Tunnel>>()
+    var singles: MutableList<Tunnel>? = null
     for (t in tunnels) {
         val subId = t.source?.subId
         if (subId == null) {
-            items += ListItem.Row(t)
+            val block = singles ?: ArrayList<Tunnel>().also { singles = it; items += ListItem.Singles(it) }
+            block += t
             continue
         }
         groups.getOrPut(subId) { ArrayList<Tunnel>().also { items += ListItem.Group(subId, it) } } += t
     }
     return items
+}
+
+/**
+ * The ends of a block carry the tile's corner, the seams inside it none: the rows of one block read as one
+ * card cut into pieces, exactly as on the desktop (2dp of ground showing between the pieces).
+ */
+private fun segmentShape(index: Int, count: Int): androidx.compose.ui.graphics.Shape = when {
+    count == 1 -> RoundedCornerShape(16.dp)
+    index == 0 -> RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)
+    index == count - 1 -> RoundedCornerShape(bottomStart = 16.dp, bottomEnd = 16.dp)
+    else -> androidx.compose.ui.graphics.RectangleShape
 }
 
 /**
@@ -241,8 +265,11 @@ fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> Routing
                 // Back from «Продвинутые» to the lists: a square button, as the checklist rows have.
                 androidx.compose.animation.AnimatedVisibility(
                     advancedOpen,
-                    enter = androidx.compose.animation.fadeIn() + androidx.compose.animation.scaleIn(initialScale = 0.8f),
-                    exit = androidx.compose.animation.fadeOut() + androidx.compose.animation.scaleOut(targetScale = 0.8f),
+                    // The button is a small surface: it pops on the fast spatial spring and fades on the fast effects one.
+                    enter = androidx.compose.animation.fadeIn(SenMotion.fastEffects()) +
+                        androidx.compose.animation.scaleIn(SenMotion.fastSpatial(), initialScale = 0.8f),
+                    exit = androidx.compose.animation.fadeOut(SenMotion.fastEffects()) +
+                        androidx.compose.animation.scaleOut(SenMotion.fastSpatial(), targetScale = 0.8f),
                 ) { Surface(
                     onClick = { advancedOpen = false },
                     modifier = Modifier.size(40.dp).semantics { contentDescription = "Назад" },
@@ -275,31 +302,6 @@ fun ServerSheet(
     onRemove: (Tunnel) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    @Composable
-    fun ServerRow(t: Tunnel, grouped: Boolean) {
-        val state = app.states[t.id] ?: TunnelState(t.id, TunnelStatus.DOWN)
-        val current = t.id == currentId
-        Surface(
-            shape = MaterialTheme.shapes.small,
-            color = if (current) MaterialTheme.colorScheme.secondaryContainer else if (grouped) MaterialTheme.sen.surfaceBright else MaterialTheme.colorScheme.surfaceContainer,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(
-                    Modifier.weight(1f).clickable(enabled = !app.busy) { onPick(t.id) }.padding(start = 16.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
-                ) {
-                    Text(t.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    ServerSubline(t)
-                }
-                // A card of a master key cannot be told apart from the key: removing it unbinds the whole key (Key tab).
-                if (!grouped) SenIconButton(
-                    SenIcon.Trash, if (isOn(state)) "Сначала отключите" else "Удалить ${t.name}", { onRemove(t) },
-                    danger = true, enabled = !isOn(state), modifier = Modifier.padding(end = 4.dp),
-                ) else Box(Modifier.size(8.dp))
-            }
-        }
-    }
-
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -310,40 +312,129 @@ fun ServerSheet(
             Text("Серверы", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
             SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd)
         }
+        // The desktop's line under the title: it shows only when a tap will really move the tunnel over, not merely choose.
+        if (app.activeId != null && !app.busy) {
+            Text(
+                "Выбор другого сервера сразу переключит на него.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted,
+                modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 2.dp, bottom = 10.dp),
+            )
+        }
         val items = remember(app.tunnels) { listItems(app.tunnels) }
-        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            items(items, key = { if (it is ListItem.Row) it.tunnel.id else (it as ListItem.Group).subId }) { item ->
-                when (item) {
-                    is ListItem.Row -> ServerRow(item.tunnel, grouped = false)
-                    is ListItem.Group -> {
-                        val sub = keys.find { it.id == item.subId }
-                        val note = groupNote(sub)
-                        Surface(
-                            Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.sen.surfaceBright,
-                            border = BorderStroke(1.dp, MaterialTheme.sen.outline),
-                        ) {
-                            Column(Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(Modifier.padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 2.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    SenIconImage(SenIcon.Key, size = 14.dp, tint = MaterialTheme.sen.onSurfaceMuted)
-                                    Text(
-                                        sub?.name ?: item.tunnels.first().name, Modifier.weight(1f, fill = false),
-                                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                                    )
-                                    if (note != null) {
-                                        Spacer(Modifier.weight(1f))
-                                        Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 1)
-                                    }
-                                }
-                                item.tunnels.forEach { ServerRow(it, grouped = true) }
-                            }
+        LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            items(items, key = { if (it is ListItem.Singles) "singles" else (it as ListItem.Group).subId }) { item ->
+                // A server added, removed or regrouped slides its neighbours to their new places.
+                Box(Modifier.animateItem()) {
+                    when (item) {
+                        is ListItem.Singles -> ServerBlock(app, item.tunnels, head = null, currentId, onPick, onRemove)
+                        is ListItem.Group -> {
+                            val sub = keys.find { it.id == item.subId }
+                            ServerBlock(app, item.tunnels, head = { GroupHead(sub?.name ?: item.tunnels.first().name, groupNote(sub)) }, currentId, onPick, onRemove)
                         }
                     }
                 }
             }
         }
         Box(Modifier.heightIn(min = 16.dp))
+    }
+}
+
+/** One block of servers: the key's quiet name over its card, or nothing over the keyless run. */
+@Composable
+private fun ServerBlock(
+    app: AppState,
+    tunnels: List<Tunnel>,
+    head: (@Composable () -> Unit)?,
+    currentId: String?,
+    onPick: (String) -> Unit,
+    onRemove: (Tunnel) -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        head?.invoke()
+        Column(Modifier.padding(top = if (head == null) 0.dp else 2.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            tunnels.forEachIndexed { i, t ->
+                ServerTile(
+                    tunnel = t,
+                    state = app.states[t.id] ?: TunnelState(t.id, TunnelStatus.DOWN),
+                    current = t.id == currentId,
+                    removable = t.source == null,
+                    shape = segmentShape(i, tunnels.size),
+                    enabled = !app.busy,
+                    onPick = { onPick(t.id) },
+                    onRemove = { onRemove(t) },
+                )
+            }
+        }
+    }
+}
+
+/** The master key's name over its block: the quiet label of the desktop, not a card of its own. */
+@Composable
+private fun GroupHead(name: String, note: String?) {
+    Row(
+        // Nudged in off the card's edge: flush at 2dp the label read as part of the seams; at the rows' own 10dp
+        // inset it sits over the card like the rows' content, which is where the eye expects a group's name.
+        Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 2.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text("мастер-ключ", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
+        Text(
+            name, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Medium),
+            color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        if (note != null) {
+            Spacer(Modifier.weight(1f))
+            Text(note, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onTertiaryContainer, maxLines = 1)
+        }
+    }
+}
+
+/**
+ * One server as the desktop's modern tile: the round tag before the name — the key's own glyph for its servers,
+ * the globe for the standalone ones — the version over the address, the current one in the tonal fill.
+ */
+@Composable
+private fun ServerTile(
+    tunnel: Tunnel,
+    state: TunnelState,
+    current: Boolean,
+    removable: Boolean,
+    shape: androidx.compose.ui.graphics.Shape,
+    enabled: Boolean,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val ink = if (current) scheme.onPrimaryContainer else scheme.onSurface
+    Surface(
+        shape = shape,
+        color = if (current) scheme.primaryContainer else scheme.surfaceContainerHigh,
+        contentColor = ink,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onPick)
+                .padding(start = 10.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(if (current) ink.copy(alpha = 0.14f) else scheme.surfaceContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                SenIconImage(if (removable) SenIcon.Globe else SenIcon.Key, size = 22.dp, tint = if (current) ink else MaterialTheme.sen.onSurfaceMuted)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(tunnel.name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                ServerSubline(tunnel, tint = if (current) ink.copy(alpha = 0.8f) else MaterialTheme.sen.onSurfaceMuted, versionFirst = true)
+            }
+            // A card of a master key cannot be told apart from the key: removing it unbinds the whole key (Key tab).
+            if (removable) SenIconButton(
+                SenIcon.Trash, if (isOn(state)) "Сначала отключите" else "Удалить ${tunnel.name}", onRemove,
+                danger = true, enabled = !isOn(state),
+            )
+        }
     }
 }
 

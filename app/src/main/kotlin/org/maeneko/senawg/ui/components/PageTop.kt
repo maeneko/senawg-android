@@ -18,6 +18,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
 /** Whether the page under the header has scrolled: the page says so, [PageTop] draws the hairline. */
@@ -37,6 +38,6 @@ fun rememberPageScroll(): ScrollState {
 @Composable
 fun PageTop(line: Boolean = true, content: @Composable () -> Unit) {
     val scrolled = line && LocalPageScrolled.current?.value == true
-    val line by animateColorAsState(if (scrolled) MaterialTheme.sen.outlineVariant else Color.Transparent, tween(160, easing = LinearEasing), label = "page-top-line")
+    val line by animateColorAsState(if (scrolled) MaterialTheme.sen.outlineVariant else Color.Transparent, SenMotion.fastEffects(), label = "page-top-line")
     Column(Modifier.drawBehind { drawRect(line, topLeft = androidx.compose.ui.geometry.Offset(0f, size.height - 1.dp.toPx()), size = androidx.compose.ui.geometry.Size(size.width, 1.dp.toPx())) }) { content() }
 }

@@ -4,7 +4,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutLinearInEasing
+import org.maeneko.senawg.ui.theme.SenMotion
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -46,7 +46,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.maeneko.senawg.ui.components.EmphasizedDecelerate
 import org.maeneko.senawg.ui.components.hopsOnTaps
 import org.maeneko.senawg.ui.components.sharedLogo
 import org.maeneko.senawg.ui.theme.PillShape
@@ -66,13 +65,13 @@ import org.maeneko.senawg.ui.components.previewOf
 import org.maeneko.senawg.ui.theme.sen
 
 private const val TOAST_MS = 1600L
-private const val LEAVE_MS = 300L
-private const val ENTER_MS = 420
-private const val STAGGER_MS = 90L
-private const val INTRO_OUT_MS = 200
-private const val GREET_IN_DELAY_MS = 140L
-private const val RISE_MS = 520
-private const val RISE_STAGGER_MS = 70L
+private val LEAVE_MS = SenMotion.Medium2.toLong()
+private const val ENTER_MS = SenMotion.Medium4
+private val STAGGER_MS = SenMotion.Short2.toLong()
+private const val INTRO_OUT_MS = SenMotion.Short4
+private val GREET_IN_DELAY_MS = SenMotion.Short3.toLong()
+private const val RISE_MS = SenMotion.Long2
+private val RISE_STAGGER_MS = SenMotion.Short1.toLong()
 private val INTRO_LOGO = 96.dp
 private val GREET_LOGO = 52.dp
 
@@ -90,7 +89,7 @@ fun WelcomeScreen(
     intro: Boolean,
     /** The logo is on this screen; false while the application takes over and the logo flies to the header. */
     here: Boolean,
-    /** What the header shows: «0.9.1». */
+    /** What the header shows: «0.9.2». */
     version: String,
     onWelcomed: () -> Unit,
     onImport: suspend (String, String?) -> ImportResult,
@@ -103,7 +102,7 @@ fun WelcomeScreen(
         AnimatedContent(
             intro,
             // The intro lets go as the logo shoots off; the greeting's parts rise in one by one (rise) while it slows down to its place.
-            transitionSpec = { EnterTransition.None togetherWith fadeOut(tween(INTRO_OUT_MS, easing = FastOutLinearInEasing)) using null },
+            transitionSpec = { EnterTransition.None togetherWith fadeOut(tween(INTRO_OUT_MS, easing = SenMotion.EmphasizedAccelerate)) using null },
             label = "welcome",
         ) { showIntro ->
             // The same pixels everywhere: the logo flies from the middle to the greeting's corner rather than fading over.
@@ -122,7 +121,7 @@ private fun Intro(logo: Modifier, version: String, onWelcomed: () -> Unit) {
     LaunchedEffect(Unit) {
         // One after another, a beat apart: the logo, its name, the button.
         for (part in listOf(shown, caption, button)) {
-            launch { part.animateTo(1f, tween(ENTER_MS, easing = EmphasizedDecelerate)) }
+            launch { part.animateTo(1f, tween(ENTER_MS, easing = SenMotion.EmphasizedDecelerate)) }
             delay(STAGGER_MS)
         }
     }
@@ -221,7 +220,7 @@ private fun Greeting(
                     )
                 }
                 // The green note floats over the button's place, as the desktop's does.
-                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) { AnimatedVisibility(phase == Phase.Done || phase == Phase.Leaving, enter = fadeIn(), exit = fadeOut()) {
+                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) { AnimatedVisibility(phase == Phase.Done || phase == Phase.Leaving, enter = fadeIn(SenMotion.fastEffects()), exit = fadeOut(SenMotion.fastEffects())) {
                     Surface(shape = PillShape, color = MaterialTheme.sen.okBg, contentColor = MaterialTheme.sen.okFg, shadowElevation = 4.dp) {
                         Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SenIconImage(SenIcon.Check, size = 18.dp, tint = MaterialTheme.sen.okFg)
@@ -243,7 +242,7 @@ private fun Modifier.rise(order: Int): Modifier {
     val shown = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
         delay(GREET_IN_DELAY_MS + order * RISE_STAGGER_MS)
-        shown.animateTo(1f, tween(RISE_MS, easing = EmphasizedDecelerate))
+        shown.animateTo(1f, tween(RISE_MS, easing = SenMotion.EmphasizedDecelerate))
     }
     return graphicsLayer { alpha = shown.value; translationY = (1 - shown.value) * 14.dp.toPx() }
 }

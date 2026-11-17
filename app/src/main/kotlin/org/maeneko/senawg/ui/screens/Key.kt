@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.maeneko.senawg.ui.theme.screenMargin
 import org.maeneko.senawg.core.errors.shownMessage
 import org.maeneko.senawg.core.format.formatAgo
 import org.maeneko.senawg.core.format.pluralDays
@@ -55,9 +56,10 @@ import org.maeneko.senawg.core.sen.OFFLINE_GRACE_MS
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
 import org.maeneko.senawg.core.sen.accountName
+import org.maeneko.senawg.ui.components.LocalNavInset
 import org.maeneko.senawg.ui.components.BindingsBar
 import org.maeneko.senawg.ui.components.BtnVariant
-import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.Meter
 import org.maeneko.senawg.ui.components.Mono
@@ -115,7 +117,7 @@ fun KeyScreen(
 ) {
     val keys = remember(subscriptions) { subscriptions.sortedBy(::keyRank) }
     if (keys.size < 2) {
-        Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = 16.dp, vertical = 4.dp)) {
+        Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(start = screenMargin(), end = screenMargin(), top = 4.dp, bottom = 4.dp + LocalNavInset.current)) {
             keys.forEach { KeySection(it, it.id in runningSubIds, nowMs, cached, load, refresh, unbind) }
         }
         return
@@ -125,11 +127,11 @@ fun KeyScreen(
     Column(modifier.fillMaxSize()) {
         HorizontalPager(
             pager, Modifier.weight(1f).fillMaxWidth(),
-            contentPadding = PaddingValues(horizontal = 16.dp), pageSpacing = 8.dp, verticalAlignment = Alignment.Top,
+            contentPadding = PaddingValues(horizontal = screenMargin()), pageSpacing = 8.dp, verticalAlignment = Alignment.Top,
             key = { keys[it].id },
         ) { i ->
             val sub = keys[i]
-            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 4.dp)) {
+            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 4.dp + LocalNavInset.current)) {
                 KeySection(sub, sub.id in runningSubIds, nowMs, cached, load, refresh, unbind)
             }
         }
@@ -206,7 +208,7 @@ private fun KeySection(
         border = BorderStroke(1.dp, MaterialTheme.sen.outlineVariant),
     ) {
         // A list that came in (or changed) grows the card smoothly instead of pushing everything under it in one frame.
-        Column(Modifier.animateContentSize(tween(300, easing = EmphasizedDecelerate)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.animateContentSize(SenMotion.defaultSpatial()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 // As the account in «Профиль»: the name monospaced (it is the login, half digits), the capsule level with the middle of its
                 // digits, and the line as tall as the one there with its buttons, so the two cards read the same from tab to tab.

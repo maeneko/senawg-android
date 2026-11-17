@@ -1,6 +1,5 @@
 package org.maeneko.senawg.ui.components
 
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -32,6 +31,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
 /** How much of a key's limit is taken: a thin rounded track, filled with the accent, in the error red once every place is gone. */
@@ -54,7 +54,7 @@ fun Meter(fraction: Float, full: Boolean, modifier: Modifier = Modifier, height:
 fun BindingsBar(from: Int, to: Int, limit: Int, modifier: Modifier = Modifier) {
     var shown by remember { mutableIntStateOf(from) }
     LaunchedEffect(to) { shown = to }
-    val fraction by animateFloatAsState(shown.toFloat() / maxOf(1, limit), tween(800, easing = StandardEasing), label = "bindings")
+    val fraction by animateFloatAsState(shown.toFloat() / maxOf(1, limit), SenMotion.slowSpatial(), label = "bindings")
     Column(modifier.fillMaxWidth().padding(horizontal = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Привязки", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
@@ -68,7 +68,7 @@ fun BindingsBar(from: Int, to: Int, limit: Int, modifier: Modifier = Modifier) {
 @Composable
 fun PendingBindingsBar(label: String, modifier: Modifier = Modifier) {
     val t = rememberInfiniteTransition(label = "pending")
-    val x by t.animateFloat(-1f, 3.4f, infiniteRepeatable(tween(1100, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)), RepeatMode.Restart), label = "x")
+    val x by t.animateFloat(-1f, 3.4f, infiniteRepeatable(tween(1100, easing = SenMotion.Emphasized), RepeatMode.Restart), label = "x")
     Column(modifier.fillMaxWidth().padding(horizontal = 2.dp).semantics { contentDescription = label }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text("Привязки", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)

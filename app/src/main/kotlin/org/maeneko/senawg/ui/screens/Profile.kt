@@ -42,6 +42,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.maeneko.senawg.ui.theme.screenMargin
 import org.maeneko.senawg.core.format.formatAgo
 import org.maeneko.senawg.core.format.formatDate
 import org.maeneko.senawg.core.format.formatRubles
@@ -55,8 +56,9 @@ import org.maeneko.senawg.core.ma7.PromoResult
 import org.maeneko.senawg.core.sen.accountName
 import org.maeneko.senawg.core.sen.hasAccessToken
 import org.maeneko.senawg.ui.ProfileApi
+import org.maeneko.senawg.ui.components.LocalNavInset
 import org.maeneko.senawg.ui.components.BtnVariant
-import org.maeneko.senawg.ui.components.EmphasizedDecelerate
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.FactRow
 import org.maeneko.senawg.ui.components.MA7_BOT_URL
@@ -105,7 +107,7 @@ internal fun openBot(context: android.content.Context) {
  */
 @Composable
 fun ProfileScreen(logins: List<String>, keyless: List<String>, api: ProfileApi, nowMs: Long, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(horizontal = 16.dp, vertical = 4.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(start = screenMargin(), end = screenMargin(), top = 4.dp, bottom = 4.dp + LocalNavInset.current), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         logins.forEach { login -> key(login) { ProfileSection(login, login in keyless, api, nowMs) } }
     }
 }
@@ -187,7 +189,7 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
 
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.sen.surfaceBright, border = BorderStroke(1.dp, MaterialTheme.sen.outlineVariant)) {
         // An answer that came in (or changed) grows the card smoothly instead of pushing everything under it in one frame.
-        Column(Modifier.animateContentSize(tween(300, easing = EmphasizedDecelerate)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.animateContentSize(SenMotion.defaultSpatial()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

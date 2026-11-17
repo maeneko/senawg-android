@@ -4,10 +4,8 @@ import android.os.SystemClock
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.CubicBezierEasing
-import androidx.compose.animation.core.FastOutLinearInEasing
-import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.tween
+import org.maeneko.senawg.ui.theme.SenMotion
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
@@ -26,10 +24,7 @@ import kotlinx.coroutines.launch
  */
 val LocalLogoScope = staticCompositionLocalOf<SharedTransitionScope?> { null }
 
-const val LOGO_MOVE_MS = 900
-
-/** Off at once, then a long, slow landing: most of the way is covered in the first third of the time. */
-private val Glide = CubicBezierEasing(0.05f, 0.8f, 0.1f, 1f)
+const val LOGO_MOVE_MS = SenMotion.Long4
 
 /** [here]: the logo is in this place now. The place that stops being it hands the logo over to the one that starts. */
 @OptIn(ExperimentalSharedTransitionApi::class)
@@ -37,14 +32,14 @@ private val Glide = CubicBezierEasing(0.05f, 0.8f, 0.1f, 1f)
 fun Modifier.sharedLogo(here: Boolean): Modifier {
     val scope = LocalLogoScope.current ?: return this
     return with(scope) {
-        sharedElementWithCallerManagedVisibility(rememberSharedContentState("logo"), here, boundsTransform = { _, _ -> tween(LOGO_MOVE_MS, easing = Glide) })
+        sharedElementWithCallerManagedVisibility(rememberSharedContentState("logo"), here, boundsTransform = { _, _ -> tween(LOGO_MOVE_MS, easing = SenMotion.Emphasized) })
     }
 }
 
 private const val TAPS_TO_HOP = 3
 private const val TAP_GAP_MS = 450L
-private const val HOP_UP_MS = 170
-private const val HOP_DOWN_MS = 210
+private const val HOP_UP_MS = SenMotion.Short3
+private const val HOP_DOWN_MS = SenMotion.Short4
 private val HOP = 14.dp
 private val HOP_MORE = 4.dp
 private val HOP_MAX = 30.dp
@@ -70,10 +65,10 @@ fun Modifier.hopsOnTaps(): Modifier {
             val height = with(density) { (HOP + HOP_MORE * (taps[0] - TAPS_TO_HOP)).coerceAtMost(HOP_MAX).toPx() }
             // A new hop takes over from wherever the last one is.
             scope.launch {
-                lift.animateTo(height, tween(HOP_UP_MS, easing = LinearOutSlowInEasing))
-                lift.animateTo(0f, tween(HOP_DOWN_MS, easing = FastOutLinearInEasing))
-                lift.animateTo(height / 4, tween(HOP_UP_MS / 2, easing = LinearOutSlowInEasing))
-                lift.animateTo(0f, tween(HOP_DOWN_MS / 2, easing = FastOutLinearInEasing))
+                lift.animateTo(height, tween(HOP_UP_MS, easing = SenMotion.EmphasizedDecelerate))
+                lift.animateTo(0f, tween(HOP_DOWN_MS, easing = SenMotion.EmphasizedAccelerate))
+                lift.animateTo(height / 4, tween(HOP_UP_MS / 2, easing = SenMotion.EmphasizedDecelerate))
+                lift.animateTo(0f, tween(HOP_DOWN_MS / 2, easing = SenMotion.EmphasizedAccelerate))
             }
         }
 }

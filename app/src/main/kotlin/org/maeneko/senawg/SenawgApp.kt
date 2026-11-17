@@ -50,6 +50,7 @@ import org.maeneko.senawg.vpn.HttpMa7Transport
 import org.maeneko.senawg.data.SecretStore
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.TunnelStore
+import org.maeneko.senawg.data.WallpaperStore
 import org.maeneko.senawg.vpn.ApkInstaller
 import org.maeneko.senawg.vpn.EngineCrypto
 import org.maeneko.senawg.vpn.EngineLog
@@ -85,6 +86,8 @@ class Graph(val app: Application) {
     val log = LogStore()
     val engineLog = EngineLog(log)
     val settings = SettingsStore(app.filesDir)
+    /** The wallpaper (picture + its blur/dim/fade/…): a store of its own, as on the desktop, not part of settings.json. */
+    val wallpapers = WallpaperStore(app)
     private val secrets = SecretStore(File(app.filesDir, "secrets.bin"), KeystoreCipher())
     val tunnels = TunnelStore(app.filesDir, secrets)
     val network = NetworkMonitor(app).also { it.start() }

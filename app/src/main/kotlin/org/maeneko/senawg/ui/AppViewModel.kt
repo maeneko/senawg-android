@@ -1,5 +1,6 @@
 package org.maeneko.senawg.ui
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -36,6 +37,7 @@ import org.maeneko.senawg.core.sen.CachedDevices
 import org.maeneko.senawg.core.sen.SenState
 import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.settings.resolveDns
+import org.maeneko.senawg.core.wallpaper.WallpaperState
 import org.maeneko.senawg.core.tunnel.AppState
 import org.maeneko.senawg.vpn.measurePing
 
@@ -53,6 +55,12 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     val state: StateFlow<AppState> = graph.manager.state
     val settings: StateFlow<UiSettings> = graph.settings.flow
     val logs: StateFlow<List<LogEntry>> = graph.log.entries
+
+    /** The wallpaper: the picture and how it sits behind the interface. */
+    val wallpaper: StateFlow<WallpaperState> = graph.wallpapers.flow
+    fun updateWallpaper(change: (WallpaperState) -> WallpaperState) = graph.wallpapers.update(change)
+    suspend fun importWallpaper(uri: Uri): Boolean = graph.wallpapers.importUri(uri)
+    fun clearWallpaper() = graph.wallpapers.clearImage()
 
     /** The master keys (sen://): their state for the «Ключ» screen and the groups of the server list. */
     val keys: StateFlow<SenState> = graph.sen.state

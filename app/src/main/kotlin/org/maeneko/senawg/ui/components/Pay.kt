@@ -5,7 +5,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -57,6 +56,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.core.ma7.PaymentDetails
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
 /** The bot a person writes to when a payment was turned down (the site links the same one). */
@@ -74,8 +74,7 @@ fun AmountBox(label: String, sum: String, sub: String, modifier: Modifier = Modi
     }
 }
 
-private const val ROLL_MS = 300
-private val Roll = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private const val ROLL_MS = SenMotion.Medium2
 
 /**
  * The sum as an odometer: on a change only the signs that differ turn, each in its own window — up when the sum grows, down when
@@ -94,8 +93,8 @@ private fun RollingSum(sum: String, style: TextStyle, color: Color) {
                     ch, Modifier.clipToBounds(),
                     transitionSpec = {
                         val dir = if (up) 1 else -1
-                        (fadeIn(tween(ROLL_MS, easing = Roll)) + slideInVertically(tween(ROLL_MS, easing = Roll)) { it * dir }) togetherWith
-                            (fadeOut(tween(ROLL_MS / 2)) + slideOutVertically(tween(ROLL_MS, easing = Roll)) { -it * dir }) using
+                        (fadeIn(tween(ROLL_MS, easing = SenMotion.Emphasized)) + slideInVertically(tween(ROLL_MS, easing = SenMotion.Emphasized)) { it * dir }) togetherWith
+                            (fadeOut(tween(ROLL_MS / 2)) + slideOutVertically(tween(ROLL_MS, easing = SenMotion.Emphasized)) { -it * dir }) using
                             SizeTransform(clip = false)
                     },
                     contentAlignment = Alignment.Center,
@@ -179,7 +178,7 @@ fun PaymentSteps(text: String) {
 fun PaymentResult(approved: Boolean, title: String, compact: Boolean = false, text: @Composable () -> Unit) {
     val (bg, fg) = if (approved) MaterialTheme.sen.okBg to MaterialTheme.sen.okFg else MaterialTheme.sen.errorBg to MaterialTheme.sen.errorFg
     val grow = remember { Animatable(0.6f) }
-    LaunchedEffect(Unit) { grow.animateTo(1f, tween(320, easing = EmphasizedDecelerate)) }
+    LaunchedEffect(Unit) { grow.animateTo(1f, SenMotion.defaultSpatial()) }
     val mark = @Composable {
         Box(
             Modifier.size(if (compact) 40.dp else 64.dp).graphicsLayer { scaleX = grow.value; scaleY = grow.value; alpha = (grow.value - 0.6f) / 0.4f }.clip(CircleShape).background(bg),

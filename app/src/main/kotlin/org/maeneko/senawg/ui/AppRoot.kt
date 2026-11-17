@@ -10,6 +10,7 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.SharedTransitionLayout
@@ -22,6 +23,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
@@ -98,6 +101,10 @@ import org.maeneko.senawg.ui.components.SenDialog
 import org.maeneko.senawg.ui.components.SenIcon
 import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SenIconImage
+import org.maeneko.senawg.ui.components.SenBottomBar
+import org.maeneko.senawg.ui.components.LocalNavInset
+import org.maeneko.senawg.ui.components.NavHeight
+import org.maeneko.senawg.core.settings.InterfaceMode
 import org.maeneko.senawg.ui.components.UpdateUi
 import org.maeneko.senawg.ui.components.previewOf
 import org.maeneko.senawg.ui.screens.AppFacts
@@ -108,18 +115,25 @@ import org.maeneko.senawg.ui.screens.SettingsScreen
 import org.maeneko.senawg.ui.screens.SettingsTab
 import org.maeneko.senawg.ui.screens.SettingsTabs
 import org.maeneko.senawg.ui.components.LocalPageScrolled
-import org.maeneko.senawg.ui.components.EmphasizedAccelerate
-import org.maeneko.senawg.ui.components.EmphasizedDecelerate
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.togetherWith
 import org.maeneko.senawg.ui.components.PageTop
 import org.maeneko.senawg.ui.screens.TunnelsScreen
 import org.maeneko.senawg.ui.screens.WelcomeScreen
+import org.maeneko.senawg.ui.theme.LocalNavSkin
 import org.maeneko.senawg.ui.theme.PillShape
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.SenTheme
+import org.maeneko.senawg.ui.theme.screenMargin
 import org.maeneko.senawg.ui.theme.sen
+import org.maeneko.senawg.ui.wallpaper.WallpaperLayer
+import org.maeneko.senawg.ui.wallpaper.rememberWallpaperBitmap
+import org.maeneko.senawg.ui.wallpaper.rememberWallpaperPalette
+import dev.chrisbanes.haze.HazeState
+import dev.chrisbanes.haze.hazeSource
+import androidx.compose.ui.graphics.Color
+import java.io.File
 import org.maeneko.senawg.mobile.Mobile
 
 private enum class View { Tunnels, Key, Profile, Settings }
@@ -137,7 +151,11 @@ fun AppRoot(vm: AppViewModel) {
     val keyless by vm.keyless.collectAsStateWithLifecycle()
     val updateState by vm.update.collectAsStateWithLifecycle()
     val logEntries by vm.logs.collectAsStateWithLifecycle()
+    val wallpaper by vm.wallpaper.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
+    val wallpaperFile = remember(wallpaper.img) { wallpaper.img?.let { File(ctx.filesDir, "wallpapers/$it") } }
+    val wallpaperBitmap = rememberWallpaperBitmap(wallpaperFile)
+    val wallpaperPalette = rememberWallpaperPalette(wallpaperBitmap)
 
     var view by rememberSaveable { mutableStateOf(View.Tunnels) }
     var tab by rememberSaveable { mutableStateOf(SettingsTab.App) }
@@ -214,15 +232,31 @@ fun AppRoot(vm: AppViewModel) {
     }
 
     val pageScrolled = remember { mutableStateOf(false) }
-    SenTheme(settings.theme, settings.dynamicColor) {
+    val hazeState = remember { HazeState() }
+    val scope = rememberCoroutineScope()
+    val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+        if (uri != null) scope.launch { vm.importWallpaper(uri) }
+    }
+    SenTheme(settings.theme, settings.dynamicColor, wallpaper, wallpaperPalette, settings.interfaceMode) {
         val welcome = app.tunnels.isEmpty() || welcomeHold
+        // The strip rides over the pages (as the desktop's does), so they keep its height free at their foot. Below the
+        // strip lies the system's bar, which each page would otherwise also have to make room for.
+        val systemFoot = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+        val navInset = (if (settings.interfaceMode == InterfaceMode.LEGACY) 80.dp else NavHeight) + systemFoot
+        Box(Modifier.fillMaxSize()) {
+        // One surface holds the picture and the pages: the bar blurs whatever of it stands behind the strip, not just
+        // the wallpaper — a list sliding out from under the bar is what makes the frost read as glass.
+        Box(Modifier.fillMaxSize().hazeSource(hazeState)) {
+        WallpaperLayer(wallpaper, wallpaperBitmap, online = app.activeId != null)
+        CompositionLocalProvider(LocalNavInset provides navInset) {
         SharedTransitionLayout {
             CompositionLocalProvider(LocalLogoScope provides this) {
                 // The first key in: the greeting lets go, the logo flies to the header's corner, and the application comes in around it.
                 AnimatedContent(
                     welcome,
                     // Both screens are half see-through while they cross: the window's light background must not show between them.
-                    Modifier.background(MaterialTheme.colorScheme.surface),
+                    // With a wallpaper the layer itself shows through instead, so the second surface does not stack on the scaffold's.
+                    Modifier.background(if (wallpaper.hasImage) Color.Transparent else MaterialTheme.colorScheme.surface),
                     transitionSpec = { fadeIn(tween(APP_IN_MS, APP_IN_DELAY_MS)) togetherWith fadeOut(tween(WELCOME_OUT_MS)) using null },
                     label = "app",
                 ) { welcomeShown ->
@@ -241,37 +275,23 @@ fun AppRoot(vm: AppViewModel) {
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.surface,
                     contentWindowInsets = WindowInsets(0, 0, 0, 0), // the header takes the status bar itself, so the sheet's dimming can cover it
-                    bottomBar = {
-                        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
-                            val colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface,
-                                unselectedIconColor = MaterialTheme.sen.navText, unselectedTextColor = MaterialTheme.sen.navText,
-                                indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                            )
-                            @Composable fun label(text: String, on: Boolean) =
-                                Text(text, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (on) FontWeight.Medium else FontWeight.Normal))
-                            NavigationBarItem(view == View.Tunnels, { view = View.Tunnels }, { SenIconImage(SenIcon.Tunnel, size = 24.dp) }, label = { label("Туннели", view == View.Tunnels) }, colors = colors)
-                            if (keys.subscriptions.isNotEmpty()) {
-                                NavigationBarItem(view == View.Key, { view = View.Key }, { SenIconImage(SenIcon.Key, size = 24.dp) }, label = { label("Ключ", view == View.Key) }, colors = colors)
-                            }
-                            if (accounts.isNotEmpty()) {
-                                NavigationBarItem(view == View.Profile, { view = View.Profile }, { SenIconImage(SenIcon.User, size = 24.dp) }, label = { label("Профиль", view == View.Profile) }, colors = colors)
-                            }
-                            NavigationBarItem(view == View.Settings, { view = View.Settings }, { SenIconImage(SenIcon.Settings, size = 24.dp) }, label = { label("Настройки", view == View.Settings) }, colors = colors)
-                        }
-                    },
+                    // The navigator is not a bar under the pages but a strip over them (see below): the pages run under
+                    // it and keep the last line clear themselves.
                     snackbarHost = {
+                        // Above the strip, not behind it.
+                        Column(Modifier.padding(bottom = navInset)) {
                         SnackbarHost(snackbar)
                         // Comes up softly a few dp as it fades in, and settles down out of sight the same way.
                         AnimatedVisibility(
                             breadShown,
-                            enter = fadeIn(tween(BREAD_IN_MS, easing = EmphasizedDecelerate)) + slideInVertically(tween(BREAD_IN_MS, easing = EmphasizedDecelerate)) { it / 3 } +
-                                scaleIn(tween(BREAD_IN_MS, easing = EmphasizedDecelerate), initialScale = 0.94f),
-                            exit = fadeOut(tween(BREAD_OUT_MS, easing = EmphasizedAccelerate)) + slideOutVertically(tween(BREAD_OUT_MS, easing = EmphasizedAccelerate)) { it / 4 },
+                            enter = fadeIn(tween(BREAD_IN_MS, easing = SenMotion.EmphasizedDecelerate)) + slideInVertically(tween(BREAD_IN_MS, easing = SenMotion.EmphasizedDecelerate)) { it / 3 } +
+                                scaleIn(tween(BREAD_IN_MS, easing = SenMotion.EmphasizedDecelerate), initialScale = 0.94f),
+                            exit = fadeOut(tween(BREAD_OUT_MS, easing = SenMotion.EmphasizedAccelerate)) + slideOutVertically(tween(BREAD_OUT_MS, easing = SenMotion.EmphasizedAccelerate)) { it / 4 },
                         ) {
                             Surface(Modifier.padding(bottom = 16.dp), shape = PillShape, color = MaterialTheme.sen.okBg, contentColor = MaterialTheme.sen.okFg, shadowElevation = 4.dp) {
                                 Text("Хлебушек старается для вас :З", Modifier.padding(horizontal = 18.dp, vertical = 10.dp), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.sen.okFg)
                             }
+                        }
                         }
                     },
                 ) { padding ->
@@ -285,8 +305,10 @@ fun AppRoot(vm: AppViewModel) {
                         androidx.compose.animation.AnimatedContent(
                             view, Modifier.weight(1f).fillMaxWidth(),
                             transitionSpec = {
-                                androidx.compose.animation.fadeIn(tween(PAGE_IN_MS, PAGE_OUT_MS, EmphasizedDecelerate)) togetherWith
-                                    androidx.compose.animation.fadeOut(tween(PAGE_OUT_MS, easing = EmphasizedAccelerate)) using
+                                // The sections cut rather than dissolve: the page lands whole on the frame the tap is made,
+                                // so nothing washes over the old one and the header and the page never tell two stories.
+                                androidx.compose.animation.EnterTransition.None togetherWith
+                                    androidx.compose.animation.ExitTransition.None using
                                     SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
                             },
                             label = "page",
@@ -328,29 +350,45 @@ fun AppRoot(vm: AppViewModel) {
                                 ProfileScreen(accounts, keyless, vm.profile, nowMs)
                             }
                             View.Settings -> {
-                                PageTop { SettingsTabs(tab, { tab = it }, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) }
-                                // Another tab opens at its top, as it did when each was its own page.
-                                androidx.compose.runtime.key(tab) { SettingsScreen(
-                                    tab = tab, settings = settings, keyDns = current?.dns.orEmpty(), logs = logs,
-                                    facts = AppFacts(
-                                        version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
-                                        canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
-                                        alwaysOn = alwaysOn.first, lockdown = alwaysOn.second,
-                                    ),
-                                    onChange = vm::update, onClearLogs = vm::clearLogs,
-                                    onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
-                                    // Asked once in the system's dialog; once refused, only its settings can change it.
-                                    onAskNotifications = {
-                                        if (!notificationsGranted && !notificationsAsked) { notificationsAsked = true; notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } else openNotificationSettings(ctx)
-                                    },
-                                    onAllowBackground = { allowBackground(ctx) },
-                                    onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
-                                    update = UpdateUi(
-                                        state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
-                                        onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onPause = vm::pauseUpdate, onInstall = vm::installUpdate,
-                                    ),
-                                    onAbout = ::aboutTapped,
-                                ) }
+                                // In the modern interface the sections ride the bottom navigator (see bottomBar);
+                                // the top row of tabs lives in the legacy one alone, as on the desktop.
+                                if (settings.interfaceMode == InterfaceMode.LEGACY) {
+                                    PageTop { SettingsTabs(tab, { tab = it }, Modifier.padding(start = screenMargin(), end = screenMargin(), bottom = 8.dp)) }
+                                }
+                                // Another tab cuts, as the sections do: the page lands whole on the tap, so the strip
+                                // and the page under it never show two tabs at once. No holder wraps it either — a
+                                // holder keeps the leaving tab composed for a frame, and the two pages would ghost
+                                // through each other on the cut.
+                                // Keyed by the tab: the holder is gone, so without a key the one scroll state would
+                                // follow every tab and a section could open halfway down. A new key per tab gives each
+                                // its own state again — still no frame of cross-over.
+                                androidx.compose.runtime.key(tab) {
+                                    SettingsScreen(
+                                        tab = tab, settings = settings, keyDns = current?.dns.orEmpty(), logs = logs,
+                                        facts = AppFacts(
+                                            version = appVersion(ctx), engine = Mobile.version(), notificationsGranted = notificationsGranted,
+                                            canAskNotifications = Build.VERSION.SDK_INT >= 33, dynamicColorAvailable = Build.VERSION.SDK_INT >= 31, batteryUnrestricted = batteryUnrestricted,
+                                            alwaysOn = alwaysOn.first, lockdown = alwaysOn.second,
+                                        ),
+                                        onChange = vm::update, onClearLogs = vm::clearLogs,
+                                        onOpenVpnSettings = { ctx.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) },
+                                        // Asked once in the system's dialog; once refused, only its settings can change it.
+                                        onAskNotifications = {
+                                            if (!notificationsGranted && !notificationsAsked) { notificationsAsked = true; notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) } else openNotificationSettings(ctx)
+                                        },
+                                        onAllowBackground = { allowBackground(ctx) },
+                                        onReport = if (reportLogins.isNotEmpty()) ({ reporting = true }) else null,
+                                        update = UpdateUi(
+                                            state = updateState, nowMs = nowMs, auto = settings.autoUpdate, onAuto = { on -> vm.update { it.copy(autoUpdate = on) } },
+                                            onCheck = vm::checkUpdate, onDownload = vm::downloadUpdate, onPause = vm::pauseUpdate, onInstall = vm::installUpdate,
+                                        ),
+                                        onAbout = ::aboutTapped,
+                                        wallpaper = wallpaper,
+                                        onChangeWallpaper = vm::updateWallpaper,
+                                        onPickWallpaper = { wallpaperPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+                                        onClearWallpaper = vm::clearWallpaper,
+                                    )
+                                }
                             }
                         }
                         } }
@@ -405,31 +443,73 @@ fun AppRoot(vm: AppViewModel) {
                 }
             }
         }
+        }
+        }
+        // The strip floats over the pages, as the desktop's does, so what slides out from under it is what the frost
+        // softens. It comes in with the application rather than with the greeting.
+        AnimatedVisibility(
+            visible = !welcome,
+            modifier = Modifier.align(Alignment.BottomCenter),
+            enter = fadeIn(tween(APP_IN_MS, APP_IN_DELAY_MS)),
+            exit = fadeOut(tween(WELCOME_OUT_MS)),
+        ) {
+            val frostOn = settings.navBlurOn && settings.navBlur > 0
+            if (settings.interfaceMode == InterfaceMode.LEGACY) {
+                LegacyNavBar(view, keys.subscriptions.isNotEmpty(), accounts.isNotEmpty()) { target ->
+                    if (target == View.Settings) tab = SettingsTab.App
+                    view = target
+                }
+            } else {
+                val stops = buildList {
+                    add(Triple(View.Tunnels, SenIcon.Home, "Главная"))
+                    if (keys.subscriptions.isNotEmpty()) add(Triple(View.Key, SenIcon.Key, "Ключ"))
+                    if (accounts.isNotEmpty()) add(Triple(View.Profile, SenIcon.User, "Профиль"))
+                }
+                val tabIcons = listOf(SenIcon.Settings, SenIcon.Sliders, SenIcon.Globe, SenIcon.Question)
+                SenBottomBar(
+                    stops = stops.map { it.second to it.third },
+                    selectedStop = stops.indexOfFirst { it.first == view },
+                    onStop = { view = stops[it].first },
+                    // The gear opens the sections from the top: settings are entered afresh each time, not where
+                    // the last visit left off, so the same tap always lands on the same page.
+                    onSettings = { tab = SettingsTab.App; view = View.Settings },
+                    settingsOpen = view == View.Settings,
+                    settingsTabs = SettingsTab.entries.mapIndexed { i, t -> tabIcons[i] to t.label },
+                    selectedTab = tab.ordinal,
+                    onTab = { tab = SettingsTab.entries[it] },
+                    onBack = { view = View.Tunnels },
+                    haze = hazeState,
+                    blurRadius = settings.navBlur,
+                    frostOn = frostOn,
+                )
+            }
+        }
+        }
     }
 }
 
-/** A change of section: the old page is gone in [PAGE_OUT_MS], then the new one comes in over [PAGE_IN_MS]. */
-private const val PAGE_OUT_MS = 90
-private const val PAGE_IN_MS = 220
+/** A change of section: the M3 fade-through beat — the old page clears, then the new one settles. */
+private const val PAGE_OUT_MS = SenMotion.Short2
+private const val PAGE_IN_MS = SenMotion.Medium1
 
 /** Into the application after the first key: the greeting goes quickly, the application gathers while the logo lands. */
-private const val WELCOME_OUT_MS = 200
+private const val WELCOME_OUT_MS = SenMotion.Short4
 private const val BREAD_MS = 2500L
 private const val BREAD_TAPS = 8
 private const val BREAD_TAP_GAP_MS = 700L
-private const val BREAD_IN_MS = 420
-private const val BREAD_OUT_MS = 320
-private const val APP_IN_DELAY_MS = 120
-private const val APP_IN_MS = 520
+private const val BREAD_IN_MS = SenMotion.Medium4
+private const val BREAD_OUT_MS = SenMotion.Medium2
+private const val APP_IN_DELAY_MS = SenMotion.Short2
+private const val APP_IN_MS = SenMotion.Long2
 
 /** The title rolls as one strip: the old line and the new one move together, at the same pace. */
-private const val TITLE_ROLL_MS = 300
-private val TitleRoll = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private const val TITLE_ROLL_MS = SenMotion.Medium2
+private val TitleRoll = SenMotion.Emphasized
 
 /** Logo, the title (the app and its version on «Туннели», the section's name elsewhere) and, there, a plain «+». */
 @Composable
 private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> Unit) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = screenMargin(), end = screenMargin(), top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.logo), null, Modifier.sharedLogo(logoHere).size(32.dp).hopsOnTaps().clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
         // On a change of section the title rolls: the old one goes up out of its line as the new one comes up into it, like a drum turning,
@@ -437,25 +517,56 @@ private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> 
         androidx.compose.animation.AnimatedContent(
             view, Modifier.weight(1f).height(35.dp).clipToBounds(),
             transitionSpec = {
-                (androidx.compose.animation.fadeIn(tween(TITLE_ROLL_MS, easing = TitleRoll)) + androidx.compose.animation.slideInVertically(tween(TITLE_ROLL_MS, easing = TitleRoll)) { it }) togetherWith
-                    (androidx.compose.animation.fadeOut(tween(TITLE_ROLL_MS / 2)) + androidx.compose.animation.slideOutVertically(tween(TITLE_ROLL_MS, easing = TitleRoll)) { -it }) using
+                // The title cuts with the page it names: one frame, one section — no roll left running over a landed page.
+                androidx.compose.animation.EnterTransition.None togetherWith
+                    androidx.compose.animation.ExitTransition.None using
                     SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
             },
             contentAlignment = Alignment.CenterStart,
             label = "brand",
         ) { shown ->
+            // With a picture behind them the title and its version lie bare on it, so they take the backdrop's ink too.
+            val skin = LocalNavSkin.current
+            val ink = if (skin.bare) skin.strong else Color.Unspecified
+            val muted = if (skin.bare) skin.text else MaterialTheme.sen.onSurfaceMuted
             // The whole line, whatever the title: a title box the size of its words is centred in the line while the two swap, and jumps.
             Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.Center) {
-                Text(when (shown) { View.Settings -> "Настройки"; View.Key -> "Ключ"; View.Profile -> "Профиль"; View.Tunnels -> "SenAWG" }, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp))
-                if (shown == View.Tunnels) Text("v$version-android", style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = MaterialTheme.sen.onSurfaceMuted)
+                Text(when (shown) { View.Settings -> "Настройки"; View.Key -> "Ключ"; View.Profile -> "Профиль"; View.Tunnels -> "SenAWG" }, style = MaterialTheme.typography.titleSmall.copy(lineHeight = 20.sp), color = ink)
+                if (shown == View.Tunnels) Text("v$version-android", style = MaterialTheme.typography.labelSmall.copy(lineHeight = 15.sp), color = muted)
             }
         }
         // Its place is kept on every section: were the title's line to widen as it fades, the title would jump sideways mid-roll.
-        Box(Modifier.size(44.dp)) {
-            androidx.compose.animation.AnimatedVisibility(view == View.Tunnels, enter = androidx.compose.animation.fadeIn(tween(200, 60)), exit = androidx.compose.animation.fadeOut(tween(120))) {
+        Box(Modifier.size(48.dp)) {
+            androidx.compose.animation.AnimatedVisibility(view == View.Tunnels, enter = androidx.compose.animation.EnterTransition.None, exit = androidx.compose.animation.ExitTransition.None) {
                 SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd, tint = MaterialTheme.colorScheme.primary)
             }
         }
+    }
+}
+
+/** The 0.9.0 bar (the «Легаси» interface): every stop a pill over its own icon, the label under it, all in a row. */
+@Composable
+private fun LegacyNavBar(view: View, hasKey: Boolean, hasProfile: Boolean, onSelect: (View) -> Unit) {
+    // The old bar is solid: with a picture behind, the translucent surface let the cards read through the icons.
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 1f)) {
+        val colors = NavigationBarItemDefaults.colors(
+            selectedIconColor = MaterialTheme.colorScheme.onPrimaryContainer, selectedTextColor = MaterialTheme.colorScheme.onSurface,
+            unselectedIconColor = MaterialTheme.sen.navText, unselectedTextColor = MaterialTheme.sen.navText,
+            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+        )
+        @Composable fun stop(v: View, icon: SenIcon, text: String) {
+            NavigationBarItem(
+                selected = view == v,
+                onClick = { onSelect(v) },
+                icon = { SenIconImage(icon, size = 24.dp) },
+                label = { Text(text, style = MaterialTheme.typography.labelMedium) },
+                colors = colors,
+            )
+        }
+        stop(View.Tunnels, SenIcon.Home, "Главная")
+        if (hasKey) stop(View.Key, SenIcon.Key, "Ключ")
+        if (hasProfile) stop(View.Profile, SenIcon.User, "Профиль")
+        stop(View.Settings, SenIcon.Settings, "Настройки")
     }
 }
 

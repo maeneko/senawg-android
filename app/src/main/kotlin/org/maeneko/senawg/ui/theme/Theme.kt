@@ -19,7 +19,9 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
 import androidx.core.view.WindowCompat
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -27,6 +29,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.core.settings.ThemeMode
+import org.maeneko.senawg.core.settings.InterfaceMode
+import org.maeneko.senawg.core.wallpaper.DimTone
+import org.maeneko.senawg.core.wallpaper.Palette
+import org.maeneko.senawg.core.wallpaper.WALLPAPER_DEFAULTS
+import org.maeneko.senawg.core.wallpaper.WallpaperColors
+import org.maeneko.senawg.core.wallpaper.WallpaperState
+import org.maeneko.senawg.core.wallpaper.accentTokens
+import org.maeneko.senawg.core.wallpaper.backdropTooDark
 
 /** What the desktop's tokens.css has beyond Material's roles: the status chips, the danger text, the muted ink. */
 @Immutable
@@ -97,6 +107,23 @@ private val DarkScheme = darkColorScheme(
 
 private val LocalSenColors = staticCompositionLocalOf { LightSen }
 
+/**
+ * The navigator's ink and glass. The strip floats on the bare picture, so it takes the backdrop's own light — the
+ * desktop's `fsw-bare` tokens — instead of the window's: a light theme over a dark picture keeps a dark glass and
+ * cream ink, and a dark theme over a bright one keeps a pale glass and dark ink.
+ */
+@Immutable
+data class NavSkin(val text: Color, val strong: Color, val glassBase: Color, val activeBase: Color, val bare: Boolean = false)
+
+private val LightNav = NavSkin(LightSen.navText, LightScheme.onSurface, LightScheme.surfaceContainer, LightScheme.surfaceContainerHigh)
+private val DarkNav = NavSkin(DarkSen.navText, DarkScheme.onSurface, DarkScheme.surfaceContainer, DarkScheme.surfaceContainerHigh)
+
+/** [NavSkin] of the theme currently in force — the backdrop's, not the window's. */
+val LocalNavSkin = staticCompositionLocalOf { LightNav }
+
+/** Which of the two looks the icons are drawn in; the settings own it, the app supplies it. */
+val LocalInterfaceMode = compositionLocalOf { InterfaceMode.MODERN }
+
 /** The desktop's extra tokens, next to MaterialTheme.colorScheme. */
 val MaterialTheme.sen: SenColors
     @Composable @ReadOnlyComposable get() = LocalSenColors.current
@@ -128,7 +155,14 @@ private val SenShapes = Shapes(
 )
 
 @Composable
-fun SenTheme(mode: ThemeMode, dynamicColor: Boolean, content: @Composable () -> Unit) {
+fun SenTheme(
+    mode: ThemeMode,
+    dynamicColor: Boolean,
+    wallpaper: WallpaperState = WALLPAPER_DEFAULTS,
+    palette: Palette? = null,
+    interfaceMode: InterfaceMode = InterfaceMode.MODERN,
+    content: @Composable () -> Unit,
+) {
     val dark = when (mode) {
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
         ThemeMode.LIGHT -> false
@@ -146,14 +180,64 @@ fun SenTheme(mode: ThemeMode, dynamicColor: Boolean, content: @Composable () -> 
             if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         }
     }
-    val scheme: ColorScheme = when {
+    val base: ColorScheme = when {
         dynamicColor && Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> DarkScheme
         else -> LightScheme
     }
-    CompositionLocalProvider(LocalSenColors provides if (dark) DarkSen else LightSen) {
+    // The wallpaper outranks both Material You and the brand: its picture's own seeds colour the accents, and the
+    // surfaces take the fade so the picture shows through around the cards.
+    val scheme: ColorScheme = if (wallpaper.hasImage) {
+        val seeds = palette?.seeds
+        val coloured = if (seeds != null) base.withAccents(accentTokens(seeds, dark)) else base
+        coloured.withTranslucentSurfaces(wallpaper.fade)
+    } else {
+        base
+    }
+    CompositionLocalProvider(
+        LocalSenColors provides if (dark) DarkSen else LightSen,
+        // The bar lies on the picture itself, so its glass and ink follow the backdrop: the picture and the scrim
+        // composed, tested against the midpoint (the desktop's backdropTooDark).
+        LocalNavSkin provides (if (bareDark(wallpaper, palette, scheme, dark)) DarkNav else LightNav).copy(bare = wallpaper.hasImage && palette != null),
+        LocalInterfaceMode provides interfaceMode,
+    ) {
         MaterialTheme(colorScheme = scheme, typography = SenTypography, shapes = SenShapes, content = content)
     }
 }
+
+/** True when the composed backdrop (picture under the scrim) falls on the dark side of the midpoint. */
+private fun bareDark(wallpaper: WallpaperState, palette: Palette?, scheme: ColorScheme, dark: Boolean): Boolean {
+    if (!wallpaper.hasImage || palette == null) return dark
+    val tone = when (wallpaper.tone) {
+        DimTone.LIGHT -> Color(0xFFFDFAF6)
+        DimTone.DARK -> Color(0xFF14110D)
+        DimTone.AUTO -> scheme.surface.copy(alpha = 1f)
+    }
+    return backdropTooDark(palette.lum, wallpaper.dim, tone.luminance())
+}
+
+/** The accent roles from the picture's seeds, over whatever scheme (brand or Material You) was in force. */
+private fun ColorScheme.withAccents(c: WallpaperColors): ColorScheme = copy(
+    primary = Color(c.primary),
+    onPrimary = Color(c.onPrimary),
+    primaryContainer = Color(c.primaryContainer),
+    onPrimaryContainer = Color(c.onPrimaryContainer),
+    secondaryContainer = Color(c.secondaryContainer),
+    onSecondaryContainer = Color(c.onSecondaryContainer),
+    tertiaryContainer = Color(c.tertiaryContainer),
+    onTertiaryContainer = Color(c.onTertiaryContainer),
+)
+
+/** The surface family at [fade] alpha, so the picture under the interface is seen around the cards. */
+private fun ColorScheme.withTranslucentSurfaces(fade: Float): ColorScheme = copy(
+    background = background.copy(alpha = fade),
+    surface = surface.copy(alpha = fade),
+    surfaceContainerLowest = surfaceContainerLowest.copy(alpha = fade),
+    surfaceContainerLow = surfaceContainerLow.copy(alpha = fade),
+    surfaceContainer = surfaceContainer.copy(alpha = fade),
+    surfaceContainerHigh = surfaceContainerHigh.copy(alpha = fade),
+    surfaceContainerHighest = surfaceContainerHighest.copy(alpha = fade),
+    surfaceBright = surfaceBright.copy(alpha = fade),
+)
 
 val PillShape = RoundedCornerShape(100.dp)

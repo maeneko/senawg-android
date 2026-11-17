@@ -49,4 +49,15 @@ class UiSettingsTest {
         assertEquals(org.maeneko.senawg.core.routing.ROUTING_DEFAULTS, UiSettings(routing = bad).sanitized().routing)
         assertEquals(org.maeneko.senawg.core.routing.ROUTING_DEFAULTS, UiSettings().sanitized().routing)
     }
+
+    @Test
+    fun dohUrlIsAWholeHttpsUrl() {
+        assertTrue(isDohUrl("https://1.1.1.1/dns-query"))
+        assertTrue(isDohUrl("https://dns.example.com/q"))
+        assertFalse(isDohUrl("http://dns.example.com/q"))
+        assertFalse(isDohUrl("https://"))
+        assertFalse(isDohUrl(""))
+        assertEquals("", UiSettings(dohUrl = "ftp://x").sanitized().dohUrl)
+        assertEquals("https://dns.example.com/q", UiSettings(dohUrl = "https://dns.example.com/q").sanitized().dohUrl)
+    }
 }

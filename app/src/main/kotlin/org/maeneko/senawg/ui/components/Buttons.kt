@@ -42,7 +42,7 @@ fun SenButton(
     /** After the text: where pressing it leads («Продвинутые ›»). */
     trailingIcon: SenIcon? = null,
 ) {
-    val m = (if (block) modifier.fillMaxWidth() else modifier).heightIn(min = 44.dp)
+    val m = (if (block) modifier.fillMaxWidth() else modifier).heightIn(min = 40.dp)
     val content: @Composable () -> Unit = {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             if (icon != null) SenIconImage(icon, size = 20.dp)
@@ -81,11 +81,11 @@ fun SenIconButton(
 ) {
     IconButton(
         onClick = onClick,
-        modifier = modifier.size(44.dp).semantics { contentDescription = label },
+        modifier = modifier.size(48.dp).semantics { contentDescription = label },
         enabled = enabled,
         colors = IconButtonDefaults.iconButtonColors(
             contentColor = tint ?: if (danger) MaterialTheme.sen.dangerText else MaterialTheme.colorScheme.onSurface,
             disabledContentColor = (tint ?: MaterialTheme.colorScheme.onSurface).copy(alpha = 0.38f),
         ),
-    ) { SenIconImage(icon, size = 20.dp, tint = if (enabled) (tint ?: if (danger) MaterialTheme.sen.dangerText else MaterialTheme.colorScheme.onSurface) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
+    ) { SenIconImage(icon, size = 24.dp, tint = if (enabled) (tint ?: if (danger) MaterialTheme.sen.dangerText else MaterialTheme.colorScheme.onSurface) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)) }
 }

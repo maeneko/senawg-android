@@ -59,10 +59,11 @@ import org.maeneko.senawg.core.routing.parseRouting
 import org.maeneko.senawg.core.routing.parseRoutingText
 import org.maeneko.senawg.core.routing.planRouting
 import org.maeneko.senawg.core.routing.resolveRouting
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
-private const val SLIDE_OUT_MS = 90
-private const val SLIDE_IN_MS = 220
+private const val SLIDE_OUT_MS = SenMotion.Short2
+private const val SLIDE_IN_MS = SenMotion.Medium1
 
 /** Applications of a list shown before «Показать все». */
 private const val APPS_SHOWN = 5
@@ -100,9 +101,9 @@ fun RoutingEditor(
         advancedOpen, modifier,
         transitionSpec = {
             val dir = if (targetState) 1 else -1
-            (slideInHorizontally(tween(SLIDE_IN_MS, SLIDE_OUT_MS, EmphasizedDecelerate)) { dir * it / 5 } + fadeIn(tween(SLIDE_IN_MS, SLIDE_OUT_MS, EmphasizedDecelerate))) togetherWith
-                (slideOutHorizontally(tween(SLIDE_OUT_MS, easing = EmphasizedAccelerate)) { -dir * it / 5 } + fadeOut(tween(SLIDE_OUT_MS, easing = EmphasizedAccelerate))) using
-                SizeTransform(clip = false) { _, _ -> tween(SLIDE_IN_MS + SLIDE_OUT_MS, easing = EmphasizedDecelerate) }
+            (slideInHorizontally(tween(SLIDE_IN_MS, SLIDE_OUT_MS, SenMotion.EmphasizedDecelerate)) { dir * it / 5 } + fadeIn(tween(SLIDE_IN_MS, SLIDE_OUT_MS, SenMotion.EmphasizedDecelerate))) togetherWith
+                (slideOutHorizontally(tween(SLIDE_OUT_MS, easing = SenMotion.EmphasizedAccelerate)) { -dir * it / 5 } + fadeOut(tween(SLIDE_OUT_MS, easing = SenMotion.EmphasizedAccelerate))) using
+                SizeTransform(clip = false) { _, _ -> tween(SLIDE_IN_MS + SLIDE_OUT_MS, easing = SenMotion.EmphasizedDecelerate) }
         },
         label = "routing",
     ) { open ->
@@ -351,7 +352,7 @@ private fun AppPickerDialog(chosen: List<String>, onDone: (List<String>) -> Unit
                 items(shown, key = { it.pkg }) { app ->
                     val on = app.pkg in picked
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
+                        Modifier.fillMaxWidth().animateItem().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
                             .toggleable(on, role = Role.Checkbox) { if (it) picked += app.pkg else picked -= app.pkg }
                             .padding(horizontal = 4.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),

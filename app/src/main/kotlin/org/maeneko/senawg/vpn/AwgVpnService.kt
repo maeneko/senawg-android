@@ -30,6 +30,10 @@ import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.TunnelSecrets
 import org.maeneko.senawg.core.config.TunnelStats
 import org.maeneko.senawg.core.config.buildUapiSet
+import org.maeneko.senawg.core.settings.DohMode
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.maeneko.senawg.core.config.parseStats
 import org.maeneko.senawg.core.config.splitEndpoint
 import org.maeneko.senawg.core.errors.AppError
@@ -208,6 +212,10 @@ class AwgVpnService : VpnService() {
     private suspend fun resolveEndpoint(endpoint: String): String = withContext(Dispatchers.IO) {
         val host = splitEndpoint(endpoint).first
         if (isIpAddress(host)) return@withContext host
+        // «Сеть» → DoH: the endpoint's name is looked up over HTTPS, on the physical network, before the system's resolver
+        // is asked. When the DoH server cannot answer, the plain lookup below still brings the tunnel up.
+        val settings = graph.settings.current()
+        if (settings.doh != DohMode.OFF) dohLookup(host, settings)?.let { return@withContext it }
         // With the VPN up the default network is the VPN itself: the lookup goes out on the physical one.
         val network = graph.network.best()
         val all = try {
@@ -217,6 +225,28 @@ class AwgVpnService : VpnService() {
         }
         (all.firstOrNull { it is Inet4Address } ?: all.first()).hostAddress!!
     }
+
+    /** One A-record question to a DoH server (`application/dns-json`), answered by Cloudflare or the user's own URL. */
+    private fun dohLookup(host: String, settings: org.maeneko.senawg.core.settings.UiSettings): String? = runCatching {
+        val base = when (settings.doh) {
+            DohMode.CLOUDFLARE -> "https://1.1.1.1/dns-query"
+            DohMode.CUSTOM -> settings.dohUrl
+            DohMode.OFF -> return null
+        }
+        val url = java.net.URL("$base?name=" + java.net.URLEncoder.encode(host, "UTF-8") + "&type=A")
+        val network = graph.network.best()
+        val conn = (network?.openConnection(url) ?: url.openConnection()) as java.net.HttpURLConnection
+        try {
+            conn.setRequestProperty("accept", "application/dns-json")
+            conn.connectTimeout = 5000
+            conn.readTimeout = 5000
+            val body = conn.inputStream.use { it.readBytes().toString(Charsets.UTF_8) }
+            val answer = Json.parseToJsonElement(body).jsonObject["Answer"]?.jsonArray
+            answer?.firstNotNullOfOrNull { it.jsonObject["data"]?.jsonPrimitive?.content?.takeIf(::isIpAddress) }
+        } finally {
+            conn.disconnect()
+        }
+    }.getOrNull()
 
     /**
      * The interface: the tunnel's address, and either the routes the key allows (everything it names goes in) or, when the engine

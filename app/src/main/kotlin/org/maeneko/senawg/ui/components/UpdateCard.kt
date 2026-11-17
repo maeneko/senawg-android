@@ -39,6 +39,8 @@ import org.maeneko.senawg.core.format.formatBytes
 import org.maeneko.senawg.core.settings.ByteUnits
 import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.theme.PillShape
+import org.maeneko.senawg.ui.theme.SenDimens
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
 
 /** What the «Обновления» card needs from the screen: the state of the update, and what its buttons do. */
@@ -83,13 +85,13 @@ fun UpdateCard(ui: UpdateUi, version: String, units: ByteUnits) {
         Look.Busy -> MaterialTheme.colorScheme.surfaceContainerHighest to MaterialTheme.colorScheme.primary
         Look.Error -> MaterialTheme.sen.errorBg to MaterialTheme.sen.errorFg
     }
-    SettingsGroup("Обновления") {
-        Row(Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    SettingsGroup("Обновления", ground = true) {
+        Row(Modifier.fillMaxWidth().padding(start = SenDimens.rowPadding, end = SenDimens.rowPadding, top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(40.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
                 if (h.icon == null) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = fg)
                 else SenIconImage(h.icon, size = 20.dp, tint = fg)
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(h.title, style = MaterialTheme.typography.titleSmall)
                 val hint: String? = when (state) {
                     is UpdateState.Idle -> when {
@@ -105,7 +107,7 @@ fun UpdateCard(ui: UpdateUi, version: String, units: ByteUnits) {
                     is UpdateState.Installing -> "Подтвердите установку в окне Android."
                     is UpdateState.Failed -> null
                 }
-                hint?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted) }
+                hint?.let { RowHint(it) }
                 // Why it failed, or why it still waits: with the code of the error, as everywhere.
                 val said = (state as? UpdateState.Failed)?.message ?: (state as? UpdateState.Ready)?.message
                 said?.let { ErrorText(it, color = MaterialTheme.sen.onSurfaceMuted) }
@@ -124,9 +126,9 @@ fun UpdateCard(ui: UpdateUi, version: String, units: ByteUnits) {
                 }
             }
         }
-        // On the title's left edge, as the rest of the group: the group's own padding is 12 dp short of it. As far below the status as the status is
-        // below the title, and set off from the switch, so it does not read as part of it.
-        val at = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 4.dp)
+        // On the card's own 16dp edge, the line every other row starts on. As far below the status as the status is
+        // below the card's edge, and set off from the switch, so it does not read as part of it.
+        val at = Modifier.padding(start = SenDimens.rowPadding, end = SenDimens.rowPadding, top = 14.dp, bottom = 8.dp)
         when (state) {
             is UpdateState.Available -> SenButton("Скачать обновление", ui.onDownload, at, icon = SenIcon.Down)
             // Pause and go on across the whole card: the one thing to do while it downloads.
@@ -161,8 +163,8 @@ fun UpdatePill(state: UpdateState, onClick: () -> Unit, modifier: Modifier = Mod
     AnimatedVisibility(
         visible = shown,
         modifier = modifier.fillMaxWidth(),
-        enter = fadeIn(tween(420, easing = EmphasizedDecelerate)) + expandVertically(tween(420, easing = EmphasizedDecelerate)),
-        exit = fadeOut(tween(200, easing = EmphasizedAccelerate)) + shrinkVertically(tween(200, easing = EmphasizedAccelerate)),
+        enter = fadeIn(SenMotion.fastEffects()) + expandVertically(SenMotion.defaultSpatial()),
+        exit = fadeOut(SenMotion.fastEffects()) + shrinkVertically(SenMotion.fastSpatial()),
     ) {
         val s = last
         val (text, side) = when (s) {

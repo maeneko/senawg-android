@@ -29,6 +29,21 @@ enum class ThemeMode {
     @SerialName("dark") DARK,
 }
 
+/** The desktop's two looks: modern (Material Symbols, the M3 bar) or legacy (the stroke icons and the old nav). */
+@Serializable
+enum class InterfaceMode {
+    @SerialName("modern") MODERN,
+    @SerialName("legacy") LEGACY,
+}
+
+/** How the endpoint's hostname is looked up: the system's resolver, or DNS-over-HTTPS. */
+@Serializable
+enum class DohMode {
+    @SerialName("off") OFF,
+    @SerialName("cloudflare") CLOUDFLARE,
+    @SerialName("custom") CUSTOM,
+}
+
 /** Same keys and values as the desktop's settings.json for what both have; the rest is Android's. */
 @Serializable
 data class UiSettings(
@@ -36,13 +51,22 @@ data class UiSettings(
     val units: ByteUnits = ByteUnits.DECIMAL,
     /** The user's own DNS servers, primary first. Empty: each server uses the DNS from its key. */
     val dnsCustom: List<String> = emptyList(),
+    /** The endpoint's hostname is resolved over DoH instead of the system's resolver (same choice as the desktop's). */
+    val doh: DohMode = DohMode.OFF,
+    /** The user's own DoH endpoint, used when [doh] is [DohMode.CUSTOM]: a full https:// URL. */
+    val dohUrl: String = "",
     /** Connect to the last used server as soon as the application starts. */
     val autoConnect: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
     /** Material You colours instead of the orange of the brand. */
     val dynamicColor: Boolean = false,
+    /** «Режим интерфейса»: the modern Material Symbols look, or the legacy stroke icons and old nav. */
+    val interfaceMode: InterfaceMode = InterfaceMode.MODERN,
+    /** «Размытие навигации»: the frosted bar over the wallpaper, and how strong its blur is (0–30 dp). */
+    val navBlurOn: Boolean = true,
+    val navBlur: Int = 3,
     /** How often a connected tunnel is probed end to end again, in seconds; 0 = only once, at connect. */
-    val recheckSec: Int = 60,
+    val recheckSec: Int = 30,
     val lastTunnelId: String? = null,
     /** The tunnel was up and the person has not turned it off: if the system kills the process, the service brings it back. */
     val wantedUp: Boolean = false,
@@ -84,10 +108,19 @@ fun isIpAddress(value: String): Boolean {
     }
 }
 
+/** A DoH endpoint is a full https:// URL with a host (the desktop's isDohUrl). */
+fun isDohUrl(value: String): Boolean {
+    val v = value.trim()
+    if (!v.startsWith("https://", ignoreCase = true) || v.length <= 8) return false
+    return runCatching { java.net.URI(v).host?.isNotEmpty() == true }.getOrDefault(false)
+}
+
 /** Keeps what is valid and puts a default where it is not: the file may come from anywhere. */
 fun UiSettings.sanitized(): UiSettings = copy(
     dnsCustom = if (dnsCustom.all(::isIpAddress)) dnsCustom.distinct().take(MAX_CUSTOM_DNS) else emptyList(),
-    recheckSec = if (validRecheck(recheckSec)) recheckSec else 60,
+    dohUrl = if (isDohUrl(dohUrl)) dohUrl.trim() else "",
+    recheckSec = if (validRecheck(recheckSec)) recheckSec else 30,
+    navBlur = navBlur.coerceIn(0, 30),
     dismissedNotices = dismissedNotices.filter { it.length <= 200 }.distinct().takeLast(MAX_DISMISSED),
     // The lists end up in the engine's matcher and in the system's routing: only text that parses, as typed.
     routing = sanitizeRouting(WITH_DEFAULTS.encodeToJsonElement(RoutingSettings.serializer(), routing)) ?: ROUTING_DEFAULTS,

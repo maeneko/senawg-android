@@ -5,7 +5,6 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -42,12 +41,8 @@ import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.core.ma7.AppNotice
 import org.maeneko.senawg.core.config.detectAwgVersion
 import org.maeneko.senawg.core.format.endpointHost
+import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.ui.theme.sen
-
-/** Emphasized decelerate / accelerate / standard: the MD3 curves of design.md. */
-val EmphasizedDecelerate = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
-val EmphasizedAccelerate = CubicBezierEasing(0.3f, 0f, 0.8f, 0.15f)
-val StandardEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 val Mono = FontFamily.Monospace
 
@@ -57,13 +52,22 @@ fun VersionText(tunnel: Tunnel, tint: Color = MaterialTheme.sen.onSurfaceMuted) 
     Text(detectAwgVersion(tunnel.awg).label, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
 }
 
-/** `host · version [· ping]`, the second line of a server: 12 sp, the address in mono. */
+/**
+ * `host · version [· ping]`, the second line of a server: 12 sp, the address in mono. [versionFirst] reads the
+ * pair the other way round — the modern server list says the version first and the address second, as on the desktop.
+ */
 @Composable
-fun ServerSubline(tunnel: Tunnel, ping: String? = null, tint: Color = MaterialTheme.sen.onSurfaceMuted) {
+fun ServerSubline(tunnel: Tunnel, ping: String? = null, tint: Color = MaterialTheme.sen.onSurfaceMuted, versionFirst: Boolean = false) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (versionFirst) {
+            VersionText(tunnel, tint)
+            Text("·", color = tint, style = MaterialTheme.typography.labelSmall)
+        }
         Text(endpointHost(tunnel.endpoint), color = tint, style = MaterialTheme.typography.labelSmall, fontFamily = Mono, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-        Text("·", color = tint, style = MaterialTheme.typography.labelSmall)
-        VersionText(tunnel, tint)
+        if (!versionFirst) {
+            Text("·", color = tint, style = MaterialTheme.typography.labelSmall)
+            VersionText(tunnel, tint)
+        }
         if (ping != null) {
             Text("·", color = tint, style = MaterialTheme.typography.labelSmall)
             Text(ping, color = tint, style = MaterialTheme.typography.labelSmall, maxLines = 1)
@@ -77,7 +81,7 @@ fun ServerSubline(tunnel: Tunnel, ping: String? = null, tint: Color = MaterialTh
  */
 @Composable
 fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean, onToggle: () -> Unit, onPing: () -> Unit, modifier: Modifier = Modifier) {
-    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(280, easing = StandardEasing), label = "chevron")
+    val turn by animateFloatAsState(if (expanded) 180f else 0f, tween(SenMotion.Medium2, easing = SenMotion.Emphasized), label = "chevron")
     Surface(
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -111,8 +115,8 @@ fun UsageLine(items: List<String>?, modifier: Modifier = Modifier) {
     Box(modifier.heightIn(min = 24.dp).padding(start = 36.dp, end = 36.dp, bottom = 8.dp)) {
         AnimatedVisibility(
             visible = items != null,
-            enter = fadeIn(tween(420, easing = EmphasizedDecelerate)) + expandVertically(tween(420, easing = EmphasizedDecelerate)),
-            exit = fadeOut(tween(200, easing = EmphasizedAccelerate)) + shrinkVertically(tween(200, easing = EmphasizedAccelerate)),
+            enter = fadeIn(SenMotion.fastEffects()) + expandVertically(SenMotion.defaultSpatial()),
+            exit = fadeOut(SenMotion.fastEffects()) + shrinkVertically(SenMotion.fastSpatial()),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 last.forEach { Text(it, color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
