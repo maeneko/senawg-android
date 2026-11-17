@@ -25,10 +25,10 @@ class UiSettingsTest {
     fun sanitizeKeepsWhatIsValid() {
         assertEquals(listOf("9.9.9.9", "1.1.1.1"), UiSettings(dnsCustom = listOf("9.9.9.9", "1.1.1.1", "9.9.9.9", "8.8.8.8")).sanitized().dnsCustom)
         assertEquals(emptyList<String>(), UiSettings(dnsCustom = listOf("9.9.9.9", "not-an-ip")).sanitized().dnsCustom)
-        assertEquals(60, UiSettings(recheckSec = 5).sanitized().recheckSec)
+        assertEquals(30, UiSettings(recheckSec = 5).sanitized().recheckSec)
         assertEquals(0, UiSettings(recheckSec = 0).sanitized().recheckSec)
         assertEquals(3600, UiSettings(recheckSec = 3600).sanitized().recheckSec)
-        assertEquals(60, UiSettings(recheckSec = 3601).sanitized().recheckSec)
+        assertEquals(30, UiSettings(recheckSec = 3601).sanitized().recheckSec)
     }
 
     @Test

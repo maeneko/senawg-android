@@ -101,10 +101,10 @@ class StoresTest {
     fun settingsPersistAndAreSanitized() {
         val store = SettingsStore(dir)
         store.update { it.copy(theme = ThemeMode.DARK, dnsCustom = listOf("9.9.9.9"), recheckSec = 5) }
-        assertEquals(60, store.current().recheckSec)
+        assertEquals(30, store.current().recheckSec)
         store.flush() // the file is written a beat after the change, on another thread
         val reread = SettingsStore(dir).current()
-        assertEquals(UiSettings(theme = ThemeMode.DARK, dnsCustom = listOf("9.9.9.9"), recheckSec = 60), reread)
+        assertEquals(UiSettings(theme = ThemeMode.DARK, dnsCustom = listOf("9.9.9.9"), recheckSec = 30), reread)
     }
 
     @Test
