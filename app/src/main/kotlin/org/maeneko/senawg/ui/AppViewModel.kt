@@ -209,6 +209,11 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
 
     /** The rules put in force: a set's own snapshot, or the JSON the person applied. A running tunnel reconnects. */
     fun applyRouting(routing: RoutingSettings, setName: String? = null) {
+        // The tunnel was built from the rules in force: nothing may replace them under it, even if a screen is missed.
+        if (tunnelLocked.value) {
+            graph.log.warn("Правила не меняются, пока VPN включён")
+            return
+        }
         graph.settings.update { it.copy(routing = routing, activeRoutingSet = setName) }
         // The store keeps the previous rules when a line does not parse: no set may claim rules that are not in force.
         if (!inForce(routing)) {
@@ -227,6 +232,10 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
 
     /** A set written: the active one is applied in the same step, as the desktop's does; a rename follows the name. */
     fun saveRoutingSet(original: String?, name: String, routing: RoutingSettings): ProfileResult {
+        if (tunnelLocked.value) {
+            graph.log.warn("Правила не меняются, пока VPN включён")
+            return ProfileResult.Err("Отключите VPN, чтобы менять правила")
+        }
         val result = if (original == null) graph.routingProfiles.save(name, routing) else graph.routingProfiles.replace(original, name, routing)
         if (result !is ProfileResult.Ok) return result
         val active = graph.routingProfiles.active()
@@ -259,6 +268,13 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     val routingStale: StateFlow<Boolean> = combine(graph.appliedRouting, graph.settings.flow) { applied, s ->
         applied != null && applied != androidRoutingKey(s.routing)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    /**
+     * The VPN is up, so the rules are frozen: the screen is read-only and an apply is refused. The service counts as
+     * well as the manager's active tunnel — it is up a moment earlier, and that moment is enough to edit the rules.
+     */
+    val tunnelLocked: StateFlow<Boolean> = combine(state, graph.vpnRunning) { s, up -> routingLocked(s.activeId, up) }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, routingLocked(state.value.activeId, graph.vpnRunning.value))
 
     private val autoReconnect = AutoReconnect()
     private var autoReconnectJob: Job? = null

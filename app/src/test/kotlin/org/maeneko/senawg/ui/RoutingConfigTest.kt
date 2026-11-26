@@ -317,4 +317,13 @@ class RoutingConfigTest {
         assertEquals("", form.addText(RouteAction.PROXY))
         assertFalse(form.listsEmpty)
     }
+
+    // ------------------------------------------------------------ the rules are frozen under a live VPN
+
+    @Test fun theRulesAreFrozenWhileTheVpnIsUp() {
+        assertFalse(routingLocked(null, false))
+        // A tunnel the manager already names, and the moment before it does: both freeze the rules.
+        assertTrue(routingLocked("t1", false))
+        assertTrue(routingLocked(null, true))
+    }
 }

@@ -12,8 +12,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.core.config.Tunnel
 import org.maeneko.senawg.core.config.toHex
@@ -43,6 +46,7 @@ import org.maeneko.senawg.core.update.UpdateHost
 import org.maeneko.senawg.core.update.UpdateSource
 import org.maeneko.senawg.core.update.Updater
 import org.maeneko.senawg.data.DevicesFileStore
+import org.maeneko.senawg.vpn.AwgVpnService
 import org.maeneko.senawg.data.FileSubscriptionStore
 import org.maeneko.senawg.data.KeystoreCipher
 import org.maeneko.senawg.data.Ma7FileStore
@@ -97,6 +101,13 @@ class Graph(val app: Application) {
 
     /** The routing key the running tunnel was started with; null with nothing running. A different key in the settings needs a reconnect. */
     val appliedRouting = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+
+    /**
+     * The VPN service while it is up. The manager's `activeId` names the tunnel a moment later, so the routing screen
+     * asks this as well: the rules must not be edited in that moment.
+     */
+    val vpnRunning: StateFlow<Boolean> = AwgVpnService.instance.map { it != null }
+        .stateIn(scope, SharingStarted.Eagerly, AwgVpnService.instance.value != null)
     private val backend = ServiceBackend(app, network)
     private val subscriptions = FileSubscriptionStore(app.filesDir)
 

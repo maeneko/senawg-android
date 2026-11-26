@@ -150,6 +150,7 @@ fun AppRoot(vm: AppViewModel) {
     val keys by vm.keys.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
     val routingStale by vm.routingStale.collectAsStateWithLifecycle()
+    val tunnelLocked by vm.tunnelLocked.collectAsStateWithLifecycle()
     val routingAuto by vm.autoReconnecting.collectAsStateWithLifecycle()
     val routingProfiles by vm.routingProfiles.collectAsStateWithLifecycle()
     val routingUnread by vm.routingUnread.collectAsStateWithLifecycle()
@@ -422,7 +423,7 @@ fun AppRoot(vm: AppViewModel) {
                 if (routingOpen) {
                     RoutingSheet(
                         settings.routing, vm::updateRouting, vm.strictPrivateDns(),
-                        locked = app.activeId != null,
+                        locked = tunnelLocked,
                         onDismiss = { routingOpen = false },
                         onOpenConfig = { routingConfigOpen = true },
                     )
@@ -431,7 +432,7 @@ fun AppRoot(vm: AppViewModel) {
                     RoutingConfigScreen(
                         settings = settings,
                         profiles = routingProfiles,
-                        locked = app.activeId != null,
+                        locked = tunnelLocked,
                         rulesUnread = routingUnread,
                         state = vm.routingConfig,
                         onClose = { routingConfigOpen = false },
