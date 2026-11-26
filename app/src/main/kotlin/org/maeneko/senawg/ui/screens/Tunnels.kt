@@ -64,8 +64,6 @@ import kotlin.math.roundToInt
 import org.maeneko.senawg.ui.theme.screenMargin
 import org.maeneko.senawg.ui.theme.SenMotion
 import org.maeneko.senawg.core.config.Tunnel
-import org.maeneko.senawg.core.format.formatBytes
-import org.maeneko.senawg.core.format.formatUptime
 import org.maeneko.senawg.core.ma7.AppNotice
 import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.core.routing.RoutingMode
@@ -73,7 +71,6 @@ import org.maeneko.senawg.core.routing.RoutingSettings
 import org.maeneko.senawg.core.routing.RoutingSummary
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
-import org.maeneko.senawg.core.settings.TrafficView
 import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.tunnel.AppState
 import org.maeneko.senawg.core.tunnel.TunnelState
@@ -96,7 +93,8 @@ import org.maeneko.senawg.ui.components.SenIconImage
 import org.maeneko.senawg.ui.components.ServerBar
 import org.maeneko.senawg.ui.components.ServerSubline
 import org.maeneko.senawg.ui.components.UpdatePill
-import org.maeneko.senawg.ui.components.UsageLine
+import org.maeneko.senawg.ui.components.UsagePills
+import org.maeneko.senawg.ui.components.usagePills
 import org.maeneko.senawg.ui.components.rememberPageScroll
 import org.maeneko.senawg.ui.theme.PillShape
 import org.maeneko.senawg.ui.theme.sen
@@ -114,20 +112,6 @@ fun staleRoutingNotice(auto: Boolean): StaleRoutingNotice = if (auto) {
     StaleRoutingNotice("Правила маршрутизации изменились — переподключаюсь, чтобы они заработали.", null)
 } else {
     StaleRoutingNotice("Правила маршрутизации изменились и пока не действуют.", "Переподключиться")
-}
-
-/** Data used and connection age, in the form chosen in Настройки; null when there is nothing to show. */
-fun usageItems(state: TunnelState, ui: UiSettings, nowMs: Long): List<String>? {
-    val stats = state.stats.takeIf { state.status == TunnelStatus.UP } ?: return null
-    if (ui.traffic == TrafficView.HIDDEN && state.since == null) return null
-    val items = mutableListOf<String>()
-    when (ui.traffic) {
-        TrafficView.TOTAL -> items += "потрачено ${formatBytes(stats.rxBytes + stats.txBytes, ui.units)}"
-        TrafficView.SPLIT -> { items += "↓ ${formatBytes(stats.rxBytes, ui.units)}"; items += "↑ ${formatBytes(stats.txBytes, ui.units)}" }
-        TrafficView.HIDDEN -> Unit
-    }
-    state.since?.let { items += "подключено ${formatUptime(it, nowMs)}" }
-    return items
 }
 
 /**
@@ -198,6 +182,8 @@ fun TunnelsScreen(
                                     description = if (on) "Отключить ${tunnel.name}" else "Подключить ${tunnel.name}",
                                     onClick = onPower,
                                 )
+                                // The age and the traffic of this very connection: one quiet line, gone while there is nothing to tell.
+                                UsagePills(usagePills(st, settings, nowMs))
                                 if (routing.isNotEmpty()) RoutingChip(RoutingSummary(routing, routingOn), onOpenRouting)
                                 st.error?.let { ErrorText(it, textAlign = TextAlign.Center) }
                             }
@@ -206,11 +192,10 @@ fun TunnelsScreen(
                 }
             }
         }
-        // The bar's strip dims with the page but the bar itself stays lit; the usage line only fades out, never collapses.
+        // The bar's strip dims with the page but the bar itself stays lit.
         Column(Modifier.fillMaxWidth().padding(bottom = LocalNavInset.current)) {
-            // On the bar's left edge, over the usage line.
+            // On the bar's left edge, over the bar itself.
             UpdatePill(update, onUpdate, Modifier.padding(horizontal = screenMargin()))
-            UsageLine(usageItems(st, settings, nowMs)?.takeIf { !listOpen })
             ServerBar(
                 tunnel, expanded = listOpen, ping = ping.text, canPing = st.status == TunnelStatus.UP && !ping.busy,
                 onToggle = onOpenList, onPing = onPing, modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),

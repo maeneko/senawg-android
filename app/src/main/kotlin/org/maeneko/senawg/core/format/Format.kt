@@ -55,14 +55,36 @@ fun formatRubles(amount: Double) = "${formatAmount(amount)}\u00A0₽"
 /** «28 октября 2026». */
 fun formatDate(ms: Long): String = java.text.SimpleDateFormat("d MMMM yyyy", Locale("ru")).format(java.util.Date(ms))
 
-/** Connection age as a short phrase: «меньше минуты», «12 мин», «1 ч 05 мин», «2 дн 3 ч». */
-fun formatUptime(sinceMs: Long, nowMs: Long): String {
+/**
+ * A running stopwatch, as the pill under the ring shows it: «0:00:07», «0:12:44», «1:47:14», «10:00:00».
+ * The hours are unpadded, the minutes and seconds always two digits, so the digits hold still as it counts.
+ * A clock that has not started (or a moment in the future) reads «0:00:00».
+ */
+fun formatStopwatch(sinceMs: Long, nowMs: Long): String {
+    val total = maxOf(0L, (nowMs - sinceMs) / 1000)
+    val minutes = (total % 3_600) / 60
+    val seconds = total % 60
+    return "${total / 3_600}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}"
+}
+
+/**
+ * The same age as words, for a screen reader: «меньше минуты», «12 минут», «1 час 47 минут», «2 дня 3 часа».
+ * The digits of [formatStopwatch] would be read one by one, so the pills say this instead.
+ */
+fun formatUptimeSpoken(sinceMs: Long, nowMs: Long): String {
     val minutes = maxOf(0L, (nowMs - sinceMs) / 60_000)
     if (minutes < 1) return "меньше минуты"
-    if (minutes < 60) return "$minutes мин"
+    if (minutes < 60) return plural(minutes.toInt(), "минута", "минуты", "минут")
     val hours = minutes / 60
-    if (hours < 24) return "$hours ч ${(minutes % 60).toString().padStart(2, '0')} мин"
-    return "${hours / 24} дн ${hours % 24} ч"
+    val rest = (minutes % 60).toInt()
+    if (hours < 24) return listOfNotNull(
+        plural(hours.toInt(), "час", "часа", "часов"),
+        rest.takeIf { it > 0 }?.let { plural(it, "минута", "минуты", "минут") },
+    ).joinToString(" ")
+    return listOfNotNull(
+        plural((hours / 24).toInt(), "день", "дня", "дней"),
+        (hours % 24).toInt().takeIf { it > 0 }?.let { plural(it, "час", "часа", "часов") },
+    ).joinToString(" ")
 }
 
 /** «только что», «5 мин назад», «3 ч назад», «2 дн назад»: how long ago a unix-seconds moment was. */

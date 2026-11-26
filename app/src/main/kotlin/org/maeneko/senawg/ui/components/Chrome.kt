@@ -1,10 +1,5 @@
 package org.maeneko.senawg.ui.components
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -24,9 +19,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
@@ -102,25 +95,6 @@ fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean
                 SenIcon.Pulse, if (canPing) "Проверить задержку" else "Задержку можно проверить, когда VPN подключён", onPing,
                 enabled = canPing, tint = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.align(Alignment.CenterEnd).padding(end = 50.dp).size(36.dp),
             )
-        }
-    }
-}
-
-/** A line of small muted facts that rises in when there is something to say; its slot never changes height. */
-@Composable
-fun UsageLine(items: List<String>?, modifier: Modifier = Modifier) {
-    var last by remember { mutableStateOf<List<String>>(emptyList()) }
-    if (items != null) last = items
-    // Lines up with the text inside the server bar: its 16 dp from the screen's edge plus its own 20.
-    Box(modifier.heightIn(min = 24.dp).padding(start = 36.dp, end = 36.dp, bottom = 8.dp)) {
-        AnimatedVisibility(
-            visible = items != null,
-            enter = fadeIn(SenMotion.fastEffects()) + expandVertically(SenMotion.defaultSpatial()),
-            exit = fadeOut(SenMotion.fastEffects()) + shrinkVertically(SenMotion.fastSpatial()),
-        ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                last.forEach { Text(it, color = MaterialTheme.sen.onSurfaceMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-            }
         }
     }
 }

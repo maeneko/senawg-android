@@ -31,13 +31,39 @@ class FormatTest {
 
     @Test
     fun durations() {
-        assertEquals("меньше минуты", formatUptime(0, 59_000))
-        assertEquals("12 мин", formatUptime(0, 12 * 60_000L))
-        assertEquals("1 ч 05 мин", formatUptime(0, 65 * 60_000L))
-        assertEquals("2 дн 3 ч", formatUptime(0, (2 * 24 + 3) * 3_600_000L))
         assertEquals("только что", formatAgo(100, 100_000 + 30_000))
         assertEquals("5 мин назад", formatAgo(100, 100_000 + 5 * 60_000L))
         assertEquals("2 дн назад", formatAgo(0, 2 * 86_400_000L))
+    }
+
+    /** The pill counts from the first second; the hours never pad, the minutes and seconds always do. */
+    @Test
+    fun stopwatch() {
+        assertEquals("0:00:00", formatStopwatch(0, 0))
+        assertEquals("0:00:00", formatStopwatch(1_000, 0))
+        assertEquals("0:00:07", formatStopwatch(0, 7_000))
+        assertEquals("0:00:59", formatStopwatch(0, 59_999))
+        assertEquals("0:01:00", formatStopwatch(0, 60_000))
+        assertEquals("0:12:44", formatStopwatch(0, 12 * 60_000L + 44_000))
+        assertEquals("0:59:59", formatStopwatch(0, 59 * 60_000L + 59_000))
+        assertEquals("1:00:00", formatStopwatch(0, 3_600_000))
+        assertEquals("1:47:14", formatStopwatch(0, 3_600_000L + 47 * 60_000L + 14_000))
+        assertEquals("10:00:00", formatStopwatch(0, 36_000_000))
+        assertEquals("24:00:00", formatStopwatch(0, 86_400_000))
+    }
+
+    /** The same age in words, for the screen reader: no digits to spell out one by one, the plurals kept right. */
+    @Test
+    fun spokenDurations() {
+        assertEquals("меньше минуты", formatUptimeSpoken(0, 59_000))
+        assertEquals("1 минута", formatUptimeSpoken(0, 60_000))
+        assertEquals("12 минут", formatUptimeSpoken(0, 12 * 60_000L))
+        assertEquals("1 час 5 минут", formatUptimeSpoken(0, 65 * 60_000L))
+        assertEquals("1 час 47 минут", formatUptimeSpoken(0, 3_600_000L + 47 * 60_000L + 14_000))
+        assertEquals("2 часа", formatUptimeSpoken(0, 2 * 3_600_000L))
+        assertEquals("1 день", formatUptimeSpoken(0, 24 * 3_600_000L))
+        assertEquals("2 дня 3 часа", formatUptimeSpoken(0, (2 * 24 + 3) * 3_600_000L))
+        assertEquals("меньше минуты", formatUptimeSpoken(60_000, 0))
     }
 
     @Test
