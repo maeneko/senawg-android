@@ -2,6 +2,7 @@ package org.maeneko.senawg.core.sen
 
 import java.util.Base64
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -15,6 +16,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.random.Random
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -35,11 +37,29 @@ import org.maeneko.senawg.core.tunnel.ConnectRefused
 const val SEN_POLL_MS = 15 * 60_000L
 private const val FIRST_POLL_MS = 5_000L
 
+/** Keys are not all asked in the same second: a tick may be stretched by this share either way. */
+private const val POLL_JITTER = 0.1
+
+/** No key is asked more often than this, whatever asks it (a resume, a returned network). */
+private const val POLL_MIN_MS = 60_000L
+
+/** A tick of [intervalMs] stretched by up to ±[POLL_JITTER] ([random] returns 0.0..1.0; 0.5 keeps it as it is). */
+fun jittered(intervalMs: Long, random: () -> Double): Long {
+    val share = 1.0 - POLL_JITTER + 2 * POLL_JITTER * random().coerceIn(0.0, 1.0)
+    return Math.round(intervalMs * share)
+}
+
 /** A pasted link is peeked at while the person watches: better no number than a long wait for one. */
 private const val PEEK_MS = 4_000
 
 /** Before a connect the answer is worth having, but not worth keeping the person waiting for. */
 private const val BEFORE_CONNECT_MS = 5_000L
+
+/** A refresh already under way is waited for before a connect, but the connect is not held up longer than this. */
+private const val BEFORE_CONNECT_WAIT_MS = 15_000L
+
+/** How often the timer notices a key that was added, removed or revoked. */
+private const val TIMERS_RECONCILE_MS = 60_000L
 
 /** A key that was checked this recently is not asked again before a connect: the settings it has are the server's. */
 private const val FRESH_MS = 60_000L
@@ -110,7 +130,12 @@ private fun tunnelName(keyName: String, servers: List<SenServerConfig>, s: SenSe
  * The master keys (sen://) of this device: registering with them, keeping the tunnels they describe current and
  * letting go of them. A port of the desktop's sen/manager.ts; the exchange itself is [SenHost.request].
  */
-class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
+class SenManager(
+    private val scope: CoroutineScope,
+    private val host: SenHost,
+    /** Where the tick's jitter comes from; fixed in the tests so the schedule can be checked. */
+    private val random: () -> Double = { Random.nextDouble() },
+) {
     private val crypto = host.crypto
 
     /** Master keys whose server has newer settings than a running tunnel uses (applied on the next connect). */
@@ -118,6 +143,17 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
 
     /** One exchange with a given master key at a time: a refresh must not interleave with a rekey. */
     private val locks = HashMap<String, Mutex>()
+
+    /** The refresh of a key that is under way now: another caller joins it instead of sending a second request. */
+    private class Slot(val deferred: CompletableDeferred<SenOutcome>, val owner: Boolean)
+
+    private val inflightLock = Any()
+    private val inflight = HashMap<String, CompletableDeferred<SenOutcome>>()
+
+    /** When each key was last asked by a poll, for the per-key minimum between them. */
+    private val pollLock = Any()
+    private val lastPoll = HashMap<String, Long>()
+
     private val lastStaleTry = HashMap<String, Long>()
     private val revokedKeys = ArrayList<RevokedKey>()
     private var pollJob: Job? = null
@@ -367,28 +403,77 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
      * Asks the server for the settings and applies what changed. [force]: a connection is about to be made (or
      * remade) anyway, so a running tunnel of this key may be updated too. Never throws: the outcome is the
      * subscription's status.
+     *
+     * A refresh already under way for the key is joined rather than sent again: a tick, a screen and a connect that
+     * meet on one key cost the server one request.
      */
     suspend fun refresh(id: String, force: Boolean = false): SenOutcome {
-        val result = locked(id) {
-            val sub = subscription(id) ?: return@locked SenOutcome.FAILED
+        var retry = force
+        while (true) {
+            val slot = synchronized(inflightLock) {
+                val running = inflight[id]
+                if (running != null) Slot(running, false)
+                else Slot(CompletableDeferred<SenOutcome>().also { inflight[id] = it }, true)
+            }
+            if (!slot.owner) {
+                // A poll that met a running tunnel only has the new settings waiting; a connect needs them applied.
+                val outcome = slot.deferred.await()
+                if (!retry || outcome != SenOutcome.PENDING) return outcome
+                retry = false
+                continue
+            }
+            // Off the caller: a wait that times out must not cut a rekey off halfway and lose the device its key.
+            val work = scope.async { runRefresh(id, force, slot.deferred) }
             try {
-                val res = call(sub, "GET", "/sub/v1/config")
-                val outcome = apply(id, parseSenConfig(res.data["config"]), force)
-                patch(id) { it.copy(status = SubscriptionStatus.OK, checkedAt = host.now()) }
-                outcome
+                return work.await()
             } catch (e: CancellationException) {
+                // The scope itself is gone, so the job never ran and never cleaned up: no one is left waiting on it.
+                if (work.isCancelled) {
+                    release(id, slot.deferred)
+                    slot.deferred.complete(SenOutcome.FAILED)
+                }
                 throw e
-            } catch (e: Exception) {
-                failed(sub, e)
-                SenOutcome.FAILED
             }
         }
-        changed()
-        // Outside the lock: reconnecting comes back here for the settings (beforeConnect). A forced refresh is part
-        // of a connect that is being made anyway, and leaves that to its caller.
-        if (result == SenOutcome.REKEYED && !force) runCatching { host.control.reconnect() }
-        return result
     }
+
+    private suspend fun runRefresh(id: String, force: Boolean, slot: CompletableDeferred<SenOutcome>): SenOutcome {
+        try {
+            val result = locked(id) {
+                val sub = subscription(id) ?: return@locked SenOutcome.FAILED
+                try {
+                    val res = call(sub, "GET", "/sub/v1/config")
+                    val outcome = apply(id, parseSenConfig(res.data["config"]), force)
+                    patch(id) { it.copy(status = SubscriptionStatus.OK, checkedAt = host.now()) }
+                    outcome
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    failed(sub, e)
+                    SenOutcome.FAILED
+                }
+            }
+            changed()
+            // Outside the lock: reconnecting comes back here for the settings (beforeConnect). A forced refresh is part
+            // of a connect that is being made anyway, and leaves that to its caller.
+            if (result == SenOutcome.REKEYED && !force) runCatching { host.control.reconnect() }
+            release(id, slot)
+            slot.complete(result)
+            return result
+        } catch (e: Throwable) {
+            // A caller that was cut off does not leave the ones waiting for it hanging: the answer is «nothing came».
+            release(id, slot)
+            slot.complete(SenOutcome.FAILED)
+            throw e
+        }
+    }
+
+    private fun release(id: String, slot: CompletableDeferred<SenOutcome>) {
+        synchronized(inflightLock) { if (inflight[id] === slot) inflight.remove(id) }
+    }
+
+    /** Whether a refresh of the key is under way: a connect waits for it instead of asking for a second one. */
+    private fun refreshing(id: String): Boolean = synchronized(inflightLock) { inflight.containsKey(id) }
 
     private suspend fun failed(sub: Subscription, err: Throwable) {
         val message = err.message ?: err.toString()
@@ -508,14 +593,22 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
 
     // ── Hooks of the tunnel manager ─────────────────────────────────────────
 
-    /** Before a connect: the newest settings, if the server answers quickly; otherwise the ones already saved. */
+    /**
+     * Before a connect: the newest settings, if the server answers quickly; otherwise the ones already saved. A
+     * refresh that is under way is waited for (it may be the rekey that replaces the device key), but no longer than
+     * [BEFORE_CONNECT_WAIT_MS]: the connect must not hang on it.
+     */
     suspend fun beforeConnect(tunnelId: String) {
         val sub = subscriptionOf(tunnelId) ?: return
         if (sub.status == SubscriptionStatus.REVOKED) return
-        if (sub.status == SubscriptionStatus.OK && host.now() - sub.checkedAt < FRESH_MS) return
-        // The refresh goes on in the background past the wait: a rekey cut off halfway would lose the device its key.
-        val work = scope.async { refresh(sub.id, force = true) }
-        withTimeoutOrNull(BEFORE_CONNECT_MS) { work.await() }
+        if (refreshing(sub.id)) {
+            withTimeoutOrNull(BEFORE_CONNECT_WAIT_MS) { refresh(sub.id, force = true) }
+        } else {
+            if (sub.status == SubscriptionStatus.OK && host.now() - sub.checkedAt < FRESH_MS) return
+            // The refresh goes on in the background past the wait: a rekey cut off halfway would lose the device its key.
+            val work = scope.async { refresh(sub.id, force = true) }
+            withTimeoutOrNull(BEFORE_CONNECT_MS) { work.await() }
+        }
         val now = subscription(sub.id) ?: return
         if (outOfGrace(now.status, now.checkedAt, host.now())) throw offGrace(now.name)
     }
@@ -540,14 +633,48 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
 
     // ── Timers ──────────────────────────────────────────────────────────────
 
+    /**
+     * Asks every key that is not revoked for its settings now, at most once a minute per key. Whatever asks (the
+     * screen coming back, the network returning), a second call inside the window is a no-op: the answers are the
+     * same, and the server should not hear the same question twice. Does not wait for the answers.
+     */
+    fun pollNow(reason: String) {
+        val now = host.now()
+        val due = synchronized(pollLock) {
+            host.subs.list()
+                .filter { it.status != SubscriptionStatus.REVOKED }
+                .filter { now - (lastPoll[it.id] ?: (now - POLL_MIN_MS)) >= POLL_MIN_MS }
+                .onEach { lastPoll[it.id] = now }
+        }
+        if (due.isEmpty()) return
+        host.log.info("Обновляю ключи: $reason")
+        for (s in due) scope.launch { refresh(s.id) }
+    }
+
     fun start() {
-        pollJob?.cancel()
+        dispose()
         pollJob = scope.launch {
             delay(FIRST_POLL_MS)
+            // One tick per key: each draws its own jitter, so the devices do not all ask the server in the same second.
+            val timers = HashMap<String, Job>()
             while (isActive) {
-                for (s in host.subs.list()) if (s.status != SubscriptionStatus.REVOKED) launch { refresh(s.id) }
-                delay(SEN_POLL_MS)
+                val live = host.subs.list().filter { it.status != SubscriptionStatus.REVOKED }
+                for (s in live) if (timers[s.id]?.isActive != true) timers[s.id] = launch { tick(s.id) }
+                timers.entries.removeAll { (id, job) ->
+                    live.none { it.id == id }.also { if (it) job.cancel() }
+                }
+                delay(TIMERS_RECONCILE_MS)
             }
+        }
+    }
+
+    private suspend fun tick(id: String) {
+        while (true) {
+            val sub = subscription(id) ?: return
+            if (sub.status == SubscriptionStatus.REVOKED) return
+            synchronized(pollLock) { lastPoll[id] = host.now() }
+            refresh(id)
+            delay(jittered(SEN_POLL_MS, random))
         }
     }
 

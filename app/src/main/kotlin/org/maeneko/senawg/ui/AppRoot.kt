@@ -193,7 +193,13 @@ fun AppRoot(vm: AppViewModel) {
     var batteryUnrestricted by remember { mutableStateOf(batteryUnrestricted(ctx)) }
     var alwaysOn by remember { mutableStateOf(systemAlwaysOn(ctx)) }
     // The person may change it in the system's own screen and come back.
-    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { batteryUnrestricted = batteryUnrestricted(ctx); alwaysOn = systemAlwaysOn(ctx); notificationsGranted = notificationsAllowed(ctx); vm.poke() }
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        batteryUnrestricted = batteryUnrestricted(ctx)
+        alwaysOn = systemAlwaysOn(ctx)
+        notificationsGranted = notificationsAllowed(ctx)
+        vm.poke()
+        vm.keysOnResume()
+    }
     var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
 
     LaunchedEffect(Unit) {

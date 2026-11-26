@@ -1,8 +1,11 @@
 package org.maeneko.senawg.core.sen
 
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
@@ -19,22 +22,30 @@ import org.maeneko.senawg.core.log.LogStore
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SenManagerTest {
-    private class Rig(scope: kotlinx.coroutines.CoroutineScope, val server: FakeSenServer = FakeSenServer()) {
+    private class Rig(
+        scope: kotlinx.coroutines.CoroutineScope,
+        val servers: List<FakeSenServer> = listOf(FakeSenServer()),
+        random: () -> Double = { 0.5 },
+    ) {
         var clock = 1_700_000_000_000L
         val secrets = MemorySecrets()
         val tunnels = MemoryTunnels(secrets)
         val subs = MemorySubscriptions()
         val control = FakeControl()
         val log = LogStore()
-        val client = SenClient(server, JvmSenCrypto)
+        val clients = servers.associateWith { SenClient(it, JvmSenCrypto) }
         val manager = SenManager(
             scope,
             SenHost(
-                request = client::request, crypto = JvmSenCrypto, subs = subs, tunnels = tunnels, secrets = secrets, control = control, log = log,
+                request = { server, req -> clients.getValue(servers.first { it.addr in server.addrs }).request(server, req) },
+                crypto = JvmSenCrypto, subs = subs, tunnels = tunnels, secrets = secrets, control = control, log = log,
                 version = "0.1.0", now = { clock }, deviceId = { "dev-${it.size}" }, deviceName = { "Pixel" },
             ),
+            random = random,
         )
+        val server get() = servers.first()
         val sub get() = subs.subs.values.single()
+        fun configRequests(server: FakeSenServer = this.server) = server.requests.count { it == "GET /sub/v1/config" }
     }
 
     private suspend inline fun <reified T : Throwable> assertFailsWith(block: () -> Unit): T {
@@ -47,7 +58,11 @@ class SenManagerTest {
         throw AssertionError("expected ${T::class.simpleName}")
     }
 
-    private fun TestScope.rig(server: FakeSenServer = FakeSenServer()) = Rig(backgroundScope, server)
+    private fun TestScope.rig(server: FakeSenServer = FakeSenServer(), random: () -> Double = { 0.5 }) =
+        Rig(backgroundScope, listOf(server), random)
+
+    private fun TestScope.rig(servers: List<FakeSenServer>, random: () -> Double = { 0.5 }) =
+        Rig(backgroundScope, servers, random)
 
     @Test
     fun importRegistersTheDeviceAndKeepsTheServers() = runTest {
@@ -454,6 +469,133 @@ class SenManagerTest {
         r.manager.start()
         advanceTimeBy(6_000)
         assertEquals(asked, r.server.requests.size)
+        r.manager.dispose()
+    }
+
+    @Test
+    fun aTickMayBeStretchedByTenPercentEitherWay() {
+        assertEquals(810_000L, jittered(SEN_POLL_MS) { 0.0 })
+        assertEquals(900_000L, jittered(SEN_POLL_MS) { 0.5 })
+        assertEquals(990_000L, jittered(SEN_POLL_MS) { 1.0 })
+        // Outside 0.0..1.0 is clamped rather than allowed to break the interval.
+        assertEquals(900L, jittered(1_000L) { -1.0 })
+        assertEquals(1_100L, jittered(1_000L) { 2.0 })
+    }
+
+    @Test
+    fun pollNowAsksAKeyAtMostOnceAMinute() = runTest {
+        val r = rig()
+        r.manager.import(r.server.link())
+        val before = r.configRequests()
+
+        r.manager.pollNow("resume")
+        runCurrent()
+        assertEquals(before + 1, r.configRequests())
+
+        // A second trigger inside the window is a no-op, not a queued request.
+        r.manager.pollNow("resume")
+        runCurrent()
+        assertEquals(before + 1, r.configRequests())
+
+        r.clock += 59_999
+        r.manager.pollNow("network")
+        runCurrent()
+        assertEquals(before + 1, r.configRequests())
+
+        r.clock += 1
+        r.manager.pollNow("network")
+        runCurrent()
+        assertEquals(before + 2, r.configRequests())
+    }
+
+    @Test
+    fun pollNowReturnsWithoutWaitingForTheAnswer() = runTest {
+        val r = rig()
+        r.manager.import(r.server.link())
+        r.server.configDelayMs = 5_000
+        val before = r.configRequests()
+
+        r.manager.pollNow("resume")
+        // The request has not even started: it belongs to the app's scope, not to the caller.
+        assertEquals(before, r.configRequests())
+
+        advanceTimeBy(6_000)
+        assertEquals(before + 1, r.configRequests())
+    }
+
+    @Test
+    fun pollNowSkipsARevokedKey() = runTest {
+        val r = rig()
+        r.manager.import(r.server.link())
+        r.server.devices.clear()
+        r.manager.refresh(r.sub.id)
+        assertEquals(SubscriptionStatus.REVOKED, r.sub.status)
+        val asked = r.server.requests.size
+
+        r.manager.pollNow("resume")
+        runCurrent()
+        assertEquals(asked, r.server.requests.size)
+    }
+
+    @Test
+    fun beforeConnectWaitsForARunningRefreshAndTakesItsRekey() = runTest {
+        val r = rig()
+        val t = r.manager.import(r.server.link()).tunnel
+        r.control.active += t.id
+        val oldKey = r.secrets.get(t.id)!!.privateKey
+        r.server.rekeyRequests += 1
+        r.server.serverNames = listOf("Франция")
+        r.server.configDelayMs = 8_000
+        r.clock += 2 * 60_000
+
+        // A tick that runs long: beforeConnect must join it instead of sending a second request.
+        val running = backgroundScope.async(start = CoroutineStart.UNDISPATCHED) { r.manager.refresh(r.sub.id) }
+        r.manager.beforeConnect(t.id)
+
+        assertEquals(SenOutcome.REKEYED, running.await())
+        assertEquals("Франция", r.tunnels.tunnels.single().name)
+        assertNotEquals(oldKey, r.secrets.get(t.id)!!.privateKey)
+        assertEquals(1, r.configRequests())
+    }
+
+    @Test
+    fun beforeConnectDoesNotWaitFifteenSecondsWhenNoRefreshRuns() = runTest {
+        val r = rig()
+        val t = r.manager.import(r.server.link()).tunnel
+        r.server.rev = "r2"
+        r.server.serverNames = listOf("Франция")
+        r.server.configDelayMs = 60_000
+        r.clock += 2 * 60_000
+
+        val at = testScheduler.currentTime
+        r.manager.beforeConnect(t.id)
+        // Its own request is given the old five seconds, not the fifteen meant for a refresh already under way.
+        assertTrue(testScheduler.currentTime - at <= 6_000)
+        assertEquals("Германия", r.tunnels.tunnels.single().name)
+    }
+
+    @Test
+    fun eachKeyKeepsItsOwnTick() = runTest {
+        val a = FakeSenServer(port = 40123, secretSeed = 1)
+        val b = FakeSenServer(port = 40124, secretSeed = 2)
+        var draws = 0
+        // A fixed source: the first key gets the shortest tick, the second the longest.
+        val r = rig(listOf(a, b)) { if (draws++ == 0) 0.0 else 1.0 }
+        r.manager.import(a.link(name = "А"))
+        r.manager.import(b.link(name = "Б"))
+        r.manager.start()
+
+        advanceTimeBy(6_000)
+        assertEquals(1, r.configRequests(a))
+        assertEquals(1, r.configRequests(b))
+
+        // One key is due again a little under fifteen minutes in, the other not yet: they no longer tick together.
+        advanceTimeBy(810_000)
+        assertEquals(setOf(1, 2), setOf(r.configRequests(a), r.configRequests(b)))
+
+        advanceTimeBy(185_000)
+        assertEquals(2, r.configRequests(a))
+        assertEquals(2, r.configRequests(b))
         r.manager.dispose()
     }
 

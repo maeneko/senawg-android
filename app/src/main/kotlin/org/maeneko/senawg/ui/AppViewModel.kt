@@ -4,6 +4,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
@@ -43,6 +45,9 @@ import org.maeneko.senawg.core.settings.resolveDns
 import org.maeneko.senawg.core.wallpaper.WallpaperState
 import org.maeneko.senawg.core.tunnel.AppState
 import org.maeneko.senawg.vpn.measurePing
+
+/** A quick return to the app (a dialog, the system's own screen) must not cost the keys' servers a request. */
+private const val KEY_RESUME_DEBOUNCE_MS = 2_500L
 
 /** What the ping button shows, from «never measured» to a number. */
 data class PingModel(
@@ -98,6 +103,20 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
 
     /** The app came to the front: MA7's notices are looked at again, unless that was done a moment ago. */
     fun poke() = graph.ma7Notices.poke()
+
+    private var keysOnResumeJob: Job? = null
+
+    /**
+     * The app came to the front: the keys' settings are renewed too. A return a couple of seconds later (a system
+     * dialog, a permission screen) restarts the wait instead of costing the server a request.
+     */
+    fun keysOnResume() {
+        keysOnResumeJob?.cancel()
+        keysOnResumeJob = viewModelScope.launch {
+            delay(KEY_RESUME_DEBOUNCE_MS)
+            graph.sen.pollNow("resume")
+        }
+    }
 
     /** The MA7 accounts for «Профиль», and the ones whose key is gone from this phone. */
     val accounts: StateFlow<List<String>> = graph.sen.state.map { it.accounts }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

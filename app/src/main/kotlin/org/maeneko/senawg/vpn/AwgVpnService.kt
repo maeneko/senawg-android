@@ -94,6 +94,9 @@ class AwgVpnService : VpnService() {
     private var rebindJob: Job? = null
     private var stateJob: Job? = null
 
+    /** What the last network callback said: the keys are renewed when the network comes back, not on every change. */
+    private var hadNetwork = true
+
     /** Set once the service is shutting down: a late state update must not post its notification again. */
     @Volatile private var stopped = false
 
@@ -107,6 +110,7 @@ class AwgVpnService : VpnService() {
             this, NOTIFICATION_ID, notification(getString(R.string.notif_connecting)),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SYSTEM_EXEMPTED else 0,
         )
+        hadNetwork = graph.network.available.value
         graph.network.setListener { graph.scope.launch { onNetworkChanged() } }
         stateJob = graph.scope.launch { graph.manager.state.collect(::render) }
     }
@@ -316,8 +320,17 @@ class AwgVpnService : VpnService() {
         }
     }
 
-    /** The physical network changed: tell the system which one the tunnel rides on, and reopen the engine's sockets. */
+    /**
+     * The physical network changed: when it comes back, the keys are asked for their settings again (the server may
+     * have changed them while there was nothing to hear it with); then the system is told which network the tunnel
+     * rides on, and the engine's sockets are reopened.
+     */
     private fun onNetworkChanged() {
+        val available = graph.network.available.value
+        val returned = available && !hadNetwork
+        hadNetwork = available
+        if (returned) graph.sen.pollNow("network")
+
         val running = engine ?: return
         val best = graph.network.best()
         if (best == lastNetwork) return

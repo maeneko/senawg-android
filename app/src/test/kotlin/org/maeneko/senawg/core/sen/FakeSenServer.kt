@@ -2,6 +2,7 @@ package org.maeneko.senawg.core.sen
 
 import java.util.Base64
 import java.util.zip.CRC32
+import kotlinx.coroutines.delay
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -51,11 +52,16 @@ class FakeDevice(val id: Int, val authPub: ByteArray, var wgPub: String, val nam
 }
 
 /** The server of /sub/v1, in memory: it signs its answers, checks the device's signatures and refuses a repeated ts, as the real one. */
-class FakeSenServer(private val crypto: SenCrypto = JvmSenCrypto) : SenTransport {
+class FakeSenServer(
+    private val crypto: SenCrypto = JvmSenCrypto,
+    /** A second key in one test needs its own server; the link carries the address. */
+    port: Int = 40123,
+    secretSeed: Byte = 0x11,
+) : SenTransport {
     val signSeed = ByteArray(32) { 5 }
     val signPub = crypto.ed25519Public(signSeed)
-    val secret = ByteArray(16) { 0x11 }
-    val addr = SenAddr("203.0.113.7", 40123)
+    val secret = ByteArray(16) { secretSeed }
+    val addr = SenAddr("203.0.113.7", port)
 
     var rev = "r1"
     var limit = 3
@@ -82,6 +88,9 @@ class FakeSenServer(private val crypto: SenCrypto = JvmSenCrypto) : SenTransport
     var badSignature = false
     var echoOffset = 0L
     var failRegisterConfig = false
+
+    /** How long the config answer takes: a refresh that is under way while another caller arrives. */
+    var configDelayMs = 0L
 
     fun link(login: String? = null, name: String = "Семья") = buildLink(listOf(addr), secret, signPub, name, login = login)
 
@@ -161,7 +170,10 @@ class FakeSenServer(private val crypto: SenCrypto = JvmSenCrypto) : SenTransport
         dev.lastTs = ts
 
         return when ("$method $path") {
-            "GET /sub/v1/config" -> reply(200, headers, buildJsonObject { put("config", configJson(dev)) })
+            "GET /sub/v1/config" -> {
+                if (configDelayMs > 0) delay(configDelayMs)
+                reply(200, headers, buildJsonObject { put("config", configJson(dev)) })
+            }
             "POST /sub/v1/rekey" -> {
                 dev.wgPub = field("pub_key")!!
                 rekeyRequests -= dev.id
