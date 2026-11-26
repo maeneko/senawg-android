@@ -45,7 +45,7 @@ class UiSettingsTest {
     fun routingIsKeptOnlyWhileEveryLineParses() {
         val good = org.maeneko.senawg.core.routing.RoutingSettings(simple = org.maeneko.senawg.core.routing.SimpleRouting(sites = "example.com"))
         assertEquals(good, UiSettings(routing = good).sanitized().routing)
-        val bad = good.copy(proxy = "nonsense:line")
+        val bad = good.withText(org.maeneko.senawg.core.routing.RouteAction.PROXY, "nonsense:line")
         assertEquals(org.maeneko.senawg.core.routing.ROUTING_DEFAULTS, UiSettings(routing = bad).sanitized().routing)
         assertEquals(org.maeneko.senawg.core.routing.ROUTING_DEFAULTS, UiSettings().sanitized().routing)
     }

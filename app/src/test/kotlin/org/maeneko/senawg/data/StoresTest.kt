@@ -2,9 +2,15 @@ package org.maeneko.senawg.data
 
 import java.io.File
 import java.nio.file.Files
+import kotlinx.serialization.json.jsonObject
 import org.maeneko.senawg.core.config.TunnelSecrets
 import org.maeneko.senawg.core.config.parseVpnLink
 import org.maeneko.senawg.core.config.parseWgConfig
+import org.maeneko.senawg.core.routing.ROUTING_DEFAULTS
+import org.maeneko.senawg.core.routing.RoutingList
+import org.maeneko.senawg.core.routing.RoutingMode
+import org.maeneko.senawg.core.routing.RoutingSettings
+import org.maeneko.senawg.core.routing.SimpleRouting
 import org.maeneko.senawg.core.settings.ThemeMode
 import org.maeneko.senawg.core.settings.UiSettings
 import org.junit.After
@@ -114,5 +120,144 @@ class StoresTest {
         store.flush()
         assertNotNull(File(dir, "settings.json").takeIf { it.exists() })
         assertFalse(File(dir, "settings.json.tmp").exists())
+    }
+
+    @Test
+    fun oldSettingsAreMigratedAndTheOldFileBackedUp() {
+        val old = """{"traffic":"split","theme":"dark","routing":{"name":"Дом","mode":"lists","final":"direct",""" +
+            """"simple":{"kind":"except","sites":"ozon.ru"},"proxy":"# note\nsuffix:youtube.com\nprocessName:org.telegram.messenger",""" +
+            """"direct":"suffix:ozon.ru","block":"","rules":[{"name":"R","action":"proxy","lines":"suffix:a.com"}]}}"""
+        File(dir, "settings.json").writeText(old)
+
+        val store = SettingsStore(dir)
+        val s = store.current()
+        assertEquals(ThemeMode.DARK, s.theme)
+        assertEquals(RoutingMode.LISTS, s.routing.mode)
+        assertEquals(listOf("# note", "suffix:youtube.com"), s.routing.through.sites)
+        assertEquals(listOf("org.telegram.messenger"), s.routing.through.apps)
+        assertEquals(listOf("ozon.ru"), s.routing.simple.sites)
+        assertEquals(listOf("suffix:a.com"), s.routing.rules.single().lines)
+
+        store.flush()
+        assertEquals(old, File(dir, "settings.v1.bak").readText())
+        val written = File(dir, "settings.json").readText()
+        val routing = appJson.parseToJsonElement(written).jsonObject["routing"]!!.jsonObject
+        assertTrue(routing.containsKey("through"))
+        assertTrue(routing.containsKey("bypass"))
+        assertTrue(routing.containsKey("block"))
+        // The flat mirrors are no longer written: 0.9.2 cannot read the rest of the new shape anyway.
+        assertFalse(routing.containsKey("proxy"))
+        assertFalse(routing.containsKey("direct"))
+        assertFalse(routing.containsKey("blockText"))
+        assertEquals(s.routing, SettingsStore(dir).current().routing)
+    }
+
+    @Test
+    fun aNewFileIsNotCopiedAsTheOldBackup() {
+        val store = SettingsStore(dir)
+        store.update { it.copy(autoConnect = true) }
+        store.flush()
+        assertFalse(File(dir, "settings.v1.bak").exists())
+        // The second write sees a file, but it is already the nested shape: still no copy.
+        store.update { it.copy(autoConnect = false) }
+        store.flush()
+        assertFalse(File(dir, "settings.v1.bak").exists())
+    }
+
+    @Test
+    fun routingIsRecoveredWhenOtherSettingsCannotBeRead() {
+        val old = """{"navBlur":"x","routing":{"final":"proxy","proxy":"suffix:a.com","direct":"","block":""}}"""
+        File(dir, "settings.json").writeText(old)
+
+        val store = SettingsStore(dir)
+        assertEquals(listOf("suffix:a.com"), store.current().routing.through.sites)
+        assertFalse(store.routingUnread.value)
+        store.update { it.copy(autoConnect = true) }
+        store.flush()
+        val written = File(dir, "settings.json").readText()
+        assertTrue(written.contains("\"suffix:a.com\""))
+        assertTrue(written.contains("\"autoConnect\":true"))
+    }
+
+    @Test
+    fun unreadableRoutingIsKeptUntilThePersonChangesIt() {
+        val old = """{"theme":"dark","routing":{"final":"proxy","proxy":"bad:x","direct":"","block":""}}"""
+        File(dir, "settings.json").writeText(old)
+
+        val store = SettingsStore(dir)
+        assertEquals(ThemeMode.DARK, store.current().theme)
+        assertEquals(ROUTING_DEFAULTS, store.current().routing)
+        assertTrue(store.routingUnread.value)
+        store.update { it.copy(autoConnect = true) }
+        store.flush()
+        val after = File(dir, "settings.json").readText()
+        assertTrue(after.contains("\"bad:x\""))
+        assertTrue(after.contains("\"autoConnect\":true"))
+        assertTrue(store.routingUnread.value) // not the person's change to the rules: still unread
+
+        // The person's own change to the rules replaces the unreadable one.
+        store.update { it.copy(routing = RoutingSettings(simple = SimpleRouting(sites = "example.com"))) }
+        store.flush()
+        val replaced = File(dir, "settings.json").readText()
+        assertFalse(replaced.contains("\"bad:x\""))
+        assertTrue(replaced.contains("\"sites\":[\"example.com\"]"))
+        assertFalse(store.routingUnread.value)
+    }
+
+    @Test
+    fun aHalfTypedLineKeepsTheRulesThatWereThere() {
+        val store = SettingsStore(dir)
+        val good = RoutingSettings(mode = RoutingMode.LISTS, through = RoutingList(listOf("suffix:a.com")))
+        store.update { it.copy(routing = good) }
+        store.flush()
+        assertEquals(good, store.current().routing)
+
+        store.update { it.copy(routing = it.routing.copy(through = RoutingList(listOf("e")))) }
+        assertEquals(good, store.current().routing)
+        store.flush()
+        assertEquals(good, SettingsStore(dir).current().routing)
+
+        store.update { it.copy(routing = it.routing.copy(through = RoutingList(listOf("example.com")))) }
+        store.flush()
+        assertEquals(listOf("example.com"), store.current().routing.through.sites)
+    }
+
+    @Test
+    fun aNonRoutingChangeAppliesWhileTheLineIsHalfTyped() {
+        val store = SettingsStore(dir)
+        val good = RoutingSettings(mode = RoutingMode.LISTS, through = RoutingList(listOf("suffix:a.com")))
+        store.update { it.copy(routing = good) }
+        store.flush()
+
+        store.update { it.copy(theme = ThemeMode.DARK, routing = it.routing.copy(through = RoutingList(listOf("e")))) }
+        assertEquals(ThemeMode.DARK, store.current().theme)
+        assertEquals(good, store.current().routing)
+        store.flush()
+        val reread = SettingsStore(dir).current()
+        assertEquals(ThemeMode.DARK, reread.theme)
+        assertEquals(good, reread.routing)
+    }
+
+    @Test
+    fun aRejectedEditDoesNotMarkTheRoutingChanged() {
+        val old = """{"theme":"dark","routing":{"final":"proxy","proxy":"bad:x","direct":"","block":""}}"""
+        File(dir, "settings.json").writeText(old)
+        val store = SettingsStore(dir)
+        assertTrue(store.routingUnread.value)
+
+        store.update { it.copy(routing = it.routing.copy(through = RoutingList(listOf("e")))) }
+        store.flush()
+        val after = File(dir, "settings.json").readText()
+        assertTrue(after.contains("\"bad:x\""))
+        assertTrue(store.routingUnread.value)
+    }
+
+    @Test
+    fun readableRoutingIsNotMarkedUnread() {
+        val store = SettingsStore(dir)
+        assertFalse(store.routingUnread.value)
+        store.update { it.copy(routing = RoutingSettings(simple = SimpleRouting(sites = "example.com"))) }
+        store.flush()
+        assertFalse(store.routingUnread.value)
     }
 }

@@ -107,13 +107,15 @@ class RoutingGoldenTest {
             assertEquals("$name summary text", e["summary"]!!.obj().str("text"), sum.text)
             assertEquals("$name summary on", e["summary"]!!.obj()["on"]!!.jsonPrimitive.boolean, sum.on)
             assertEquals("$name key", e.str("key"), routingKey(input))
-            assertEquals("$name rulesFromLists", e["rulesFromLists"]!!.jsonArray.map { it.obj().str("lines") }, rulesFromLists(input).map { it.lines })
+            assertEquals("$name rulesFromLists", e["rulesFromLists"]!!.jsonArray.map { c -> c.obj()["lines"]!!.jsonArray.map { it.jsonPrimitive.content } }, rulesFromLists(input).map { it.lines })
             val fromSimple = e["listsFromSimple"]
             val actual = listsFromSimple(input)
             if (fromSimple == null || fromSimple is JsonNull) assertEquals("$name listsFromSimple", null, actual)
             else {
                 assertEquals("$name listsFromSimple final", fromSimple.obj().str("final"), actual!!.`final`.name.lowercase())
-                for (a in RouteAction.entries) assertEquals("$name listsFromSimple ${a.name}", fromSimple.obj().str(a.name.lowercase()), actual.list(a))
+                assertEquals("$name listsFromSimple through", groupText(fromSimple.obj(), "through"), actual.list(RouteAction.PROXY))
+                assertEquals("$name listsFromSimple bypass", groupText(fromSimple.obj(), "bypass"), actual.list(RouteAction.DIRECT))
+                assertEquals("$name listsFromSimple block", groupText(fromSimple.obj(), "block"), actual.list(RouteAction.BLOCK))
             }
         }
     }
@@ -123,15 +125,25 @@ class RoutingGoldenTest {
             val e = c.obj()["result"]
             val actual = sanitizeRouting(c.obj()["input"])
             if (e == null || e is JsonNull) assertEquals("sanitize #$i", null, actual)
-            else assertEquals("sanitize #$i", e, withoutEmptyApps(toJson(actual)))
+            else assertEquals("sanitize #$i", e, withoutAndroidExtras(toJson(actual)))
         }
     }
 
-    /** `apps` of «Простой» exists on Android only: the desktop's golden has none, so an empty one is not compared. */
-    private fun withoutEmptyApps(json: JsonElement): JsonElement {
+    /** A golden group (`through`/`bypass`/`block`) as the text the Android editor reads it by. */
+    private fun groupText(from: JsonObject, key: String): String {
+        val group = from[key]?.jsonObject ?: return ""
+        val sites = group["sites"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        val apps = group["apps"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty()
+        return (sites + apps.map { "processName:$it" }).joinToString("\n")
+    }
+
+    /** The desktop's golden has no Android-only `simple.apps`; the written shape has no other extras. */
+    private fun withoutAndroidExtras(json: JsonElement): JsonElement {
         val obj = json.jsonObject
-        val simple = obj["simple"]?.jsonObject ?: return json
-        if (simple["apps"]?.jsonArray?.isEmpty() != true) return json
-        return JsonObject(obj + ("simple" to JsonObject(simple - "apps")))
+        val simple = obj["simple"]?.jsonObject
+        if (simple != null && simple["apps"]?.jsonArray?.isEmpty() == true) {
+            return JsonObject(obj + ("simple" to JsonObject(simple - "apps")))
+        }
+        return json
     }
 }

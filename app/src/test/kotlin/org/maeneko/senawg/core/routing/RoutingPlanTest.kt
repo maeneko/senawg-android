@@ -8,7 +8,10 @@ import org.junit.Test
 class RoutingPlanTest {
     private val self = "org.maeneko.senawg"
     private fun lists(final: Final, proxy: String = "", direct: String = "", block: String = "") =
-        RoutingSettings(mode = RoutingMode.LISTS, `final` = final, proxy = proxy, direct = direct, block = block)
+        RoutingSettings(mode = RoutingMode.LISTS, `final` = final)
+            .withText(RouteAction.PROXY, proxy)
+            .withText(RouteAction.DIRECT, direct)
+            .withText(RouteAction.BLOCK, block)
 
     private fun plan(s: RoutingSettings) = planRouting(s, self)
 
@@ -105,7 +108,7 @@ class RoutingPlanTest {
 
     @Test fun simpleAppsTravelToTheLists() {
         val s = RoutingSettings(simple = SimpleRouting(SimpleKind.EXCEPT, "ozon.ru", listOf("a.b")))
-        assertEquals("suffix:ozon.ru\nprocessName:a.b", listsFromSimple(s)!!.direct)
+        assertEquals("suffix:ozon.ru\nprocessName:a.b", listsFromSimple(s)!!.textOf(RouteAction.DIRECT))
     }
 
     @Test fun simpleAppsAreKeptAndCheckedWhenLoaded() {

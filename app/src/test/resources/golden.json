@@ -2010,12 +2010,20 @@
           "mode": "simple",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2036,7 +2044,7 @@
           "text": "Всё через VPN",
           "on": false
         },
-        "key": "[\"simple\",[\"except\",\"\"]]",
+        "key": "[\"simple\",[\"except\",[]]]",
         "rulesFromLists": [],
         "listsFromSimple": null
       },
@@ -2046,12 +2054,23 @@
           "mode": "simple",
           "simple": {
             "kind": "except",
-            "sites": "ozon.ru\nhttps://www.ozone.ru/x"
+            "sites": [
+              "ozon.ru",
+              "https://www.ozone.ru/x"
+            ]
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2097,13 +2116,24 @@
           "text": "Кроме 2 сайта",
           "on": true
         },
-        "key": "[\"simple\",[\"except\",\"ozon.ru\\nhttps://www.ozone.ru/x\"]]",
+        "key": "[\"simple\",[\"except\",[\"ozon.ru\",\"https://www.ozone.ru/x\"]]]",
         "rulesFromLists": [],
         "listsFromSimple": {
           "final": "proxy",
-          "proxy": "",
-          "direct": "suffix:ozon.ru\nsuffix:www.ozone.ru",
-          "block": ""
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [
+              "suffix:ozon.ru",
+              "suffix:www.ozone.ru"
+            ],
+            "apps": []
+          },
+          "block": {
+            "sites": []
+          }
         }
       },
       "simpleOnly": {
@@ -2112,12 +2142,22 @@
           "mode": "simple",
           "simple": {
             "kind": "only",
-            "sites": "youtube.com, googlevideo.com"
+            "sites": [
+              "youtube.com, googlevideo.com"
+            ]
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2163,13 +2203,24 @@
           "text": "Только 2 сайта",
           "on": true
         },
-        "key": "[\"simple\",[\"only\",\"youtube.com, googlevideo.com\"]]",
+        "key": "[\"simple\",[\"only\",[\"youtube.com, googlevideo.com\"]]]",
         "rulesFromLists": [],
         "listsFromSimple": {
           "final": "direct",
-          "proxy": "suffix:youtube.com\nsuffix:googlevideo.com",
-          "direct": "",
-          "block": ""
+          "through": {
+            "sites": [
+              "suffix:youtube.com",
+              "suffix:googlevideo.com"
+            ],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
+          }
         }
       },
       "simpleBlock": {
@@ -2178,12 +2229,22 @@
           "mode": "simple",
           "simple": {
             "kind": "block",
-            "sites": "doubleclick.net"
+            "sites": [
+              "doubleclick.net"
+            ]
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2219,13 +2280,23 @@
           "text": "Блок 1 сайт",
           "on": true
         },
-        "key": "[\"simple\",[\"block\",\"doubleclick.net\"]]",
+        "key": "[\"simple\",[\"block\",[\"doubleclick.net\"]]]",
         "rulesFromLists": [],
         "listsFromSimple": {
           "final": "proxy",
-          "proxy": "",
-          "direct": "",
-          "block": "suffix:doubleclick.net"
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": [
+              "suffix:doubleclick.net"
+            ]
+          }
         }
       },
       "simpleEmpty": {
@@ -2234,12 +2305,20 @@
           "mode": "simple",
           "simple": {
             "kind": "only",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2260,7 +2339,7 @@
           "text": "Всё через VPN",
           "on": false
         },
-        "key": "[\"simple\",[\"only\",\"\"]]",
+        "key": "[\"simple\",[\"only\",[]]]",
         "rulesFromLists": [],
         "listsFromSimple": null
       },
@@ -2270,12 +2349,28 @@
           "mode": "lists",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [
+              "suffix:youtube.com",
+              "domain:nura.eco",
+              "suffix:youtube.com"
+            ],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [
+              "regex:\\.(ru|su)$"
+            ],
+            "apps": []
+          },
+          "block": {
+            "sites": [
+              "keyword:adservice"
+            ]
           },
           "final": "direct",
-          "direct": "regex:\\.(ru|su)$",
-          "proxy": "suffix:youtube.com\ndomain:nura.eco\nsuffix:youtube.com",
-          "block": "keyword:adservice",
           "rules": []
         },
         "parsed": {
@@ -2341,24 +2436,32 @@
           "text": "Мой набор · 4 правила",
           "on": true
         },
-        "key": "[\"lists\",[\"direct\",[\"suffix:youtube.com\\ndomain:nura.eco\\nsuffix:youtube.com\",\"regex:\\\\.(ru|su)$\",\"keyword:adservice\"]]]",
+        "key": "[\"lists\",[\"direct\",[[\"suffix:youtube.com\",\"domain:nura.eco\",\"suffix:youtube.com\"],[],[\"regex:\\\\.(ru|su)$\"],[],[\"keyword:adservice\"]]]]",
         "rulesFromLists": [
           {
             "name": "Через VPN",
             "action": "proxy",
-            "lines": "suffix:youtube.com\ndomain:nura.eco\nsuffix:youtube.com",
+            "lines": [
+              "suffix:youtube.com",
+              "domain:nura.eco",
+              "suffix:youtube.com"
+            ],
             "enabled": true
           },
           {
             "name": "Напрямую",
             "action": "direct",
-            "lines": "regex:\\.(ru|su)$",
+            "lines": [
+              "regex:\\.(ru|su)$"
+            ],
             "enabled": true
           },
           {
             "name": "Блокировать",
             "action": "block",
-            "lines": "keyword:adservice",
+            "lines": [
+              "keyword:adservice"
+            ],
             "enabled": true
           }
         ],
@@ -2370,12 +2473,22 @@
           "mode": "lists",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [
+              "suffix:a.com"
+            ],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "suffix:a.com",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2411,12 +2524,14 @@
           "text": "Всё через VPN",
           "on": false
         },
-        "key": "[\"lists\",[\"proxy\",[\"suffix:a.com\",\"\",\"\"]]]",
+        "key": "[\"lists\",[\"proxy\",[[\"suffix:a.com\"],[],[],[],[]]]]",
         "rulesFromLists": [
           {
             "name": "Через VPN",
             "action": "proxy",
-            "lines": "suffix:a.com",
+            "lines": [
+              "suffix:a.com"
+            ],
             "enabled": true
           }
         ],
@@ -2428,12 +2543,22 @@
           "mode": "lists",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [
+              "suffix:a.com"
+            ],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "direct",
-          "direct": "suffix:a.com",
-          "proxy": "",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2469,12 +2594,14 @@
           "text": "Всё напрямую",
           "on": true
         },
-        "key": "[\"lists\",[\"direct\",[\"\",\"suffix:a.com\",\"\"]]]",
+        "key": "[\"lists\",[\"direct\",[[],[],[\"suffix:a.com\"],[],[]]]]",
         "rulesFromLists": [
           {
             "name": "Напрямую",
             "action": "direct",
-            "lines": "suffix:a.com",
+            "lines": [
+              "suffix:a.com"
+            ],
             "enabled": true
           }
         ],
@@ -2486,22 +2613,31 @@
           "mode": "lists",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [
+              "processPath:/x/y",
+              "ruleset:geoip-ru",
+              "ip:203.0.113.0/24"
+            ],
+            "apps": [
+              "org.telegram.messenger"
+            ]
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "direct",
-          "direct": "",
-          "proxy": "processName:org.telegram.messenger\nprocessPath:/x/y\nruleset:geoip-ru\nip:203.0.113.0/24",
-          "block": "",
           "rules": []
         },
         "parsed": {
           "final": "direct",
           "rules": [
-            {
-              "action": "proxy",
-              "kind": "processName",
-              "value": "org.telegram.messenger"
-            },
             {
               "action": "proxy",
               "kind": "processPath",
@@ -2516,6 +2652,11 @@
               "action": "proxy",
               "kind": "ip",
               "value": "203.0.113.0/24"
+            },
+            {
+              "action": "proxy",
+              "kind": "processName",
+              "value": "org.telegram.messenger"
             }
           ],
           "siteErrors": [],
@@ -2531,11 +2672,6 @@
           "rules": [
             {
               "action": "proxy",
-              "kind": "processName",
-              "value": "org.telegram.messenger"
-            },
-            {
-              "action": "proxy",
               "kind": "processPath",
               "value": "/x/y"
             },
@@ -2543,6 +2679,11 @@
               "action": "proxy",
               "kind": "ip",
               "value": "203.0.113.0/24"
+            },
+            {
+              "action": "proxy",
+              "kind": "processName",
+              "value": "org.telegram.messenger"
             }
           ]
         },
@@ -2561,12 +2702,17 @@
           "text": "Default · 3 правила",
           "on": true
         },
-        "key": "[\"lists\",[\"direct\",[\"processName:org.telegram.messenger\\nprocessPath:/x/y\\nruleset:geoip-ru\\nip:203.0.113.0/24\",\"\",\"\"]]]",
+        "key": "[\"lists\",[\"direct\",[[\"processPath:/x/y\",\"ruleset:geoip-ru\",\"ip:203.0.113.0/24\"],[\"org.telegram.messenger\"],[],[],[]]]]",
         "rulesFromLists": [
           {
             "name": "Через VPN",
             "action": "proxy",
-            "lines": "processName:org.telegram.messenger\nprocessPath:/x/y\nruleset:geoip-ru\nip:203.0.113.0/24",
+            "lines": [
+              "processPath:/x/y",
+              "ruleset:geoip-ru",
+              "ip:203.0.113.0/24",
+              "processName:org.telegram.messenger"
+            ],
             "enabled": true
           }
         ],
@@ -2578,12 +2724,22 @@
           "mode": "lists",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [],
+            "apps": [
+              "a.b"
+            ]
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "processName:a.b",
-          "block": "",
           "rules": []
         },
         "parsed": {
@@ -2619,12 +2775,14 @@
           "text": "Всё через VPN",
           "on": false
         },
-        "key": "[\"lists\",[\"proxy\",[\"processName:a.b\",\"\",\"\"]]]",
+        "key": "[\"lists\",[\"proxy\",[[],[\"a.b\"],[],[],[]]]]",
         "rulesFromLists": [
           {
             "name": "Через VPN",
             "action": "proxy",
-            "lines": "processName:a.b",
+            "lines": [
+              "processName:a.b"
+            ],
             "enabled": true
           }
         ],
@@ -2636,29 +2794,44 @@
           "mode": "rules",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "direct",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": [
             {
               "name": "A",
               "action": "block",
-              "lines": "suffix:ads.example.com",
+              "lines": [
+                "suffix:ads.example.com"
+              ],
               "enabled": true
             },
             {
               "name": "B",
               "action": "proxy",
-              "lines": "suffix:example.com\nip:10.1.0.0/16",
+              "lines": [
+                "suffix:example.com",
+                "ip:10.1.0.0/16"
+              ],
               "enabled": true
             },
             {
               "name": "C",
               "action": "direct",
-              "lines": "suffix:off.example.com",
+              "lines": [
+                "suffix:off.example.com"
+              ],
               "enabled": false
             }
           ]
@@ -2720,7 +2893,7 @@
           "text": "Default · 3 правила",
           "on": true
         },
-        "key": "[\"rules\",[\"direct\",[[\"block\",\"suffix:ads.example.com\",true],[\"proxy\",\"suffix:example.com\\nip:10.1.0.0/16\",true],[\"direct\",\"suffix:off.example.com\",false]]]]",
+        "key": "[\"rules\",[\"direct\",[[\"block\",[\"suffix:ads.example.com\"],true],[\"proxy\",[\"suffix:example.com\",\"ip:10.1.0.0/16\"],true],[\"direct\",[\"suffix:off.example.com\"],false]]]]",
         "rulesFromLists": [],
         "listsFromSimple": null
       }
@@ -2765,12 +2938,20 @@
           "mode": "simple",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "proxy",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": []
         }
       },
@@ -2788,12 +2969,22 @@
           "mode": "lists",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [
+              "suffix:a.com"
+            ],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "direct",
-          "direct": "",
-          "proxy": "suffix:a.com",
-          "block": "",
           "rules": []
         }
       },
@@ -2827,17 +3018,27 @@
           "mode": "rules",
           "simple": {
             "kind": "except",
-            "sites": ""
+            "sites": []
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "direct",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": [
             {
               "name": "Правило 1",
               "action": "proxy",
-              "lines": "a.com",
+              "lines": [
+                "a.com"
+              ],
               "enabled": false
             }
           ]
@@ -2874,12 +3075,22 @@
           "mode": "simple",
           "simple": {
             "kind": "only",
-            "sites": "a.com"
+            "sites": [
+              "a.com"
+            ]
+          },
+          "through": {
+            "sites": [],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [],
+            "apps": []
+          },
+          "block": {
+            "sites": []
           },
           "final": "direct",
-          "direct": "",
-          "proxy": "",
-          "block": "",
           "rules": []
         }
       },
@@ -2908,6 +3119,78 @@
           }
         },
         "result": null
+      },
+      {
+        "input": {
+          "final": "proxy",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": []
+          },
+          "through": {
+            "sites": [
+              "suffix:a.com",
+              "processName:spotify"
+            ],
+            "apps": []
+          },
+          "bypass": {
+            "sites": [
+              "ozon.ru"
+            ],
+            "apps": []
+          },
+          "block": {
+            "sites": []
+          },
+          "rules": [
+            {
+              "name": " ",
+              "action": "direct",
+              "lines": [
+                "domain:x.org"
+              ],
+              "enabled": false
+            }
+          ]
+        },
+        "result": {
+          "name": "Default",
+          "mode": "lists",
+          "simple": {
+            "kind": "except",
+            "sites": []
+          },
+          "through": {
+            "sites": [
+              "suffix:a.com"
+            ],
+            "apps": [
+              "spotify"
+            ]
+          },
+          "bypass": {
+            "sites": [
+              "ozon.ru"
+            ],
+            "apps": []
+          },
+          "block": {
+            "sites": []
+          },
+          "final": "proxy",
+          "rules": [
+            {
+              "name": "Правило 1",
+              "action": "direct",
+              "lines": [
+                "domain:x.org"
+              ],
+              "enabled": false
+            }
+          ]
+        }
       }
     ]
   },

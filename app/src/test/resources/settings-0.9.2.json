@@ -1,0 +1,38 @@
+{
+  "traffic": "split",
+  "theme": "dark",
+  "autoConnect": true,
+  "routing": {
+    "name": "Дом",
+    "mode": "lists",
+    "final": "direct",
+    "simple": {
+      "kind": "except",
+      "sites": "# мои сайты\nozon.ru\n\nhttps://www.youtube.com/watch?v=1",
+      "apps": ["com.bank.app"]
+    },
+    "proxy": "# через VPN\nsuffix:youtube.com\ndomain:nura.eco\nsuffix:youtube.com\n\nsuffix:googlevideo.com\nsuffix:ytimg.com\nsuffix:ggpht.com\nsuffix:twitch.tv\nsuffix:discord.com\nsuffix:discord.gg\nsuffix:telegram.org\nsuffix:t.me\ndomain:web.telegram.org\nsuffix:instagram.com\nsuffix:cdninstagram.com\nsuffix:fbcdn.net\nsuffix:twitter.com\nsuffix:x.com\nsuffix:reddit.com\nsuffix:redditmedia.com\nsuffix:medium.com\nsuffix:github.com\nsuffix:githubusercontent.com\nsuffix:gitlab.com\nsuffix:stackoverflow.com\nsuffix:notion.so\nsuffix:figma.com\nprocessName:org.telegram.messenger\nprocessName:com.example.app\n\n",
+    "direct": "# напрямую\nregex:\\.(ru|su)$\nsuffix:ozon.ru\nsuffix:wildberries.ru\nsuffix:yandex.ru\nsuffix:ya.ru\nsuffix:mail.ru\nsuffix:vk.com\nsuffix:avito.ru\nsuffix:sberbank.ru\nsuffix:gosuslugi.ru\nsuffix:mos.ru\nsuffix:5ka.ru\nsuffix:rzd.ru\nprocessName:com.bank.app",
+    "block": "# реклама\nsuffix:ads.example.com\nkeyword:adservice\nip:203.0.113.0/24",
+    "rules": [
+      {
+        "name": "Мои",
+        "action": "proxy",
+        "lines": "# личное\nsuffix:example.com\nprocessName:org.telegram.messenger",
+        "enabled": true
+      },
+      {
+        "name": "",
+        "action": "block",
+        "lines": "ip:203.0.113.0/24",
+        "enabled": false
+      },
+      {
+        "name": "Напрямую",
+        "action": "direct",
+        "lines": "suffix:local.example\ndomain:exact.example",
+        "enabled": true
+      }
+    ]
+  }
+}

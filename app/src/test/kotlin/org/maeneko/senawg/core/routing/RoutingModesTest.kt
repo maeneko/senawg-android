@@ -12,30 +12,33 @@ class RoutingModesTest {
         val s = RoutingSettings(simple = SimpleRouting(SimpleKind.ONLY, "youtube.com", listOf("org.telegram.messenger")))
         val l = asLists(s)
         assertEquals(RoutingMode.LISTS, l.mode)
-        assertEquals("suffix:youtube.com\nprocessName:org.telegram.messenger", l.proxy)
+        assertEquals("suffix:youtube.com\nprocessName:org.telegram.messenger", l.textOf(RouteAction.PROXY))
         assertEquals(Final.DIRECT, l.`final`)
         assertEquals(answers(s), answers(l))
     }
 
     @Test fun listsBecomeTheFirstRules() {
-        val s = RoutingSettings(mode = RoutingMode.LISTS, `final` = Final.DIRECT, proxy = "suffix:a.com", block = "suffix:ads.com")
+        val s = RoutingSettings(
+            mode = RoutingMode.LISTS, `final` = Final.DIRECT,
+            through = RoutingList(listOf("suffix:a.com")), block = BlockRouting(listOf("suffix:ads.com")),
+        )
         val a = asAdvanced(s)
         assertEquals(RoutingMode.RULES, a.mode)
         assertEquals(listOf("Через VPN", "Напрямую", "Блокировать"), a.rules.map { it.name })
         assertEquals(answers(s), answers(a))
-        assertEquals(s.proxy, a.proxy) // the lists are kept
+        assertEquals(s.textOf(RouteAction.PROXY), a.textOf(RouteAction.PROXY)) // the lists are kept
     }
 
     @Test fun rulesAlreadySetAreKept() {
         val rules = listOf(AdvancedRule("Мои", RouteAction.DIRECT, "suffix:b.com"))
-        val s = RoutingSettings(mode = RoutingMode.LISTS, proxy = "suffix:a.com", rules = rules)
+        val s = RoutingSettings(mode = RoutingMode.LISTS, through = RoutingList(listOf("suffix:a.com")), rules = rules)
         assertEquals(rules, asAdvanced(s).rules)
         val r = s.copy(mode = RoutingMode.RULES)
         assertSame(r, asAdvanced(r))
     }
 
     @Test fun switchingBackKeepsBoth() {
-        val s = RoutingSettings(mode = RoutingMode.LISTS, direct = "suffix:a.com")
+        val s = RoutingSettings(mode = RoutingMode.LISTS, bypass = RoutingList(listOf("suffix:a.com")))
         val on = asAdvanced(s).let { it.copy(rules = it.rules + AdvancedRule("Ещё", RouteAction.BLOCK, "suffix:ads.com")) }
         val off = asLists(on)
         assertEquals(answers(s), answers(off))
@@ -44,11 +47,17 @@ class RoutingModesTest {
 
     @Test fun theChipSaysWhatGoesWhere() {
         fun chip(s: RoutingSettings) = routingChip(s, ANDROID_CAPABILITIES).text
-        val apps = (1..8).joinToString("") { "\nprocessName:com.app$it" }
-        assertEquals("Через VPN: 2 сайта, 8 приложений", chip(RoutingSettings(mode = RoutingMode.LISTS, `final` = Final.DIRECT, proxy = "a.com\nb.com$apps")))
-        assertEquals("В обход VPN: 1 сайт", chip(RoutingSettings(mode = RoutingMode.LISTS, direct = "a.com")))
-        assertEquals("Через VPN: 1 · В обход VPN: 2", chip(RoutingSettings(mode = RoutingMode.LISTS, proxy = "a.com", direct = "b.com\nprocessName:x.y")))
-        assertEquals("Всё через VPN", chip(RoutingSettings(mode = RoutingMode.LISTS, proxy = "a.com")))
+        val apps = (1..8).map { "com.app$it" }
+        assertEquals(
+            "Через VPN: 2 сайта, 8 приложений",
+            chip(RoutingSettings(mode = RoutingMode.LISTS, `final` = Final.DIRECT, through = RoutingList(listOf("a.com", "b.com"), apps))),
+        )
+        assertEquals("В обход VPN: 1 сайт", chip(RoutingSettings(mode = RoutingMode.LISTS, bypass = RoutingList(listOf("a.com")))))
+        assertEquals(
+            "Через VPN: 1 · В обход VPN: 2",
+            chip(RoutingSettings(mode = RoutingMode.LISTS, through = RoutingList(listOf("a.com")), bypass = RoutingList(listOf("b.com"), listOf("x.y")))),
+        )
+        assertEquals("Всё через VPN", chip(RoutingSettings(mode = RoutingMode.LISTS, through = RoutingList(listOf("a.com")))))
         assertEquals("В обход VPN: 2 сайта", chip(RoutingSettings(simple = SimpleRouting(SimpleKind.EXCEPT, "a.com b.com"))))
         val rules = RoutingSettings(mode = RoutingMode.RULES, rules = listOf(AdvancedRule("Мои", RouteAction.DIRECT, "a.com")))
         assertEquals(routingSummary(rules, ANDROID_CAPABILITIES), routingChip(rules, ANDROID_CAPABILITIES))

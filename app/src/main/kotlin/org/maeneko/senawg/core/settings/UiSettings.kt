@@ -72,6 +72,8 @@ data class UiSettings(
     val wantedUp: Boolean = false,
     /** «Маршрутизация»: what goes through the VPN and what around it (same shape as the desktop's). */
     val routing: RoutingSettings = ROUTING_DEFAULTS,
+    /** The name of the saved routing set in force (see `routing-profiles.json`); null when [routing] is the one in use. */
+    val activeRoutingSet: String? = null,
     /** Notices the person closed (their ids), so they do not come back; MA7's own that it stopped sending are dropped from here. */
     val dismissedNotices: List<String> = emptyList(),
     /** «Обновлять автоматически»: check for a new version by itself and download it ahead (on a network that costs nothing). */
@@ -122,6 +124,7 @@ fun UiSettings.sanitized(): UiSettings = copy(
     recheckSec = if (validRecheck(recheckSec)) recheckSec else 30,
     navBlur = navBlur.coerceIn(0, 30),
     dismissedNotices = dismissedNotices.filter { it.length <= 200 }.distinct().takeLast(MAX_DISMISSED),
+    activeRoutingSet = activeRoutingSet?.trim()?.takeIf { it.isNotEmpty() },
     // The lists end up in the engine's matcher and in the system's routing: only text that parses, as typed.
     routing = sanitizeRouting(WITH_DEFAULTS.encodeToJsonElement(RoutingSettings.serializer(), routing)) ?: ROUTING_DEFAULTS,
 )

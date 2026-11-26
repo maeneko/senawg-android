@@ -46,6 +46,7 @@ import org.maeneko.senawg.data.DevicesFileStore
 import org.maeneko.senawg.data.FileSubscriptionStore
 import org.maeneko.senawg.data.KeystoreCipher
 import org.maeneko.senawg.data.Ma7FileStore
+import org.maeneko.senawg.data.RoutingProfilesStore
 import org.maeneko.senawg.vpn.HttpMa7Transport
 import org.maeneko.senawg.data.SecretStore
 import org.maeneko.senawg.data.SettingsStore
@@ -85,7 +86,9 @@ class Graph(val app: Application) {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val log = LogStore()
     val engineLog = EngineLog(log)
-    val settings = SettingsStore(app.filesDir)
+    val settings = SettingsStore(app.filesDir, log)
+    /** The named sets of routing rules («Домашний», «Работа»): a file of their own next to settings.json. */
+    val routingProfiles = RoutingProfilesStore(app.filesDir)
     /** The wallpaper (picture + its blur/dim/fade/…): a store of its own, as on the desktop, not part of settings.json. */
     val wallpapers = WallpaperStore(app)
     private val secrets = SecretStore(File(app.filesDir, "secrets.bin"), KeystoreCipher())
