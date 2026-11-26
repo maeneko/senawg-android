@@ -1,0 +1,503 @@
+package org.maeneko.senawg.ui.screens
+
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.maeneko.senawg.core.routing.RoutingSettings
+import org.maeneko.senawg.core.settings.UiSettings
+import org.maeneko.senawg.data.ProfileResult
+import org.maeneko.senawg.data.RoutingProfile
+import org.maeneko.senawg.ui.ConfigTab
+import org.maeneko.senawg.ui.JsonResult
+import org.maeneko.senawg.ui.RoutingConfigState
+import org.maeneko.senawg.ui.SetFormState
+import org.maeneko.senawg.ui.components.ActionTileBar
+import org.maeneko.senawg.ui.components.BtnVariant
+import org.maeneko.senawg.ui.components.DirtyPill
+import org.maeneko.senawg.ui.components.ErrorText
+import org.maeneko.senawg.ui.components.GroupTitle
+import org.maeneko.senawg.ui.components.JsonEditor
+import org.maeneko.senawg.ui.components.NoteLine
+import org.maeneko.senawg.ui.components.Notice
+import org.maeneko.senawg.ui.components.ProblemCard
+import org.maeneko.senawg.ui.components.Segmented
+import org.maeneko.senawg.ui.components.SenButton
+import org.maeneko.senawg.ui.components.SenDialog
+import org.maeneko.senawg.ui.components.SenIcon
+import org.maeneko.senawg.ui.components.SenIconButton
+import org.maeneko.senawg.ui.components.SetEditorScreen
+import org.maeneko.senawg.ui.components.SetRow
+import org.maeneko.senawg.ui.components.SetsEmpty
+import org.maeneko.senawg.ui.components.copyToClipboard
+import org.maeneko.senawg.ui.displayName
+import org.maeneko.senawg.ui.editSetForm
+import org.maeneko.senawg.ui.exportName
+import org.maeneko.senawg.ui.newSetForm
+import org.maeneko.senawg.ui.parseRoutingJson
+import org.maeneko.senawg.ui.readRoutingFile
+import org.maeneko.senawg.ui.routingJsonText
+import org.maeneko.senawg.ui.rulesUnreadNotice
+import org.maeneko.senawg.ui.theme.SenDimens
+import org.maeneko.senawg.ui.theme.SenMotion
+import org.maeneko.senawg.ui.theme.screenMargin
+import org.maeneko.senawg.ui.theme.sen
+import org.maeneko.senawg.ui.writeRoutingFile
+
+/**
+ * «Конфигурация»: the named sets of routing rules and the JSON of the rules themselves, over the sheet that opened it.
+ * A route of its own — opaque, full screen, with the keyboard lifting its footer — because neither a long form nor a
+ * JSON editor can live in a sheet's height. While the VPN is on it is only looked at: a change would need a new
+ * connection, so the route is read-only as one piece.
+ */
+@Composable
+fun RoutingConfigScreen(
+    settings: UiSettings,
+    profiles: List<RoutingProfile>,
+    locked: Boolean,
+    rulesUnread: Boolean,
+    state: RoutingConfigState,
+    onClose: () -> Unit,
+    onApplyProfile: (RoutingProfile) -> Unit,
+    onDeleteProfile: (String) -> ProfileResult,
+    onSaveForm: (SetFormState) -> ProfileResult,
+    onApplyRouting: (RoutingSettings) -> Unit,
+) {
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val active = settings.activeRoutingSet
+    val jsonFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+
+    // The notes are quiet and short-lived: two and a half seconds, then the list is as it was.
+    LaunchedEffect(state.note) {
+        if (state.note != null) {
+            delay(2500)
+            state.note = null
+        }
+    }
+
+    fun closeForm() {
+        val form = state.form ?: return
+        if (form.dirty) {
+            state.askDiscard("В наборе есть изменения, которые ещё не сохранены. Если закрыть, они пропадут.") { state.form = null }
+        } else {
+            state.form = null
+        }
+    }
+
+    fun back() {
+        when {
+            state.form != null -> closeForm()
+            state.jsonDirty -> state.askDiscard("В редакторе есть изменения, которые ещё не применены. Если продолжить, они пропадут.") {
+                state.loadDraft(routingJsonText(settings.routing))
+                onClose()
+            }
+            else -> onClose()
+        }
+    }
+
+    val export = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            val written = writeRoutingFile(ctx, uri, settings.routing)
+            state.note = if (!written) "Не удалось записать файл" else "Сохранено в ${displayName(ctx, uri) ?: exportName()}"
+        }
+    }
+
+    fun applyLoaded(routing: RoutingSettings, note: String) {
+        onApplyRouting(routing)
+        state.applied(routing)
+        state.note = note
+    }
+
+    val importer = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            when (val result = readRoutingFile(ctx, uri)) {
+                is org.maeneko.senawg.ui.FileResult.Ok ->
+                    state.ifJsonClean { applyLoaded(result.routing, "Импортировано и применено") }
+                is org.maeneko.senawg.ui.FileResult.Err -> state.problem = JsonResult.Err(result.message)
+            }
+        }
+    }
+
+    val file = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        scope.launch {
+            when (val result = readRoutingFile(ctx, uri)) {
+                // «Файл» only fills the editor: the rules go in force after «Применить», by the person's own hand.
+                is org.maeneko.senawg.ui.FileResult.Ok ->
+                    state.ifJsonClean { state.loadDraft(routingJsonText(result.routing)) }
+                is org.maeneko.senawg.ui.FileResult.Err -> state.problem = JsonResult.Err(result.message)
+            }
+        }
+    }
+
+    fun openPicker(query: () -> Unit) = try {
+        query()
+    } catch (_: Exception) {
+        state.problem = JsonResult.Err("На телефоне нет приложения для выбора файлов")
+    }
+
+    Dialog(
+        onDismissRequest = { back() },
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+    ) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface.copy(alpha = 1f)) {
+            Box(Modifier.fillMaxSize()) {
+                Column(Modifier.fillMaxSize().imePadding()) {
+                    // [ ‹ 48 ] Конфигурация [ 48 ]
+                    Row56 {
+                        SenIconButton(SenIcon.Back, "Назад", { back() })
+                        Text(
+                            "Конфигурация", style = MaterialTheme.typography.titleLarge,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.padding(start = 4.dp).weight(1f),
+                        )
+                        if (state.tab == ConfigTab.Advanced) {
+                            AnimatedVisibility(state.jsonDirty, enter = fadeIn(SenMotion.fastEffects()), exit = fadeOut(SenMotion.fastEffects())) {
+                                DirtyPill(Modifier.padding(end = 4.dp))
+                            }
+                            SenIconButton(SenIcon.Copy, "Скопировать правила", {
+                                copyToClipboard(ctx, "Правила маршрутизации", state.jsonField.text)
+                                state.note = "Правила скопированы"
+                            })
+                        } else {
+                            // The slot stays so the title does not jump when the tabs change.
+                            Spacer(Modifier.size(48.dp))
+                        }
+                    }
+                    Segmented(
+                        listOf("Простой", "Продвинутый"), state.tab.ordinal,
+                        onSelect = { index -> state.tab = if (index == 0) ConfigTab.Simple else ConfigTab.Advanced },
+                        modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), top = 4.dp, bottom = 8.dp),
+                    )
+                    if (locked) Notice(
+                        "Чтобы изменить маршрутизацию, отключите VPN",
+                        modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), bottom = 8.dp),
+                    )
+                    // The rules of settings.json this build could not read stay in the file: say it on both tabs, since
+                    // «Простой» shows them as an empty list that looks like no rules at all.
+                    rulesUnreadNotice(rulesUnread)?.let { text ->
+                        Notice(text, modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), bottom = 8.dp))
+                    }
+                    AnimatedContent(
+                        state.tab,
+                        Modifier.weight(1f).fillMaxWidth(),
+                        transitionSpec = {
+                            fadeIn(SenMotion.fadeThroughIn()) togetherWith fadeOut(SenMotion.fadeThroughOut()) using
+                                SizeTransform(clip = false) { _, _ -> SenMotion.fadeThroughIn() }
+                        },
+                        label = "config-tab",
+                    ) { tab ->
+                        when (tab) {
+                            ConfigTab.Simple -> SimpleTab(
+                                profiles = profiles,
+                                active = active,
+                                locked = locked,
+                                note = state.note,
+                                onCreate = {
+                                    state.ifJsonClean { state.form = newSetForm(settings.routing) }
+                                },
+                                onApply = { profile ->
+                                    state.ifJsonClean {
+                                        onApplyProfile(profile)
+                                        state.note = "Набор «${profile.name}» применён"
+                                    }
+                                },
+                                onEdit = { profile ->
+                                    state.ifJsonClean {
+                                        // The saved rules of the set, not the ones in force: a set is its own snapshot.
+                                        state.form = editSetForm(profile.name, profile.routing)
+                                    }
+                                },
+                                onDelete = { profile -> state.deleteQuestion = profile.name },
+                            )
+                            ConfigTab.Advanced -> {
+                                val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+                                AdvancedTab(
+                                    state = state,
+                                    settings = settings,
+                                    locked = locked,
+                                    imeVisible = imeVisible,
+                                    focus = jsonFocus,
+                                    onApply = {
+                                        when (val result = parseRoutingJson(state.jsonField.text)) {
+                                            is JsonResult.Ok -> {
+                                                onApplyRouting(result.routing)
+                                                state.applied(result.routing)
+                                            }
+                                            is JsonResult.Err -> {
+                                                state.refused(result)
+                                                jsonFocus.requestFocus()
+                                            }
+                                        }
+                                    },
+                                    onRollback = {
+                                        state.jsonText = state.jsonBase
+                                        state.jsonField = androidx.compose.ui.text.input.TextFieldValue(state.jsonBase)
+                                        state.problem = null
+                                    },
+                                    onExport = { openPicker { export.launch(exportName()) } },
+                                    onImport = { openPicker { importer.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
+                                    onFile = { openPicker { file.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) } },
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // The form is a route of its own, over this one: it slides up, the config waits under it.
+                var lastForm by remember { mutableStateOf<SetFormState?>(null) }
+                state.form?.let { lastForm = it }
+                AnimatedVisibility(
+                    state.form != null,
+                    enter = slideInVertically(tween(SenMotion.Medium2, easing = SenMotion.EmphasizedDecelerate)) { it / 8 } +
+                        fadeIn(tween(SenMotion.Medium2, easing = SenMotion.EmphasizedDecelerate)),
+                    exit = slideOutVertically(tween(SenMotion.Short2, easing = SenMotion.EmphasizedAccelerate)) { it / 8 } +
+                        fadeOut(tween(SenMotion.Short2, easing = SenMotion.EmphasizedAccelerate)),
+                ) {
+                    lastForm?.let { form ->
+                        SetEditorScreen(
+                            form = form,
+                            existingNames = profiles.map { it.name },
+                            locked = locked,
+                            onClose = { closeForm() },
+                            onSave = {
+                                when (val result = onSaveForm(form)) {
+                                    is ProfileResult.Ok -> {
+                                        state.form = null
+                                        state.note = "Набор «${form.name.trim()}» сохранён"
+                                    }
+                                    is ProfileResult.Err -> form.error = result.message
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        // The questions stand over the route, one at a time.
+        state.deleteQuestion?.let { name ->
+            val isActive = active != null && active.equals(name, true)
+            var error by remember(name) { mutableStateOf<String?>(null) }
+            SenDialog(
+                title = "Удалить набор?",
+                onClose = { state.deleteQuestion = null },
+                actions = {
+                    SenButton("Отмена", { state.deleteQuestion = null }, variant = BtnVariant.Tonal)
+                    SenButton("Удалить", {
+                        when (val result = onDeleteProfile(name)) {
+                            is ProfileResult.Ok -> {
+                                state.deleteQuestion = null
+                                state.note = "Набор «$name» удалён"
+                            }
+                            is ProfileResult.Err -> error = result.message
+                        }
+                    }, variant = BtnVariant.Danger, icon = SenIcon.Trash)
+                },
+            ) {
+                Text(
+                    "Набор «$name» удалится. Правила, которые действуют сейчас, останутся как есть.",
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (isActive) Text("Набор больше не будет активным.", style = MaterialTheme.typography.bodyMedium)
+                error?.let { ErrorText(it) }
+            }
+        }
+
+        state.discardQuestion?.let { action ->
+            SenDialog(
+                title = "Отбросить изменения?",
+                onClose = { state.discardQuestion = null },
+                actions = {
+                    SenButton("Отмена", { state.discardQuestion = null }, variant = BtnVariant.Tonal)
+                    SenButton("Продолжить", {
+                        state.discardQuestion = null
+                        action()
+                    })
+                },
+            ) {
+                Text(state.discardMessage, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+/** A 56 dp line under the status bar, for the route's own title. */
+@Composable
+private fun Row56(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    androidx.compose.foundation.layout.Row(
+        Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = 4.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
+}
+
+/** The sets: their list, the hint under it, and the one button that makes another. */
+@Composable
+private fun SimpleTab(
+    profiles: List<RoutingProfile>,
+    active: String?,
+    locked: Boolean,
+    note: String?,
+    onCreate: () -> Unit,
+    onApply: (RoutingProfile) -> Unit,
+    onEdit: (RoutingProfile) -> Unit,
+    onDelete: (RoutingProfile) -> Unit,
+) {
+    val scroll = rememberScrollState()
+    val scrolled = scroll.value > 0
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
+                .padding(start = screenMargin(), end = screenMargin(), bottom = 84.dp),
+        ) {
+            Spacer(Modifier.height(4.dp))
+            GroupTitle(if (profiles.size > 12) "Наборы · ${profiles.size}" else "Наборы")
+            if (profiles.isEmpty()) {
+                SetsEmpty()
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(SenDimens.seam)) {
+                    profiles.forEach { profile ->
+                        SetRow(
+                            profile = profile,
+                            active = active != null && active.equals(profile.name, true),
+                            enabled = !locked,
+                            onApply = { onApply(profile) },
+                            onEdit = { onEdit(profile) },
+                            onDelete = { onDelete(profile) },
+                        )
+                    }
+                }
+                Text(
+                    "Набор хранит правила под именем. Нажмите на набор, чтобы применить его.",
+                    Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                    color = MaterialTheme.sen.onSurfaceMuted,
+                )
+            }
+            NoteLine(note)
+        }
+        // Pinned: making a set is the tab's main action, and a list of twelve must not push it out of reach.
+        Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 1f)) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
+                HorizontalDivider(thickness = 1.dp, color = if (scrolled) MaterialTheme.sen.outlineVariant else Color.Transparent)
+                Box(Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp)) {
+                    SenButton(
+                        "Создать набор", onCreate, Modifier.heightIn(min = 48.dp),
+                        icon = SenIcon.Plus, enabled = !locked, block = true,
+                    )
+                }
+                Spacer(Modifier.height(12.dp))
+            }
+        }
+    }
+}
+
+/** The routing as JSON with its five actions; the hint and the bar step aside while the keyboard is up. */
+@Composable
+private fun AdvancedTab(
+    state: RoutingConfigState,
+    settings: UiSettings,
+    locked: Boolean,
+    imeVisible: Boolean,
+    focus: androidx.compose.ui.focus.FocusRequester,
+    onApply: () -> Unit,
+    onRollback: () -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit,
+    onFile: () -> Unit,
+) {
+    // Entering the tab reads the saved routing, unless a changed draft is waiting here already.
+    LaunchedEffect(Unit) { state.enterAdvanced(settings.routing) }
+    Column(Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            !imeVisible,
+            enter = fadeIn(SenMotion.fastEffects()),
+            exit = fadeOut(SenMotion.fastEffects()),
+        ) {
+            Text(
+                "Правила так, как они сохраняются. Правки вступают в силу после «Применить».",
+                Modifier.padding(start = screenMargin(), end = screenMargin(), top = 2.dp, bottom = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted, maxLines = 2,
+            )
+        }
+        JsonEditor(
+            state.jsonField,
+            { state.typed(it) },
+            Modifier.weight(1f).fillMaxWidth().padding(horizontal = screenMargin()),
+            enabled = !locked,
+            focusRequester = focus,
+        )
+        ProblemCard(state.problem, Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp))
+        NoteLine(state.note)
+        AnimatedVisibility(
+            !imeVisible,
+            enter = fadeIn(SenMotion.fastEffects()),
+            exit = fadeOut(SenMotion.fastEffects()),
+        ) {
+            ActionTileBar(
+                // The five labels sit on the very bottom edge: without the inset the gesture pill covers «Экспорт».
+                modifier = Modifier.navigationBarsPadding(),
+                canApply = state.jsonDirty && !locked && !state.busy,
+                canRollback = state.jsonDirty && !locked && !state.busy,
+                canExport = !state.busy,
+                canImport = !locked && !state.busy,
+                canFile = !state.busy,
+                onApply = onApply,
+                onRollback = onRollback,
+                onExport = onExport,
+                onImport = onImport,
+                onFile = onFile,
+            )
+        }
+    }
+}

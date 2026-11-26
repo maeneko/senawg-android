@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -65,6 +66,7 @@ fun SenTextField(
     readOnly: Boolean = false,
     multiline: Boolean = false,
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    keyboardActions: KeyboardActions = KeyboardActions.Default,
     trailing: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     var focused by remember { mutableStateOf(false) }
@@ -93,7 +95,8 @@ fun SenTextField(
                     .padding(start = if (multiline) 16.dp else 18.dp, end = if (multiline) 52.dp else 18.dp, top = if (multiline) 14.dp else 0.dp, bottom = if (multiline) 14.dp else 0.dp)
                     .onFocusChanged { focused = it.isFocused },
                 readOnly = readOnly, singleLine = !multiline, minLines = if (multiline) 4 else 1,
-                textStyle = style, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary), keyboardOptions = keyboardOptions,
+                textStyle = style, cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                keyboardOptions = keyboardOptions, keyboardActions = keyboardActions,
                 decorationBox = { inner ->
                     Box {
                         if (value.isEmpty() && placeholder != null) Text(placeholder, style = style.copy(color = muted))

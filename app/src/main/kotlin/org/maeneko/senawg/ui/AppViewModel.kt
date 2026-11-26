@@ -31,7 +31,10 @@ import org.maeneko.senawg.core.ma7.toAppNotices
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.settings.MAX_DISMISSED
 import kotlinx.coroutines.flow.map
-import org.maeneko.senawg.core.routing.routingKey
+import org.maeneko.senawg.core.routing.RoutingSettings
+import org.maeneko.senawg.core.routing.androidRoutingKey
+import org.maeneko.senawg.data.ProfileResult
+import org.maeneko.senawg.data.RoutingProfile
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.CachedDevices
 import org.maeneko.senawg.core.sen.SenState
@@ -153,9 +156,78 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
         }
     }
 
+    /**
+     * `settings.json` holds routing this build could not read: it stays in the file untouched and acts as «Всё через
+     * VPN» until the person saves new rules. The screens say so rather than showing empty lists as if they were empty.
+     */
+    val routingUnread: StateFlow<Boolean> = graph.settings.routingUnread
+
+    /** The saved sets of routing rules: what «Конфигурация» lists, and which of them is in force. */
+    val routingProfiles: StateFlow<List<RoutingProfile>> = graph.routingProfiles.flow
+
+    /** The draft of «Конфигурация»'s JSON editor, its open form and questions: it outlives a turn of the phone. */
+    val routingConfig = RoutingConfigState()
+
+    /**
+     * A change of the rules by hand (a list, the advanced editor). When the store takes it, the set the rules came from
+     * stops being their source and the chip goes back to the summary; an edit it refuses (a line still being typed)
+     * leaves both the rules and the set as they were.
+     */
+    fun updateRouting(change: (RoutingSettings) -> RoutingSettings) {
+        applyManualRouting(graph.settings, graph.routingProfiles, change)
+    }
+
+    /** The rules put in force: a set's own snapshot, or the JSON the person applied. A running tunnel reconnects. */
+    fun applyRouting(routing: RoutingSettings, setName: String? = null) {
+        graph.settings.update { it.copy(routing = routing, activeRoutingSet = setName) }
+        // The store keeps the previous rules when a line does not parse: no set may claim rules that are not in force.
+        if (!inForce(routing)) {
+            graph.settings.update { it.copy(activeRoutingSet = null) }
+            if (graph.routingProfiles.active() != null) graph.routingProfiles.setActive(null)
+            return
+        }
+        if (graph.routingProfiles.active() != setName) graph.routingProfiles.setActive(setName)
+        if (state.value.activeId != null) reconnect()
+    }
+
+    fun applyRoutingSet(profile: RoutingProfile) = applyRouting(profile.routing, profile.name)
+
+    private fun inForce(routing: RoutingSettings): Boolean =
+        androidRoutingKey(settings.value.routing) == androidRoutingKey(routing)
+
+    /** A set written: the active one is applied in the same step, as the desktop's does; a rename follows the name. */
+    fun saveRoutingSet(original: String?, name: String, routing: RoutingSettings): ProfileResult {
+        val result = if (original == null) graph.routingProfiles.save(name, routing) else graph.routingProfiles.replace(original, name, routing)
+        if (result !is ProfileResult.Ok) return result
+        val active = graph.routingProfiles.active()
+        val nowActive = active != null && active.equals(name.trim(), ignoreCase = true)
+        if (!nowActive) {
+            graph.settings.update { it.copy(activeRoutingSet = active) }
+            return result
+        }
+        graph.settings.update { it.copy(routing = routing, activeRoutingSet = active) }
+        if (!inForce(routing)) {
+            // The rules were refused as a whole: the set is saved, but it is not what is acting now.
+            graph.settings.update { it.copy(activeRoutingSet = null) }
+            if (graph.routingProfiles.active() != null) graph.routingProfiles.setActive(null)
+            return result
+        }
+        if (state.value.activeId != null) reconnect()
+        return result
+    }
+
+    /** A set removed: the rules in force stay as they are, they just have no set to come from any more. */
+    fun deleteRoutingSet(name: String): ProfileResult {
+        val result = graph.routingProfiles.delete(name)
+        if (result is ProfileResult.Ok) graph.settings.update { s ->
+            if (s.activeRoutingSet.equals(name, ignoreCase = true)) s.copy(activeRoutingSet = null) else s
+        }
+        return result
+    }
+
     /** The routing the running tunnel was started with differs from the settings: it shows on the next connection. */
     val routingStale: StateFlow<Boolean> = combine(graph.appliedRouting, graph.settings.flow) { applied, s ->
-        applied != null && applied != routingKey(s.routing)
+        applied != null && applied != androidRoutingKey(s.routing)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
     fun strictPrivateDns() = graph.network.strictPrivateDns()

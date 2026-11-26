@@ -52,6 +52,8 @@ import org.maeneko.senawg.core.routing.MAX_ROUTING_TEXT
 import org.maeneko.senawg.core.routing.RouteAction
 import org.maeneko.senawg.core.routing.RoutingMode
 import org.maeneko.senawg.core.routing.RoutingSettings
+import org.maeneko.senawg.core.routing.text
+import org.maeneko.senawg.core.routing.withText
 import org.maeneko.senawg.core.routing.asAdvanced
 import org.maeneko.senawg.core.routing.asLists
 import org.maeneko.senawg.core.routing.inertRouting
@@ -152,11 +154,11 @@ private fun ListTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> Rou
     var tab by rememberSaveable { mutableStateOf(0) }
     val action = if (tab == 0) RouteAction.PROXY else RouteAction.DIRECT
     fun edit(change: (RoutingSettings) -> RoutingSettings) = onChange { change(asLists(it)) }
-    fun setList(change: (String) -> String) = edit { if (action == RouteAction.PROXY) it.copy(proxy = change(it.proxy)) else it.copy(direct = change(it.direct)) }
+    fun setList(change: (String) -> String) = edit { it.withText(action, change(it.textOf(action))) }
 
     // The tabs only show a list: they work while the rest is locked.
     Segmented(listOf("Через VPN", "В обход VPN"), tab, onSelect = { tab = it })
-    val (sites, apps) = remember(shown, action) { splitApps(shown.list(action)) }
+    val (sites, apps) = remember(shown, action) { splitApps(shown.textOf(action)) }
     // key: each tab its own field, so what is typed in one never shows up in the other.
     key(action) {
         TextArea(
@@ -185,9 +187,9 @@ private fun ListTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> Rou
             variant = BtnVariant.Text, trailingIcon = if (all) SenIcon.Up else SenIcon.Down,
         )
     }
-    if (shown.block.isNotBlank()) TextArea(
-        label = "Блокировать", value = shown.block, errors = remember(shown.block) { parseRoutingText(shown.block, RouteAction.BLOCK).errors }, locked = locked,
-        placeholder = "", onValue = { t -> edit { it.copy(block = t) } },
+    if (shown.textOf(RouteAction.BLOCK).isNotBlank()) TextArea(
+        label = "Блокировать", value = shown.textOf(RouteAction.BLOCK), errors = remember(shown.block) { parseRoutingText(shown.textOf(RouteAction.BLOCK), RouteAction.BLOCK).errors }, locked = locked,
+        placeholder = "", onValue = { t -> edit { it.withText(RouteAction.BLOCK, t) } },
     )
     Column {
         Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
@@ -268,10 +270,10 @@ private fun Rules(
                 SwitchRow(rule.enabled, "Правило включено", { v -> edit(i) { it.copy(enabled = v) } }, enabled = !locked)
                 Segmented(ACTION_LABELS, ACTIONS.indexOf(rule.action), onSelect = { k -> edit(i) { it.copy(action = ACTIONS[k]) } }, enabled = !locked)
                 TextArea(
-                    label = null, value = rule.lines, errors = errors.getOrNull(i).orEmpty(), locked = locked,
+                    label = null, value = rule.text(), errors = errors.getOrNull(i).orEmpty(), locked = locked,
                     placeholder = "suffix:example.com\nip:203.0.113.0/24\nprocessName:org.telegram.messenger",
-                    onValue = { t -> edit(i) { it.copy(lines = t) } },
-                    onApp = { pickApps(splitApps(rule.lines).second) { chosen -> edit(i) { r -> r.copy(lines = withApps(r.lines, chosen)) } } },
+                    onValue = { t -> edit(i) { it.withText(t) } },
+                    onApp = { pickApps(splitApps(rule.text()).second) { chosen -> edit(i) { r -> r.withText(withApps(r.text(), chosen)) } } },
                 )
             }
         }
@@ -288,11 +290,25 @@ private fun <T> List<T>.swap(a: Int, b: Int): List<T> {
     return toMutableList().also { val x = it[a]; it[a] = it[b]; it[b] = x }
 }
 
-/** A list of lines: typed text is kept locally so the cursor never jumps, and saved on every change. */
+/**
+ * The lines the model keeps: trimmed, blanks dropped. Comments stay — they are the person's notes, and the model keeps
+ * them too. This is what two texts are compared by, so a half-typed line or the empty one Enter just made is not a change.
+ */
+private fun normalizedLines(text: String): List<String> = text.split('\n').map { it.trim() }.filter { it.isNotEmpty() }
+
+/** The text as the model will hand it back (the same trim and dropped blanks), so the field is not reset by them. */
+private fun normalized(text: String): String = normalizedLines(text).joinToString("\n")
+
+/**
+ * A list of lines: typed text is kept locally so the cursor never jumps, and saved on every change. The incoming value
+ * is the model's, which has already trimmed every line and dropped the empty ones: comparing raw strings would wipe the
+ * field on Enter and re-open it with the cursor glued to the line above. Only a change the model really made — an
+ * application added, «Откатить» — replaces the text.
+ */
 @Composable
 private fun TextArea(label: String?, value: String, errors: List<LineIssue>, locked: Boolean, placeholder: String, onValue: (String) -> Unit, onApp: (() -> Unit)? = null) {
     var text by remember { mutableStateOf(value) }
-    LaunchedEffect(value) { if (value != text) text = value } // changed from elsewhere: an app was added
+    LaunchedEffect(value) { if (normalized(value) != normalized(text)) text = value }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SenTextField(
             text, { t -> val cut = t.take(MAX_ROUTING_TEXT); text = cut; onValue(cut) }, Modifier.fillMaxWidth(),
@@ -309,65 +325,6 @@ private fun TextArea(label: String?, value: String, errors: List<LineIssue>, loc
 @Composable
 private fun Hint(text: String, warn: Boolean = false) {
     Text(text, style = MaterialTheme.typography.labelSmall, color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 4.dp))
-}
-
-private data class InstalledApp(val label: String, val pkg: String)
-
-/**
- * The launchable applications, searchable, with a box each: several can be chosen at once. Those [chosen] already come ticked, and
- * «Готово» gives the choice back (an application no longer installed stays in it).
- */
-@Composable
-private fun AppPickerDialog(chosen: List<String>, onDone: (List<String>) -> Unit, onClose: () -> Unit) {
-    val ctx = LocalContext.current
-    var apps by remember { mutableStateOf<List<InstalledApp>?>(null) }
-    var query by remember { mutableStateOf("") }
-    val picked = remember { chosen.toMutableStateList() }
-    LaunchedEffect(Unit) {
-        apps = withContext(Dispatchers.Default) {
-            val pm = ctx.packageManager
-            val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            @Suppress("DEPRECATION")
-            pm.queryIntentActivities(launcher, 0)
-                .map { InstalledApp(it.loadLabel(pm).toString(), it.activityInfo.packageName) }
-                .filter { it.pkg != ctx.packageName }
-                .distinctBy { it.pkg }
-                .sortedBy { it.label.lowercase() }
-        }
-    }
-    val shown = apps?.filter { query.isBlank() || it.label.contains(query, true) || it.pkg.contains(query, true) }
-    SenDialog(
-        title = "Приложения",
-        onClose = onClose,
-        actions = {
-            SenButton("Отмена", onClose, variant = BtnVariant.Tonal)
-            SenButton("Готово", { onDone(picked.toList()) })
-        },
-    ) {
-        SenTextField(query, { query = it }, Modifier.fillMaxWidth(), placeholder = "Поиск")
-        when {
-            shown == null -> Text("Загружаю список…", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
-            shown.isEmpty() -> Text("Ничего не найдено", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted)
-            else -> LazyColumn(Modifier.fillMaxWidth().height(360.dp)) {
-                items(shown, key = { it.pkg }) { app ->
-                    val on = app.pkg in picked
-                    Row(
-                        Modifier.fillMaxWidth().animateItem().heightIn(min = 48.dp).clip(MaterialTheme.shapes.small)
-                            .toggleable(on, role = Role.Checkbox) { if (it) picked += app.pkg else picked -= app.pkg }
-                            .padding(horizontal = 4.dp, vertical = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Checkbox(on, onCheckedChange = null)
-                        Column(Modifier.weight(1f)) {
-                            Text(app.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                            Text(app.pkg, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, fontFamily = Mono, maxLines = 1)
-                        }
-                    }
-                }
-            }
-        }
-    }
 }
 
 /** Under both editors: what may keep the rules from working. */

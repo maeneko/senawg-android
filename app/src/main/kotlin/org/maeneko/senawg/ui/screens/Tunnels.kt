@@ -70,6 +70,7 @@ import org.maeneko.senawg.core.ma7.AppNotice
 import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.core.routing.RoutingMode
 import org.maeneko.senawg.core.routing.RoutingSettings
+import org.maeneko.senawg.core.routing.RoutingSummary
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
 import org.maeneko.senawg.core.settings.TrafficView
@@ -79,12 +80,15 @@ import org.maeneko.senawg.core.tunnel.TunnelState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
 import org.maeneko.senawg.core.update.UpdateState
 import org.maeneko.senawg.ui.PingModel
+import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.LocalNavInset
+import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.ErrorText
 import org.maeneko.senawg.ui.components.Notice
 import org.maeneko.senawg.ui.components.NoticeList
 import org.maeneko.senawg.ui.components.PowerRing
 import org.maeneko.senawg.ui.components.RingState
+import org.maeneko.senawg.ui.components.RoutingChip
 import org.maeneko.senawg.ui.components.RoutingEditor
 import org.maeneko.senawg.ui.components.SenIcon
 import org.maeneko.senawg.ui.components.SenIconButton
@@ -177,7 +181,7 @@ fun TunnelsScreen(
                                     description = if (on) "Отключить ${tunnel.name}" else "Подключить ${tunnel.name}",
                                     onClick = onPower,
                                 )
-                                if (routing.isNotEmpty()) RoutingChip(routing, routingOn, onOpenRouting)
+                                if (routing.isNotEmpty()) RoutingChip(RoutingSummary(routing, routingOn), onOpenRouting)
                                 st.error?.let { ErrorText(it, textAlign = TextAlign.Center) }
                             }
                         }
@@ -250,15 +254,23 @@ private fun segmentShape(index: Int, count: Int): androidx.compose.ui.graphics.S
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> RoutingSettings) -> Unit, strictPrivateDns: Boolean, locked: Boolean, onDismiss: () -> Unit) {
+fun RoutingSheet(
+    value: RoutingSettings,
+    onChange: ((RoutingSettings) -> RoutingSettings) -> Unit,
+    strictPrivateDns: Boolean,
+    locked: Boolean,
+    onDismiss: () -> Unit,
+    onOpenConfig: () -> Unit = {},
+) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         scrimColor = MaterialTheme.sen.scrim,
     ) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
         // The keyboard comes up under the fields: the sheet scrolls above it.
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = 12.dp, end = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             var advancedOpen by rememberSaveable { mutableStateOf(value.mode == RoutingMode.RULES) }
             Row(Modifier.padding(start = 12.dp, end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("Маршрутизация", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
@@ -286,6 +298,13 @@ fun RoutingSheet(value: RoutingSettings, onChange: ((RoutingSettings) -> Routing
             )
             if (locked) Notice("Чтобы изменить маршрутизацию, отключите VPN", modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
             RoutingEditor(value, onChange, strictPrivateDns, locked, advancedOpen, { advancedOpen = it })
+        }
+        // Pinned under the editor: a long list must not push the way to the sets out of reach. It is not blocked while
+        // the VPN is on — looking at the sets and exporting the rules is always allowed.
+        SenButton(
+            "Конфигурация", onOpenConfig, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
+            variant = BtnVariant.Tonal, icon = SenIcon.Sliders, trailingIcon = SenIcon.Forward,
+        )
         }
     }
 }
@@ -434,25 +453,6 @@ private fun ServerTile(
                 SenIcon.Trash, if (isOn(state)) "Сначала отключите" else "Удалить ${tunnel.name}", onRemove,
                 danger = true, enabled = !isOn(state),
             )
-        }
-    }
-}
-
-/** What the rules do now, under the ring; a tap opens the editor. */
-@Composable
-private fun RoutingChip(text: String, on: Boolean, onClick: () -> Unit) {
-    // The desktop's quiet pill: a hairline and a shield, the accent only while a list is in force.
-    val tint = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.sen.onSurfaceMuted
-    Surface(
-        Modifier.clip(org.maeneko.senawg.ui.theme.PillShape).clickable(role = Role.Button, onClick = onClick),
-        shape = org.maeneko.senawg.ui.theme.PillShape,
-        color = Color.Transparent,
-        contentColor = tint,
-        border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.sen.outlineVariant),
-    ) {
-        Row(Modifier.heightIn(min = 36.dp).padding(horizontal = 14.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            SenIconImage(SenIcon.Shield, size = 16.dp, tint = tint)
-            Text(text, style = MaterialTheme.typography.bodySmall.copy(fontSize = 13.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
