@@ -62,6 +62,9 @@ class FakeSenServer(private val crypto: SenCrypto = JvmSenCrypto) : SenTransport
     var serverNames = listOf("Германия")
     var psk = key32(4)
 
+    /** Fields added to the config answer, for the plan's limits. */
+    var configExtra: Map<String, JsonElement> = emptyMap()
+
     /** Devices to be told to rekey on their next config request. */
     val rekeyRequests = HashSet<Int>()
     val devices = LinkedHashMap<Int, FakeDevice>()
@@ -86,6 +89,7 @@ class FakeSenServer(private val crypto: SenCrypto = JvmSenCrypto) : SenTransport
         put("rev", rev)
         if (dev.id in rekeyRequests) put("rekey", true)
         put("endpoints", buildJsonArray { add(JsonPrimitive("${addr.host}:${addr.port}")) })
+        for ((k, v) in configExtra) put(k, v)
         put("servers", buildJsonArray {
             serverNames.forEachIndexed { i, n ->
                 add(buildJsonObject {

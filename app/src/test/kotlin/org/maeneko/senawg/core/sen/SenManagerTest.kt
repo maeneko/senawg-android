@@ -4,6 +4,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
@@ -144,6 +145,21 @@ class SenManagerTest {
         assertEquals(SenOutcome.SAME, r.manager.refresh(r.sub.id))
         assertEquals(1_700_000_060L, r.sub.lastTs)
         assertEquals(SubscriptionStatus.OK, r.sub.status)
+    }
+
+    @Test
+    fun thePlanReachesTheStateAndFollowsAnUnchangedRev() = runTest {
+        val r = rig(FakeSenServer().apply {
+            configExtra = mapOf("expires_at" to JsonPrimitive(1_800_000_000), "limit_bytes" to JsonPrimitive(50_000L))
+        })
+        r.manager.import(r.server.link())
+        assertEquals(SenLimits(1_800_000_000_000L, 50_000L, null, null), r.manager.state.value.subscriptions.single().limits)
+
+        // `used_bytes` grows while the rev stays: a plain refresh must still bring it in.
+        r.server.configExtra = mapOf("used_bytes" to JsonPrimitive(7_000L), "blocked" to JsonPrimitive("traffic"))
+        assertEquals(SenOutcome.SAME, r.manager.refresh(r.sub.id))
+        assertEquals(SenLimits(null, null, 7_000L, BlockReason.TRAFFIC), r.sub.limits)
+        assertEquals(r.sub.limits, r.manager.state.value.subscriptions.single().limits)
     }
 
     @Test

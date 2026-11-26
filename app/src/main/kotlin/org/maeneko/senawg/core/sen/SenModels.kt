@@ -21,8 +21,38 @@ data class SenServerConfig(
     val awg: Map<String, String>,
 )
 
-/** The answer of GET /sub/v1/config (and of register and rekey), after its signature has been checked. */
-data class SenConfig(val rev: String, val rekey: Boolean, val endpoints: List<String>, val servers: List<SenServerConfig>)
+/** Why the server stopped a key: its plan ended, its traffic ran out, or the panel/API said so. */
+@Serializable
+enum class BlockReason {
+    @SerialName("expired") EXPIRED,
+    @SerialName("traffic") TRAFFIC,
+    @SerialName("manual") MANUAL,
+    @SerialName("api") API,
+}
+
+/**
+ * The plan's end and traffic, only for a key the server limits. Every field is optional: null is «the server did not
+ * say». [expiresAtMs] is epoch ms — the wire's `expires_at` is unix seconds, and 0 there means «no end date».
+ */
+@Serializable
+data class SenLimits(
+    val expiresAtMs: Long? = null,
+    val limitBytes: Long? = null,
+    val usedBytes: Long? = null,
+    val blocked: BlockReason? = null,
+)
+
+/**
+ * The answer of GET /sub/v1/config (and of register and rekey), after its signature has been checked. [limits] is
+ * absent while the server limits nothing: a plain key's config carries none of those fields at all.
+ */
+data class SenConfig(
+    val rev: String,
+    val rekey: Boolean,
+    val endpoints: List<String>,
+    val servers: List<SenServerConfig>,
+    val limits: SenLimits? = null,
+)
 
 /**
  * `ok`: the last exchange worked; `offline`: the server did not answer (the saved config still works);
@@ -67,6 +97,8 @@ data class Subscription(
     val appliedRev: String,
     /** «host:port» from the last config, tried before the link's own addresses. */
     val endpoints: List<String>,
+    /** The plan's end and traffic from the last answer that carried them; null while the server limits nothing. */
+    val limits: SenLimits? = null,
     val status: SubscriptionStatus,
     val checkedAt: Long,
     /** server id → the tunnel that shows it. */
@@ -90,6 +122,8 @@ data class SubscriptionView(
     /** Epoch ms of the last answer from the server; 0 before the first. */
     val checkedAt: Long,
     val login: String? = null,
+    /** The plan's end and traffic, [SenLimits.expiresAtMs] in ms; null for a key the server does not limit. */
+    val limits: SenLimits? = null,
 )
 
 /** How many of a master key's device slots are taken, this device included. */

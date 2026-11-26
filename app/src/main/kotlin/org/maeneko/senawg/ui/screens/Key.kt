@@ -29,6 +29,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -39,6 +40,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -50,12 +53,25 @@ import org.maeneko.senawg.ui.theme.screenMargin
 import org.maeneko.senawg.core.errors.shownMessage
 import org.maeneko.senawg.core.format.formatAgo
 import org.maeneko.senawg.core.format.pluralDays
+import org.maeneko.senawg.core.ma7.Tone
 import org.maeneko.senawg.core.sen.KeyDevice
 import org.maeneko.senawg.core.sen.CachedDevices
 import org.maeneko.senawg.core.sen.OFFLINE_GRACE_MS
 import org.maeneko.senawg.core.sen.SubscriptionStatus
 import org.maeneko.senawg.core.sen.SubscriptionView
 import org.maeneko.senawg.core.sen.accountName
+import org.maeneko.senawg.core.settings.ByteUnits
+import org.maeneko.senawg.ui.KeyState
+import org.maeneko.senawg.ui.keyDaysDetail
+import org.maeneko.senawg.ui.keyDaysSoon
+import org.maeneko.senawg.ui.keyDaysText
+import org.maeneko.senawg.ui.keyState
+import org.maeneko.senawg.ui.keyStateDetail
+import org.maeneko.senawg.ui.keyStateText
+import org.maeneko.senawg.ui.keyStateTone
+import org.maeneko.senawg.ui.keyTrafficFraction
+import org.maeneko.senawg.ui.keyTrafficFull
+import org.maeneko.senawg.ui.keyTrafficText
 import org.maeneko.senawg.ui.components.LocalNavInset
 import org.maeneko.senawg.ui.components.BindingsBar
 import org.maeneko.senawg.ui.components.BtnVariant
@@ -74,12 +90,6 @@ private val PLATFORMS = mapOf("macos" to "macOS", "windows" to "Windows", "linux
 
 /** One character for the round badge of a device: enough to tell the platforms apart at a glance. */
 private val PLATFORM_MARK = mapOf("macos" to "M", "windows" to "W", "linux" to "L", "android" to "A", "ios" to "i")
-
-private fun statusOf(s: SubscriptionStatus) = when (s) {
-    SubscriptionStatus.OK -> "Активен"
-    SubscriptionStatus.OFFLINE -> "Нет связи"
-    SubscriptionStatus.REVOKED -> "Отозван"
-}
 
 /** Seconds the «Отвязать» button stays locked after the question is asked: a second thought, not a reflex. */
 private const val UNBIND_DELAY = 15
@@ -109,6 +119,7 @@ fun KeyScreen(
     subscriptions: List<SubscriptionView>,
     runningSubIds: Set<String>,
     nowMs: Long,
+    units: ByteUnits,
     cached: (String) -> CachedDevices?,
     load: suspend (String) -> CachedDevices,
     refresh: suspend (String) -> Unit,
@@ -118,7 +129,7 @@ fun KeyScreen(
     val keys = remember(subscriptions) { subscriptions.sortedBy(::keyRank) }
     if (keys.size < 2) {
         Column(modifier.fillMaxSize().verticalScroll(rememberPageScroll()).padding(start = screenMargin(), end = screenMargin(), top = 4.dp, bottom = 4.dp + LocalNavInset.current)) {
-            keys.forEach { KeySection(it, it.id in runningSubIds, nowMs, cached, load, refresh, unbind) }
+            keys.forEach { KeySection(it, it.id in runningSubIds, nowMs, units, cached, load, refresh, unbind) }
         }
         return
     }
@@ -132,7 +143,7 @@ fun KeyScreen(
         ) { i ->
             val sub = keys[i]
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 4.dp, bottom = 4.dp + LocalNavInset.current)) {
-                KeySection(sub, sub.id in runningSubIds, nowMs, cached, load, refresh, unbind)
+                KeySection(sub, sub.id in runningSubIds, nowMs, units, cached, load, refresh, unbind)
             }
         }
         // «‹ • • ›»: which key is shown, and a way to any of them.
@@ -159,6 +170,7 @@ private fun KeySection(
     sub: SubscriptionView,
     running: Boolean,
     nowMs: Long,
+    units: ByteUnits,
     cached: (String) -> CachedDevices?,
     load: suspend (String) -> CachedDevices,
     refresh: suspend (String) -> Unit,
@@ -175,6 +187,16 @@ private fun KeySection(
     var unbinding by remember { mutableStateOf(false) }
     var wait by remember { mutableIntStateOf(UNBIND_DELAY) }
     val scope = rememberCoroutineScope()
+
+    // The days left change on their own: the clock is read again every minute, and the server is not asked for them.
+    var clock by remember(sub.id) { mutableLongStateOf(nowMs) }
+    LaunchedEffect(sub.id) {
+        while (true) {
+            delay(60_000)
+            clock = System.currentTimeMillis()
+        }
+    }
+    val now = maxOf(nowMs, clock)
 
     // The countdown runs while the question is open, and starts over each time it is asked.
     LaunchedEffect(confirming) {
@@ -201,6 +223,8 @@ private fun KeySection(
 
     val data = info?.devices
     val used = if (data == null) 0f else minOf(1f, data.devices.size.toFloat() / maxOf(1, data.limit))
+    val limits = sub.limits
+    val state = keyState(limits, sub.status, now)
     Surface(
         Modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -218,23 +242,17 @@ private fun KeySection(
                         sub.name.ifEmpty { "Мастер-ключ" }, Modifier.weight(1f, fill = false).alignBy { it[LastBaseline] - digitsMid }, fontFamily = Mono,
                         style = MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
-                    val ok = sub.status == SubscriptionStatus.OK
-                    Surface(
-                        Modifier.alignBy { it.measuredHeight / 2 },
-                        shape = RoundedCornerShape(50),
-                        color = if (ok) MaterialTheme.sen.okBg else MaterialTheme.colorScheme.tertiaryContainer,
-                        contentColor = if (ok) MaterialTheme.sen.okFg else MaterialTheme.colorScheme.onTertiaryContainer,
-                    ) {
-                        Text(statusOf(sub.status), Modifier.padding(horizontal = 12.dp, vertical = 3.dp), style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium))
-                    }
+                    // The state of the key itself: an ended plan, spent traffic, a stop from the panel. The date behind it
+                    // belongs to a reader, not to the line: the card has no room for a third one.
+                    StateCapsule(state, keyStateDetail(limits, sub.status, now), Modifier.alignBy { it.measuredHeight / 2 })
                 } }
                 Text(
-                    if (sub.checkedAt > 0) "Проверено ${formatAgo(sub.checkedAt / 1000, nowMs)}" else "Ещё не проверялся",
+                    if (sub.checkedAt > 0) "Проверено ${formatAgo(sub.checkedAt / 1000, now)}" else "Ещё не проверялся",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted,
                 )
                 // Without the key's server its servers work for OFFLINE_GRACE_MS after its last answer, then not until it answers.
                 if (sub.status == SubscriptionStatus.OFFLINE) {
-                    val left = sub.checkedAt + OFFLINE_GRACE_MS - nowMs
+                    val left = sub.checkedAt + OFFLINE_GRACE_MS - now
                     val days = (left / 86_400_000L).toInt()
                     Text(
                         when {
@@ -245,6 +263,21 @@ private fun KeySection(
                         style = MaterialTheme.typography.bodySmall,
                         color = if (left <= 0) MaterialTheme.colorScheme.error else MaterialTheme.sen.onSurfaceMuted,
                     )
+                }
+                // The plan's end and traffic, when the server keeps any for this key: the days on the right, the traffic
+                // under the name, its bar where there is a figure to fill it with. A key with no plan gets none of this.
+                if (limits != null && (limits.expiresAtMs != null || limits.limitBytes != null)) {
+                    Column(Modifier.padding(top = 2.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                keyTrafficText(limits, units).orEmpty(), Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                            val days = keyDaysText(limits.expiresAtMs, now)
+                            if (days != null) DaysCapsule(days, keyDaysSoon(limits.expiresAtMs, now), keyDaysDetail(limits.expiresAtMs, now))
+                        }
+                        keyTrafficFraction(limits)?.let { Meter(it, full = keyTrafficFull(limits)) }
+                    }
                 }
             }
 
@@ -315,6 +348,42 @@ private fun KeySection(
             )
             if (data != null) BindingsBar(from = data.devices.size, to = if (unbinding) maxOf(0, data.devices.size - 1) else data.devices.size, limit = data.limit)
         }
+    }
+}
+
+/**
+ * The state of a key in a capsule, drawn as «Профиль» draws the account's: the same tones, the same size. What the
+ * capsule cannot say — the reason and the date behind it — is kept for a reader that cannot see the colours.
+ */
+@Composable
+private fun StateCapsule(state: KeyState, detail: String, modifier: Modifier = Modifier) {
+    val (bg, fg) = when (keyStateTone(state)) {
+        Tone.SUCCESS -> MaterialTheme.sen.okBg to MaterialTheme.sen.okFg
+        Tone.WARN -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
+        Tone.ERROR -> MaterialTheme.sen.errorBg to MaterialTheme.sen.errorFg
+        Tone.INFO -> MaterialTheme.sen.neutralBg to MaterialTheme.sen.neutralFg
+    }
+    Surface(modifier.clearAndSetSemantics { contentDescription = detail }, shape = RoundedCornerShape(50), color = bg, contentColor = fg) {
+        Text(
+            keyStateText(state), Modifier.padding(horizontal = 12.dp, vertical = 3.dp),
+            style = MaterialTheme.typography.labelMedium.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium), maxLines = 1,
+        )
+    }
+}
+
+/** «осталось 12 дней»: a quieter capsule than the state's, the accent one only when the last week is under way. */
+@Composable
+private fun DaysCapsule(text: String, soon: Boolean, detail: String) {
+    Surface(
+        Modifier.clearAndSetSemantics { contentDescription = detail },
+        shape = RoundedCornerShape(50),
+        color = if (soon) MaterialTheme.colorScheme.tertiaryContainer else MaterialTheme.sen.neutralBg,
+        contentColor = if (soon) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.sen.neutralFg,
+    ) {
+        Text(
+            text, Modifier.padding(horizontal = 10.dp, vertical = 2.dp),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.Medium), maxLines = 1,
+        )
     }
 }
 

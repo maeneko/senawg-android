@@ -78,6 +78,9 @@ import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.errors.splitErrorCode
 import org.maeneko.senawg.core.routing.ANDROID_CAPABILITIES
 import org.maeneko.senawg.core.routing.routingChip
+import org.maeneko.senawg.ui.RoutingConfigState
+import org.maeneko.senawg.ui.chipSummary
+import org.maeneko.senawg.ui.screens.RoutingConfigScreen
 import org.maeneko.senawg.core.ma7.AppView
 import org.maeneko.senawg.core.ma7.REPORT_LOGS_WINDOW_MS
 import org.maeneko.senawg.core.sen.KeyBindings
@@ -147,6 +150,8 @@ fun AppRoot(vm: AppViewModel) {
     val keys by vm.keys.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
     val routingStale by vm.routingStale.collectAsStateWithLifecycle()
+    val routingProfiles by vm.routingProfiles.collectAsStateWithLifecycle()
+    val routingUnread by vm.routingUnread.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
     val keyless by vm.keyless.collectAsStateWithLifecycle()
     val updateState by vm.update.collectAsStateWithLifecycle()
@@ -161,6 +166,7 @@ fun AppRoot(vm: AppViewModel) {
     var tab by rememberSaveable { mutableStateOf(SettingsTab.App) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
     var routingOpen by rememberSaveable { mutableStateOf(false) }
+    var routingConfigOpen by rememberSaveable { mutableStateOf(false) }
     var adding by rememberSaveable { mutableStateOf(false) }
     var reporting by rememberSaveable { mutableStateOf(false) }
     var removingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -327,7 +333,8 @@ fun AppRoot(vm: AppViewModel) {
                                         AppView.SETTINGS -> { tab = SettingsTab.App; view = View.Settings }
                                     }
                                 },
-                                routing = routingChip(settings.routing, ANDROID_CAPABILITIES).text, routingOn = routingChip(settings.routing, ANDROID_CAPABILITIES).on,
+                                routing = chipSummary(settings.routing, settings.activeRoutingSet, ANDROID_CAPABILITIES).text,
+                                routingOn = chipSummary(settings.routing, settings.activeRoutingSet, ANDROID_CAPABILITIES).on,
                                 onOpenRouting = { routingOpen = true },
                                 routingStale = routingStale, onReconnect = vm::reconnect,
                                 update = updateState,
@@ -342,7 +349,7 @@ fun AppRoot(vm: AppViewModel) {
                             View.Key -> {
                                 val runningKey = app.tunnels.find { it.id == app.activeId }?.source?.subId
                                 KeyScreen(
-                                    subscriptions = keys.subscriptions, runningSubIds = setOfNotNull(runningKey), nowMs = nowMs,
+                                    subscriptions = keys.subscriptions, runningSubIds = setOfNotNull(runningKey), nowMs = nowMs, units = settings.units,
                                     cached = vm::cachedDevices, load = vm::loadDevices, refresh = vm::refreshKey, unbind = vm::unbindKey,
                                 )
                             }
@@ -407,9 +414,24 @@ fun AppRoot(vm: AppViewModel) {
                 }
                 if (routingOpen) {
                     RoutingSheet(
-                        settings.routing, { change -> vm.update { it.copy(routing = change(it.routing)) } }, vm.strictPrivateDns(),
+                        settings.routing, vm::updateRouting, vm.strictPrivateDns(),
                         locked = app.activeId != null,
                         onDismiss = { routingOpen = false },
+                        onOpenConfig = { routingConfigOpen = true },
+                    )
+                }
+                if (routingConfigOpen) {
+                    RoutingConfigScreen(
+                        settings = settings,
+                        profiles = routingProfiles,
+                        locked = app.activeId != null,
+                        rulesUnread = routingUnread,
+                        state = vm.routingConfig,
+                        onClose = { routingConfigOpen = false },
+                        onApplyProfile = vm::applyRoutingSet,
+                        onDeleteProfile = vm::deleteRoutingSet,
+                        onSaveForm = { form -> vm.saveRoutingSet(form.original, form.name, form.routing(form.name)) },
+                        onApplyRouting = { routing -> vm.applyRouting(routing, null) },
                     )
                 }
                 if (reporting && reportLogins.isNotEmpty()) {

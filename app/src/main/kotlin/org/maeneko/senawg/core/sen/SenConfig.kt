@@ -35,6 +35,33 @@ internal fun JsonElement?.finite(): Double? {
 private fun clean(v: String) = !LINE_BREAK.containsMatchIn(v)
 
 /**
+ * A count from the plan, or null: a value of the wrong shape is dropped rather than failing the config, so a bad
+ * limit can never break a key that otherwise works. Non-integers (NaN, Infinity, fractions) and negatives are not
+ * counts.
+ */
+private fun count(v: JsonElement?): Long? = v.integer()?.takeIf { it >= 0 }
+
+/**
+ * The plan's end and traffic from an answer. `expires_at` is unix seconds on the wire and 0 means «no end date»;
+ * the rest of the app counts time in ms, so it is converted here. Null when none of `expires_at` / `limit_bytes` /
+ * `blocked` is usable: `used_bytes` alone is not a plan — a plain key's config must stay exactly what it was.
+ */
+private fun limitsOf(cfg: JsonObject): SenLimits? {
+    val expiresAtMs = count(cfg["expires_at"])?.takeIf { it > 0 }?.times(1000)
+    val limitBytes = count(cfg["limit_bytes"])
+    val usedBytes = count(cfg["used_bytes"])
+    val blocked = when (cfg["blocked"].string()) {
+        "expired" -> BlockReason.EXPIRED
+        "traffic" -> BlockReason.TRAFFIC
+        "manual" -> BlockReason.MANUAL
+        "api" -> BlockReason.API
+        else -> null
+    }
+    if (expiresAtMs == null && limitBytes == null && blocked == null) return null
+    return SenLimits(expiresAtMs, limitBytes, usedBytes, blocked)
+}
+
+/**
  * Shapes the answer of the subscription server into a [SenConfig], or throws with a user-readable message. The
  * signature is already checked by the time this runs; this guards the parser, not the trust.
  */
@@ -79,7 +106,13 @@ fun parseSenConfig(raw: JsonElement?): SenConfig {
     }
     if (servers.map { it.id }.toSet().size != servers.size) bad("повторяющиеся id серверов")
 
-    return SenConfig(rev, (cfg["rekey"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true, endpoints, servers)
+    return SenConfig(
+        rev,
+        (cfg["rekey"] as? JsonPrimitive)?.let { !it.isString && it.content == "true" } == true,
+        endpoints,
+        servers,
+        limitsOf(cfg),
+    )
 }
 
 /**

@@ -133,7 +133,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
         val subs = host.subs.list()
         _state.value = SenState(
             subscriptions = subs.map {
-                SubscriptionView(it.id, it.name, it.status, it.id in pending, !it.tls, it.checkedAt, it.login)
+                SubscriptionView(it.id, it.name, it.status, it.id in pending, !it.tls, it.checkedAt, it.login, it.limits)
             },
             accounts = (host.subs.accounts() + subs.mapNotNull { it.login }).distinct(),
             revoked = revokedKeys.toList(),
@@ -257,6 +257,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
                     lastTs = ts,
                     appliedRev = cfg.rev,
                     endpoints = cfg.endpoints,
+                    limits = cfg.limits,
                     status = SubscriptionStatus.OK,
                     checkedAt = host.now(),
                     tunnels = tunnels,
@@ -433,6 +434,10 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
         val sub = subscription(id)!!
         val running = sub.tunnels.values.any { host.control.isActive(it.tunnelId) }
 
+        // Kept before the early return on an unchanged rev: `used_bytes` grows while the rev stays, so a refresh must
+        // still update it. An answer without the block clears the stored one — the server stopped limiting the key.
+        patch(id) { it.copy(limits = incoming.limits) }
+
         val known = cfg.servers.map { it.id }.toSet()
         val vanished = sub.tunnels.keys.filter { it !in known }
 
@@ -479,7 +484,7 @@ class SenManager(private val scope: CoroutineScope, private val host: SenHost) {
             }
         }
         for (n in vanished) sub.tunnels[n]?.let { tunnels[n] = it }
-        patch(id) { it.copy(appliedRev = cfg.rev, endpoints = cfg.endpoints, tunnels = tunnels) }
+        patch(id) { it.copy(appliedRev = cfg.rev, endpoints = cfg.endpoints, tunnels = tunnels, limits = cfg.limits) }
         sweep(id, vanished)
         pending -= id
         host.log.info("Мастер-ключ «${sub.name}»: настройки обновлены${if (rekeyed) ", ключ устройства заменён" else ""}")
