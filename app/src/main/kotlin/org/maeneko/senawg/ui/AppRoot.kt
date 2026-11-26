@@ -150,6 +150,7 @@ fun AppRoot(vm: AppViewModel) {
     val keys by vm.keys.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
     val routingStale by vm.routingStale.collectAsStateWithLifecycle()
+    val routingAuto by vm.autoReconnecting.collectAsStateWithLifecycle()
     val routingProfiles by vm.routingProfiles.collectAsStateWithLifecycle()
     val routingUnread by vm.routingUnread.collectAsStateWithLifecycle()
     val accounts by vm.accounts.collectAsStateWithLifecycle()
@@ -342,7 +343,7 @@ fun AppRoot(vm: AppViewModel) {
                                 routing = chipSummary(settings.routing, settings.activeRoutingSet, ANDROID_CAPABILITIES).text,
                                 routingOn = chipSummary(settings.routing, settings.activeRoutingSet, ANDROID_CAPABILITIES).on,
                                 onOpenRouting = { routingOpen = true },
-                                routingStale = routingStale, onReconnect = vm::reconnect,
+                                routingStale = routingStale, routingAuto = routingAuto, onReconnect = vm::reconnect,
                                 update = updateState,
                                 onUpdate = {
                                     when (updateState) {

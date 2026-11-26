@@ -15,10 +15,13 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.Graph
 import org.maeneko.senawg.ImportResult
 import org.maeneko.senawg.core.config.Tunnel
+import org.maeneko.senawg.core.errors.AppError
+import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.errors.asAppError
 import org.maeneko.senawg.core.errors.failureLine
 import org.maeneko.senawg.core.errors.reported
@@ -44,10 +47,18 @@ import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.settings.resolveDns
 import org.maeneko.senawg.core.wallpaper.WallpaperState
 import org.maeneko.senawg.core.tunnel.AppState
+import org.maeneko.senawg.core.tunnel.AUTO_RECONNECT_EVERY_MS
+import org.maeneko.senawg.core.tunnel.AutoReconnect
 import org.maeneko.senawg.vpn.measurePing
 
 /** A quick return to the app (a dialog, the system's own screen) must not cost the keys' servers a request. */
 private const val KEY_RESUME_DEBOUNCE_MS = 2_500L
+
+/** A reconnect asked while the tunnel is busy is looked at again once the operation under way has had time to finish. */
+private const val AUTO_RECONNECT_BUSY_MS = 2_500L
+
+/** How an automatic reconnect ended: what the series does next. */
+private enum class AutoOutcome { Done, Busy, NotRunning, Failed }
 
 /** What the ping button shows, from «never measured» to a number. */
 data class PingModel(
@@ -249,8 +260,116 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
         applied != null && applied != androidRoutingKey(s.routing)
     }.stateIn(viewModelScope, SharingStarted.Eagerly, false)
 
+    private val autoReconnect = AutoReconnect()
+    private var autoReconnectJob: Job? = null
+    private val _autoReconnecting = MutableStateFlow(false)
+
+    /**
+     * The stale-routing notice says the app is reconnecting itself while that is under way or still has tries left, and
+     * offers the person the button only once it has given up.
+     */
+    val autoReconnecting: StateFlow<Boolean> = _autoReconnecting.asStateFlow()
+
+    init {
+        // The rules changed under a running tunnel, or a tunnel came up on rules that no longer match: bring it up again on
+        // its own, as the desktop does. A manual reconnect or rules back in force start the allowance over.
+        viewModelScope.launch {
+            combine(routingStale, state) { stale, s -> stale && s.activeId != null }
+                .distinctUntilChanged()
+                .collect { needed ->
+                    if (needed) {
+                        autoReconnectNow()
+                    } else if (!routingStale.value) {
+                        // The rules are in force again (an automatic attempt or a manual reconnect): the row starts over.
+                        autoReconnect.reset()
+                        _autoReconnecting.value = false
+                    }
+                }
+        }
+    }
+
+    /** Starts the automatic series unless one is running already: one change of rules must not stack two reconnects. */
+    private fun autoReconnectNow() {
+        if (autoReconnectJob?.isActive == true) return
+        autoReconnectJob = viewModelScope.launch {
+            _autoReconnecting.value = true
+            var more = false
+            try {
+                more = autoReconnectSeries()
+            } finally {
+                _autoReconnecting.value = more && routingStale.value && state.value.activeId != null
+            }
+        }
+    }
+
+    /**
+     * Tries until the rules are in force, the tunnel is gone or the allowance is spent. A tunnel busy with something the
+     * person started gets one more look right after it finishes; anything else waits out the minute.
+     */
+    private suspend fun autoReconnectSeries(): Boolean {
+        var busyRetried = false
+        var skipThrottle = false
+        while (routingStale.value && state.value.activeId != null) {
+            if (!skipThrottle) {
+                val wait = autoReconnect.waitMs(now()) ?: return false
+                if (wait > 0) {
+                    delay(wait)
+                    continue
+                }
+            }
+            skipThrottle = false
+            autoReconnect.noteAttempt(now())
+            when (autoReconnectOnce()) {
+                AutoOutcome.Done -> Unit
+                AutoOutcome.NotRunning -> return false
+                AutoOutcome.Busy -> {
+                    // One look more at the end of the operation under way: the rules may be in force by then, and a second
+                    // busy answer means the person is working on the tunnel themselves.
+                    if (busyRetried) return false
+                    busyRetried = true
+                    delay(AUTO_RECONNECT_BUSY_MS)
+                    if (!routingStale.value) return false
+                    if (!autoReconnect.hasBudget(now())) return false
+                    skipThrottle = true
+                    continue
+                }
+                AutoOutcome.Failed -> Unit
+            }
+            if (!routingStale.value || state.value.activeId == null) return false
+            if (!autoReconnect.hasBudget(now())) return false
+            delay(AUTO_RECONNECT_EVERY_MS)
+        }
+        return false
+    }
+
+    /** One reconnect, with its failure kept out of the caller: the journal takes it and the notice stays. */
+    private suspend fun autoReconnectOnce(): AutoOutcome = try {
+        graph.manager.reconnect()
+        AutoOutcome.Done
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: AppError) {
+        when (e.code) {
+            // Nothing was tried: the tunnel is busy with an operation of the person's own.
+            ErrorCode.TUN_04 -> AutoOutcome.Busy
+            // The tunnel is not up any more: there is nothing to bring up, and no notice is shown without one.
+            ErrorCode.TUN_06 -> AutoOutcome.NotRunning
+            else -> { graph.log.warn(failureLine(e)); AutoOutcome.Failed }
+        }
+    } catch (e: Exception) {
+        graph.log.warn(failureLine(e))
+        AutoOutcome.Failed
+    }
+
+    private fun now() = System.currentTimeMillis()
+
     fun strictPrivateDns() = graph.network.strictPrivateDns()
-    fun reconnect() = run { graph.manager.reconnect() }
+    fun reconnect() {
+        // A reconnect by hand starts the automatic series over: the person's own wish is no reason to hold back later.
+        autoReconnect.reset()
+        _autoReconnecting.value = false
+        run { graph.manager.reconnect() }
+    }
 
     fun update(change: (UiSettings) -> UiSettings) = graph.settings.update(change)
     fun clearLogs() = graph.log.clear()

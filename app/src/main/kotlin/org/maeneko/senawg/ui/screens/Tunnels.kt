@@ -103,6 +103,19 @@ import org.maeneko.senawg.ui.theme.sen
 
 private fun isOn(s: TunnelState) = s.status == TunnelStatus.UP || s.status == TunnelStatus.CONNECTING
 
+/** The notice above the ring while the routing is out of date: its words and the button it offers, if any. */
+data class StaleRoutingNotice(val text: String, val actionLabel: String?)
+
+/**
+ * While the app is reconnecting on its own the notice only says what is happening; once its tries are spent, the person gets
+ * the button that does the same by hand.
+ */
+fun staleRoutingNotice(auto: Boolean): StaleRoutingNotice = if (auto) {
+    StaleRoutingNotice("Правила маршрутизации изменились — переподключаюсь, чтобы они заработали.", null)
+} else {
+    StaleRoutingNotice("Правила маршрутизации изменились и пока не действуют.", "Переподключиться")
+}
+
 /** Data used and connection age, in the form chosen in Настройки; null when there is nothing to show. */
 fun usageItems(state: TunnelState, ui: UiSettings, nowMs: Long): List<String>? {
     val stats = state.stats.takeIf { state.status == TunnelStatus.UP } ?: return null
@@ -141,6 +154,7 @@ fun TunnelsScreen(
     routingOn: Boolean = false,
     onOpenRouting: () -> Unit = {},
     routingStale: Boolean = false,
+    routingAuto: Boolean = false,
     onReconnect: () -> Unit = {},
     update: UpdateState = UpdateState.Idle(null),
     onUpdate: () -> Unit = {},
@@ -171,7 +185,10 @@ fun TunnelsScreen(
                     Column(Modifier.fillMaxSize().then(scroller).padding(start = screenMargin(), end = screenMargin()), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                         if (notices.isNotEmpty()) NoticeList(notices, onDismissNotice, onOpenView)
                         app.degraded?.let { Notice(it) }
-                        if (routingStale && on) Notice("Правила маршрутизации изменились и пока не действуют.", action = "Переподключиться" to onReconnect)
+                        if (routingStale && on) {
+                            val stale = staleRoutingNotice(routingAuto)
+                            Notice(stale.text, action = stale.actionLabel?.let { it to onReconnect })
+                        }
                         Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null && notices.isEmpty() && !(routingStale && on)) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                                 PowerRing(
