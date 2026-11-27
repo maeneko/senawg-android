@@ -193,8 +193,9 @@ fun TunnelsScreen(
         // The bar's strip dims with the page but the bar itself stays lit.
         Column(Modifier.fillMaxWidth().padding(bottom = LocalNavInset.current)) {
             // The age and the traffic of this very connection, on the bar's own left edge and in the column above
-            // it, as on the desktop: the numbers, then the update capsule, then the bar.
-            UsagePills(usagePills(st, settings, nowMs), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
+            // it, as on the desktop: the numbers, then the update capsule, then the bar. The start inset is the bar's
+            // 16 dp margin plus the 20 dp its text sits in, so the pills line up with the server name below them.
+            UsagePills(usagePills(st, settings, nowMs), Modifier.padding(start = 36.dp, end = 16.dp, bottom = 8.dp))
             // On the bar's left edge, over the bar itself.
             UpdatePill(update, onUpdate, Modifier.padding(horizontal = screenMargin()))
             ServerBar(
