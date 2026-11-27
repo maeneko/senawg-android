@@ -182,8 +182,6 @@ fun TunnelsScreen(
                                     description = if (on) "Отключить ${tunnel.name}" else "Подключить ${tunnel.name}",
                                     onClick = onPower,
                                 )
-                                // The age and the traffic of this very connection: one quiet line, gone while there is nothing to tell.
-                                UsagePills(usagePills(st, settings, nowMs))
                                 if (routing.isNotEmpty()) RoutingChip(RoutingSummary(routing, routingOn), onOpenRouting)
                                 st.error?.let { ErrorText(it, textAlign = TextAlign.Center) }
                             }
@@ -194,6 +192,9 @@ fun TunnelsScreen(
         }
         // The bar's strip dims with the page but the bar itself stays lit.
         Column(Modifier.fillMaxWidth().padding(bottom = LocalNavInset.current)) {
+            // The age and the traffic of this very connection, on the bar's own left edge and in the column above
+            // it, as on the desktop: the numbers, then the update capsule, then the bar.
+            UsagePills(usagePills(st, settings, nowMs), Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp))
             // On the bar's left edge, over the bar itself.
             UpdatePill(update, onUpdate, Modifier.padding(horizontal = screenMargin()))
             ServerBar(

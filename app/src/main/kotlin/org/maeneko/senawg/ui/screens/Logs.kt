@@ -83,8 +83,10 @@ fun LogsPanel(entries: List<LogEntry>, onClear: () -> Unit, modifier: Modifier =
             Text(pluralEntries(rows.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
         }
         // As the desktop's narrow window has them: «Репорт» and «Копировать» share the row, the bin at its end.
+        // «Репорт» keeps its own width and the copy takes the rest: an even split at 360dp leaves the longer word
+        // «Копировать» a few dp short of its pill.
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (onReport != null) SenButton("Репорт", onReport, variant = BtnVariant.Tonal, icon = SenIcon.Up, modifier = Modifier.weight(1f))
+            if (onReport != null) SenButton("Репорт", onReport, variant = BtnVariant.Tonal, icon = SenIcon.Up)
             SenButton(
                 if (copied) "Скопировано" else "Копировать",
                 {

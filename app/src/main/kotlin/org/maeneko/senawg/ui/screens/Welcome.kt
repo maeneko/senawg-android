@@ -219,8 +219,9 @@ private fun Greeting(
                         enabled = phase == Phase.Input,
                     )
                 }
-                // The green note floats over the button's place, as the desktop's does.
-                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp)) { AnimatedVisibility(phase == Phase.Done || phase == Phase.Leaving, enter = fadeIn(SenMotion.fastEffects()), exit = fadeOut(SenMotion.fastEffects())) {
+                // The green note floats over the button's place, as the desktop's does: the button is 48dp tall now, so
+                // the note keeps the same air above it.
+                Column(Modifier.align(Alignment.BottomCenter).padding(bottom = 64.dp)) { AnimatedVisibility(phase == Phase.Done || phase == Phase.Leaving, enter = fadeIn(SenMotion.fastEffects()), exit = fadeOut(SenMotion.fastEffects())) {
                     Surface(shape = PillShape, color = MaterialTheme.sen.okBg, contentColor = MaterialTheme.sen.okFg, shadowElevation = 4.dp) {
                         Row(Modifier.padding(horizontal = 18.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                             SenIconImage(SenIcon.Check, size = 18.dp, tint = MaterialTheme.sen.okFg)

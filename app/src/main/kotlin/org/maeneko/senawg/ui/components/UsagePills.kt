@@ -43,16 +43,18 @@ data class UsagePill(val icon: SenIcon?, val text: String, val description: Stri
  * The age of the connection and the traffic it has carried since it came up, in the form chosen in Настройки. The
  * stopwatch leads; traffic follows in one pill (скачано и отправлено) or two (вниз и вверх), as on the desktop.
  *
- * Null while the tunnel is down or still coming up, and null when there is no stopwatch to show: nothing reads
- * «0:00:00» on the screen where a person is only about to connect.
+ * Null while the tunnel is down or still coming up, and null while there are no counters to read: the desktop asks
+ * for the same two things. A missing [TunnelState.since] costs only the stopwatch — the traffic is still shown —
+ * and hiding the traffic costs only its pills, so either one alone is enough to fill the line.
  */
 fun usagePills(state: TunnelState, ui: UiSettings, nowMs: Long): List<UsagePill>? {
     if (state.status != TunnelStatus.UP) return null
-    val since = state.since ?: return null
+    val stats = state.stats ?: return null
     val pills = ArrayList<UsagePill>(3)
-    pills += UsagePill(SenIcon.Clock, formatStopwatch(since, nowMs), "Время подключения: ${formatUptimeSpoken(since, nowMs)}")
-    val stats = state.stats
-    if (stats != null) when (ui.traffic) {
+    state.since?.let { since ->
+        pills += UsagePill(SenIcon.Clock, formatStopwatch(since, nowMs), "Время подключения: ${formatUptimeSpoken(since, nowMs)}")
+    }
+    when (ui.traffic) {
         TrafficView.TOTAL -> {
             val total = formatBytes(stats.rxBytes + stats.txBytes, ui.units)
             pills += UsagePill(null, total, "Скачано и отправлено с момента подключения: $total")
@@ -65,12 +67,13 @@ fun usagePills(state: TunnelState, ui: UiSettings, nowMs: Long): List<UsagePill>
         }
         TrafficView.HIDDEN -> Unit
     }
-    return pills
+    // Nothing to say — a hidden traffic with no stopwatch — leaves the line closed instead of an empty gap.
+    return pills.ifEmpty { null }
 }
 
 /**
- * The pills under the ring, quiet and square-cornered rather than capsules: the ring stays the one thing that
- * shouts, the routing chip under them stays a control. They rise in while a tunnel comes up and leave with it.
+ * The pills above the server bar, on its own left edge: quiet and square-cornered rather than capsules, so the ring
+ * stays the one thing that shouts and the bar keeps its ground. They rise in while a tunnel comes up and leave with it.
  */
 @Composable
 fun UsagePills(pills: List<UsagePill>?, modifier: Modifier = Modifier) {
@@ -82,8 +85,8 @@ fun UsagePills(pills: List<UsagePill>?, modifier: Modifier = Modifier) {
         exit = fadeOut(SenMotion.fastEffects()) + shrinkVertically(SenMotion.fastSpatial()),
         modifier = modifier,
     ) {
-        // 6 dp apart: three of them still fit one 360 dp screen, the stopwatch's eight characters and all.
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        // 8 dp apart, the desktop's own gap: three pills still fit one 360 dp screen with room to spare.
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             last.forEach { UsagePillBody(it) }
         }
     }
@@ -99,7 +102,7 @@ private fun UsagePillBody(pill: UsagePill) {
         modifier = Modifier.clearAndSetSemantics { contentDescription = pill.description },
     ) {
         Row(
-            Modifier.height(28.dp).padding(horizontal = 10.dp),
+            Modifier.height(28.dp).padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {

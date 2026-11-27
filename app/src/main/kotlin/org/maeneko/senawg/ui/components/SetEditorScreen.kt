@@ -355,10 +355,11 @@ private fun FilePreviewCard(file: org.maeneko.senawg.ui.LoadedFile, onKeep: () -
                 if (sites(lists.block) == 0) "Блокировать: нет" else "Блокировать: ${listCountText(lists.block, emptyList())}",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.sen.onSurfaceMuted,
             )
-            Row(Modifier.fillMaxWidth().padding(top = 4.dp)) {
-                SenButton("Оставить как есть", onKeep, Modifier.weight(1f), variant = BtnVariant.Tonal)
-                Spacer(Modifier.width(8.dp))
-                SenButton("Заменить списки", onReplace, Modifier.weight(1f))
+            // Stacked, not side by side: at 360dp neither «Оставить как есть» nor «Заменить списки» fits half a card
+            // beside its neighbour, and a cut word on the one decision a loaded file asks for reads as a bug.
+            Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SenButton("Оставить как есть", onKeep, variant = BtnVariant.Tonal, block = true)
+                SenButton("Заменить списки", onReplace, block = true)
             }
         }
     }

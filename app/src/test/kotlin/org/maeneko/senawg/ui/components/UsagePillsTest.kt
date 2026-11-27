@@ -10,7 +10,7 @@ import org.maeneko.senawg.core.settings.UiSettings
 import org.maeneko.senawg.core.tunnel.TunnelState
 import org.maeneko.senawg.core.tunnel.TunnelStatus
 
-/** The pills under the ring: the stopwatch first, then the traffic in the form Настройки ask for — and nothing at all before a connection exists. */
+/** The pills above the server bar: the stopwatch first, then the traffic in the form Настройки ask for — and nothing at all before a connection exists. */
 class UsagePillsTest {
     private val since = 1_000_000L
     private val now = since + 3_600_000L + 47 * 60_000L + 14_000 // 1:47:14 into the run
@@ -33,9 +33,27 @@ class UsagePillsTest {
     }
 
     @Test
-    fun noStopwatchUntilTheFirstHandshake() {
-        assertNull("нет since — нет и «0:00:00»", usagePills(state(since = null), UiSettings(), now))
-        assertNull("нет since при спрятанном трафике", usagePills(state(since = null), UiSettings(traffic = TrafficView.HIDDEN), now))
+    fun aMissingStopwatchStillShowsTheTraffic() {
+        // As on the desktop: no `since` costs the clock, not the counters.
+        assertEquals(
+            listOf(UsagePill(null, "4,9 ГБ", "Скачано и отправлено с момента подключения: 4,9 ГБ")),
+            pills(TrafficView.TOTAL, state = state(since = null)),
+        )
+        assertEquals(
+            listOf(
+                UsagePill(null, "↓ 3,1 ГБ", "Скачано: 3,1 ГБ"),
+                UsagePill(null, "↑ 1,8 ГБ", "Отправлено: 1,8 ГБ"),
+            ),
+            pills(TrafficView.SPLIT, state = state(since = null)),
+        )
+        assertNull("нет since при спрятанном трафике — сказать нечего", pills(TrafficView.HIDDEN, state = state(since = null)))
+    }
+
+    @Test
+    fun noCountersNoLine() {
+        // The desktop asks for the counters as well as the connection: a stopwatch alone does not fill the line.
+        assertNull("нет счётчиков — нет и строки", pills(TrafficView.TOTAL, state = state(stats = null)))
+        assertNull("нет счётчиков при спрятанном трафике", pills(TrafficView.HIDDEN, state = state(stats = null)))
     }
 
     @Test
@@ -77,7 +95,7 @@ class UsagePillsTest {
     }
 
     @Test
-    fun trafficWithoutCountersLeavesTheStopwatchAlone() {
-        assertEquals(listOf(UsagePill(SenIcon.Clock, "1:47:14", "Время подключения: 1 час 47 минут")), pills(TrafficView.TOTAL, state = state(stats = null)))
+    fun hiddenTrafficLeavesTheStopwatchAlone() {
+        assertEquals(listOf(UsagePill(SenIcon.Clock, "1:47:14", "Время подключения: 1 час 47 минут")), pills(TrafficView.HIDDEN))
     }
 }
