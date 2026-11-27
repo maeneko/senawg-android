@@ -222,15 +222,14 @@ fun RoutingConfigScreen(
                         onSelect = { index -> state.tab = if (index == 0) ConfigTab.Simple else ConfigTab.Advanced },
                         modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), top = 4.dp, bottom = 8.dp),
                     )
-                    if (locked) Notice(
-                        "Чтобы изменить маршрутизацию, отключите VPN",
-                        modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), bottom = 8.dp),
-                    )
                     // The rules of settings.json this build could not read stay in the file: say it on both tabs, since
                     // «Простой» shows them as an empty list that looks like no rules at all.
                     rulesUnreadNotice(rulesUnread)?.let { text ->
                         Notice(text, modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), bottom = 8.dp))
                     }
+                    // Why nothing here can be changed stands on the page's own column, right above the hint that
+                    // opens the tab — see [LockedNote].
+                    if (locked) LockedNote("Чтобы изменить маршрутизацию, отключите VPN")
                     AnimatedContent(
                         state.tab,
                         Modifier.weight(1f).fillMaxWidth(),
@@ -380,6 +379,24 @@ fun RoutingConfigScreen(
             }
         }
     }
+}
+
+/**
+ * Why nothing on this page can be changed: one line of the page's own text, in the column the tab's hint starts in.
+ *
+ * It used to be a `Notice`, and a card sets its text 48 dp in — its own 16 dp, the 20 dp glyph and the gap behind it —
+ * so a one-sentence banner stood in a column of its own beside a hint that carries the same thought. A ground of its
+ * own is what the card was for, but on a route that is read-only from top to bottom the sentence does not need one: it
+ * keeps the banner's ink (`tertiary`), and the editor below stays the loudest thing on the page, as it should be.
+ */
+@Composable
+private fun LockedNote(text: String) {
+    Text(
+        text,
+        Modifier.padding(start = screenMargin(), end = screenMargin(), top = 2.dp, bottom = 2.dp),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.tertiary,
+    )
 }
 
 /** A 56 dp line under the status bar, for the route's own title. */
