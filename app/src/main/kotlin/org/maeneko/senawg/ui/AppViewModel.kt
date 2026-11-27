@@ -227,6 +227,18 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
 
     fun applyRoutingSet(profile: RoutingProfile) = applyRouting(profile.routing, profile.name)
 
+    /**
+     * «По умолчанию» tapped: the rules in force stop coming from a set. Only the set's name goes — the rules stay
+     * exactly as they are and the tunnel keeps running on them, so there is no reconnect. A tap on an already active
+     * row writes nothing, and under a live VPN the row is read-only like the others.
+     */
+    fun applyDefaultRouting() {
+        val locked = tunnelLocked.value
+        if (!clearActiveRoutingSet(graph.settings, graph.routingProfiles, locked) && locked) {
+            graph.log.warn("Правила не меняются, пока VPN включён")
+        }
+    }
+
     private fun inForce(routing: RoutingSettings): Boolean =
         androidRoutingKey(settings.value.routing) == androidRoutingKey(routing)
 

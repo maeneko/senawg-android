@@ -437,6 +437,7 @@ fun AppRoot(vm: AppViewModel) {
                         state = vm.routingConfig,
                         onClose = { routingConfigOpen = false },
                         onApplyProfile = vm::applyRoutingSet,
+                        onApplyDefault = vm::applyDefaultRouting,
                         onDeleteProfile = vm::deleteRoutingSet,
                         onSaveForm = { form -> vm.saveRoutingSet(form.original, form.name, form.routing(form.name)) },
                         onApplyRouting = { routing -> vm.applyRouting(routing, null) },

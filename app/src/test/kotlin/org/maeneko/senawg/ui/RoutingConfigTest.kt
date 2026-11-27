@@ -19,6 +19,7 @@ import org.maeneko.senawg.core.routing.SimpleKind
 import org.maeneko.senawg.core.routing.SimpleRouting
 import org.maeneko.senawg.core.routing.exportBundle
 import org.maeneko.senawg.data.ProfileResult
+import org.maeneko.senawg.data.RoutingProfile
 import org.maeneko.senawg.data.RoutingProfilesStore
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.appJson
@@ -361,6 +362,86 @@ class RoutingConfigTest {
         assertEquals(listOf("example.com"), form.through.sites)
         assertEquals("", form.addText(RouteAction.PROXY))
         assertFalse(form.listsEmpty)
+    }
+
+    // ------------------------------------------------------------ «По умолчанию» в списке
+
+    @Test fun theDefaultRowIsFirstAndThereEvenWithNoSets() {
+        val only = routingRows(lists, null, emptyList())
+        assertEquals(1, only.size)
+        assertEquals(ROUTING_NAME, only.single().name)
+        assertNull(only.single().profile)
+        assertTrue(only.single().active)
+
+        val dir = java.nio.file.Files.createTempDirectory("routing-config").toFile()
+        val profiles = RoutingProfilesStore(dir)
+        assertEquals(ProfileResult.Ok, profiles.save("Дом", lists))
+        assertEquals(ProfileResult.Ok, profiles.save("Работа", lists.copy(mode = RoutingMode.RULES)))
+        val rows = routingRows(lists, "Работа", profiles.current())
+        assertEquals(ROUTING_NAME, rows.first().name)
+        assertNull(rows.first().profile)
+        assertFalse(rows.first().active)
+        assertEquals(listOf("Дом", "Работа"), rows.drop(1).map { it.name })
+        assertFalse(rows[1].active)
+        assertTrue(rows[2].active)
+        // A saved set keeps its own line: when it was saved.
+        assertTrue(rows[1].subtitle, rows[1].subtitle.startsWith("сохранён "))
+    }
+
+    @Test fun theDefaultRowIsActiveOnlyWithoutASet() {
+        assertTrue(defaultRowActive(null))
+        assertTrue(defaultRowActive("  "))
+        assertFalse(defaultRowActive("Дом"))
+        // A name in another case is still that set, and the default row is not in force.
+        val rows = routingRows(lists, "дом", listOf(RoutingProfile("Дом", 1L, lists)))
+        assertFalse(rows.first().active)
+        assertTrue(rows.single { it.profile != null }.active)
+    }
+
+    @Test fun theDefaultRowSaysWhatTheRulesHold() {
+        // Comments are not rules and are not counted; sites of all three lists and both sets of applications are.
+        assertEquals("4 сайта · 1 приложение", defaultRulesSummary(lists))
+        assertEquals("правила не заданы", defaultRulesSummary(RoutingSettings()))
+        // Ordered rules are counted as rules, and only the ones switched on.
+        val ordered = lists.copy(
+            mode = RoutingMode.RULES,
+            rules = listOf(
+                org.maeneko.senawg.core.routing.AdvancedRule("Мои", RouteAction.PROXY, listOf("suffix:example.com")),
+                org.maeneko.senawg.core.routing.AdvancedRule("Старые", RouteAction.DIRECT, listOf("ya.ru"), enabled = false),
+            ),
+        )
+        assertEquals("1 правило", defaultRulesSummary(ordered))
+        assertEquals("правила не заданы", defaultRulesSummary(RoutingSettings(mode = RoutingMode.RULES)))
+    }
+
+    @Test fun aTapOnTheDefaultRowTakesTheSetOutOfForceAndKeepsTheRules() {
+        val (settings, profiles) = storesWithTheSetInForce()
+        val rules = settings.current().routing
+        assertTrue(clearActiveRoutingSet(settings, profiles))
+        assertNull(settings.current().activeRoutingSet)
+        assertNull(profiles.active())
+        // The rules themselves did not move, and the set itself is still saved.
+        assertEquals(rules, settings.current().routing)
+        assertEquals(listOf("Дом"), profiles.current().map { it.name })
+    }
+
+    @Test fun aTapOnTheAlreadyActiveDefaultRowWritesNothing() {
+        val (settings, profiles) = storesWithTheSetInForce()
+        // The set stops being named first: now «По умолчанию» is the row in force.
+        assertTrue(clearActiveRoutingSet(settings, profiles))
+        val rules = settings.current().routing
+        assertFalse(clearActiveRoutingSet(settings, profiles))
+        assertNull(settings.current().activeRoutingSet)
+        assertNull(profiles.active())
+        assertEquals(rules, settings.current().routing)
+    }
+
+    @Test fun aTapOnTheDefaultRowUnderTheVpnIsIgnored() {
+        val (settings, profiles) = storesWithTheSetInForce()
+        assertFalse(clearActiveRoutingSet(settings, profiles, locked = true))
+        assertEquals("Дом", settings.current().activeRoutingSet)
+        assertEquals("Дом", profiles.active())
+        assertEquals(lists, settings.current().routing)
     }
 
     // ------------------------------------------------------------ the rules are frozen under a live VPN

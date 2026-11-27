@@ -14,6 +14,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -62,7 +63,6 @@ import org.maeneko.senawg.ui.components.ActionTileBar
 import org.maeneko.senawg.ui.components.BtnVariant
 import org.maeneko.senawg.ui.components.DirtyPill
 import org.maeneko.senawg.ui.components.ErrorText
-import org.maeneko.senawg.ui.components.GroupTitle
 import org.maeneko.senawg.ui.components.JsonEditor
 import org.maeneko.senawg.ui.components.NoteLine
 import org.maeneko.senawg.ui.components.Notice
@@ -75,6 +75,8 @@ import org.maeneko.senawg.ui.components.SenIconButton
 import org.maeneko.senawg.ui.components.SetEditorScreen
 import org.maeneko.senawg.ui.components.SetRow
 import org.maeneko.senawg.ui.components.SetsEmpty
+import org.maeneko.senawg.ui.components.SetsGroupHead
+import org.maeneko.senawg.ui.components.setSegmentShape
 import org.maeneko.senawg.ui.components.copyToClipboard
 import org.maeneko.senawg.ui.displayName
 import org.maeneko.senawg.ui.editSetForm
@@ -83,6 +85,7 @@ import org.maeneko.senawg.ui.newSetForm
 import org.maeneko.senawg.ui.parseRoutingJson
 import org.maeneko.senawg.ui.readRoutingFile
 import org.maeneko.senawg.ui.routingJsonText
+import org.maeneko.senawg.ui.routingRows
 import org.maeneko.senawg.ui.rulesUnreadNotice
 import org.maeneko.senawg.ui.theme.SenDimens
 import org.maeneko.senawg.ui.theme.SenMotion
@@ -105,6 +108,7 @@ fun RoutingConfigScreen(
     state: RoutingConfigState,
     onClose: () -> Unit,
     onApplyProfile: (RoutingProfile) -> Unit,
+    onApplyDefault: () -> Unit,
     onDeleteProfile: (String) -> ProfileResult,
     onSaveForm: (SetFormState) -> ProfileResult,
     onApplyRouting: (RoutingSettings) -> Unit,
@@ -238,6 +242,7 @@ fun RoutingConfigScreen(
                     ) { tab ->
                         when (tab) {
                             ConfigTab.Simple -> SimpleTab(
+                                routing = settings.routing,
                                 profiles = profiles,
                                 active = active,
                                 locked = locked,
@@ -249,6 +254,12 @@ fun RoutingConfigScreen(
                                     state.ifJsonClean {
                                         onApplyProfile(profile)
                                         state.note = "Набор «${profile.name}» применён"
+                                    }
+                                },
+                                onApplyDefault = {
+                                    state.ifJsonClean {
+                                        onApplyDefault()
+                                        state.note = "Активны правила по умолчанию"
                                     }
                                 },
                                 onEdit = { profile ->
@@ -381,53 +392,65 @@ private fun Row56(content: @Composable androidx.compose.foundation.layout.RowSco
     )
 }
 
-/** The sets: their list, the hint under it, and the one button that makes another. */
+/** The sets: their list, the hint under it, and the pinned button that makes another. */
 @Composable
 private fun SimpleTab(
+    routing: RoutingSettings,
     profiles: List<RoutingProfile>,
     active: String?,
     locked: Boolean,
     note: String?,
     onCreate: () -> Unit,
     onApply: (RoutingProfile) -> Unit,
+    onApplyDefault: () -> Unit,
     onEdit: (RoutingProfile) -> Unit,
     onDelete: (RoutingProfile) -> Unit,
 ) {
     val scroll = rememberScrollState()
     val scrolled = scroll.value > 0
     Column(Modifier.fillMaxSize()) {
+        Text(
+            if (profiles.size > 12) "Наборы · ${profiles.size}" else "Наборы",
+            Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp, bottom = 4.dp),
+            style = MaterialTheme.typography.titleLarge,
+        )
         Column(
             Modifier.weight(1f).fillMaxWidth().verticalScroll(scroll)
                 .padding(start = screenMargin(), end = screenMargin(), bottom = 84.dp),
         ) {
             Spacer(Modifier.height(4.dp))
-            GroupTitle(if (profiles.size > 12) "Наборы · ${profiles.size}" else "Наборы")
-            if (profiles.isEmpty()) {
-                SetsEmpty()
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(SenDimens.seam)) {
-                    profiles.forEach { profile ->
-                        SetRow(
-                            profile = profile,
-                            active = active != null && active.equals(profile.name, true),
-                            enabled = !locked,
-                            onApply = { onApply(profile) },
-                            onEdit = { onEdit(profile) },
-                            onDelete = { onDelete(profile) },
-                        )
-                    }
+            SetsGroupHead()
+            // One card cut into rows, as a key's servers are: «По умолчанию» is always the first row — the rules in
+            // force themselves, with no name to change and nothing to delete. 2dp of the page shows between the rows.
+            val rows = routingRows(routing, active, profiles)
+            Column(verticalArrangement = Arrangement.spacedBy(SenDimens.seam)) {
+                rows.forEachIndexed { index, row ->
+                    val profile = row.profile
+                    SetRow(
+                        name = row.name,
+                        subtitle = row.subtitle,
+                        active = row.active,
+                        enabled = !locked,
+                        onApply = { if (profile == null) onApplyDefault() else onApply(profile) },
+                        onEdit = profile?.let { set -> { onEdit(set) } },
+                        onDelete = profile?.let { set -> { onDelete(set) } },
+                        icon = if (profile == null) SenIcon.Shield else SenIcon.Sliders,
+                        applyLabel = if (profile == null) "Применить правила по умолчанию" else "Применить набор «${row.name}»",
+                        shape = setSegmentShape(index, rows.size),
+                    )
                 }
-                Text(
-                    "Набор хранит правила под именем. Нажмите на набор, чтобы применить его.",
-                    Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
-                    style = MaterialTheme.typography.bodySmall.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)),
-                    color = MaterialTheme.sen.onSurfaceMuted,
-                )
             }
+            if (profiles.isEmpty()) SetsEmpty()
+            Text(
+                "«По умолчанию» — правила без набора. Нажмите на набор, чтобы применить его.",
+                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                style = MaterialTheme.typography.bodySmall.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)),
+                color = MaterialTheme.sen.onSurfaceMuted,
+            )
             NoteLine(note)
         }
         // Pinned: making a set is the tab's main action, and a list of twelve must not push it out of reach.
-        Surface(color = MaterialTheme.colorScheme.surface.copy(alpha = 1f)) {
+        Surface(color = MaterialTheme.colorScheme.surface) {
             Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
                 HorizontalDivider(thickness = 1.dp, color = if (scrolled) MaterialTheme.sen.outlineVariant else Color.Transparent)
                 Box(Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp)) {

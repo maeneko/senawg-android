@@ -9,6 +9,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.jsonObject
+import org.maeneko.senawg.core.format.formatDate
 import org.maeneko.senawg.core.format.plural
 import org.maeneko.senawg.core.routing.BlockRouting
 import org.maeneko.senawg.core.routing.BundleRead
@@ -16,6 +17,7 @@ import org.maeneko.senawg.core.routing.ROUTING_BUNDLE_FORMAT
 import org.maeneko.senawg.core.routing.MAX_ROUTING_RULES
 import org.maeneko.senawg.core.routing.MAX_SIMPLE_APPS
 import org.maeneko.senawg.core.routing.NetParse
+import org.maeneko.senawg.core.routing.ROUTING_NAME
 import org.maeneko.senawg.core.routing.RULE_PREFIXES
 import org.maeneko.senawg.core.routing.RouteAction
 import org.maeneko.senawg.core.routing.RuleKind
@@ -32,6 +34,9 @@ import org.maeneko.senawg.core.routing.parseIpOrCidr
 import org.maeneko.senawg.core.routing.parseRoutingLine
 import org.maeneko.senawg.core.routing.routingChip
 import org.maeneko.senawg.core.routing.sanitizeRouting
+import org.maeneko.senawg.data.RoutingProfile
+import org.maeneko.senawg.data.RoutingProfilesStore
+import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.appJson
 
 /*
@@ -56,6 +61,73 @@ fun chipSummary(settings: RoutingSettings, activeSet: String?, caps: RoutingCapa
 fun splitChip(text: String): Pair<String, String?> {
     if (!text.startsWith("$CHIP_SET_PREFIX ")) return text to null
     return CHIP_SET_PREFIX to text.removePrefix("$CHIP_SET_PREFIX ")
+}
+
+// ---------------------------------------------------------------- «По умолчанию»
+
+/** «По умолчанию» is in force exactly when no set is named: the rules in force are their own, not a saved set's. */
+fun defaultRowActive(activeSet: String?): Boolean = activeSet.isNullOrBlank()
+
+private fun sameSetName(activeSet: String?, name: String): Boolean =
+    activeSet != null && activeSet.trim().equals(name.trim(), ignoreCase = true)
+
+/**
+ * The short line under «По умолчанию»: what the rules in force hold, so the row does not look empty. Notes are not rules
+ * and are not counted; ordered rules are counted as rules, not as the lists they were saved with.
+ */
+fun defaultRulesSummary(routing: RoutingSettings): String {
+    if (routing.mode == RoutingMode.RULES) {
+        val enabled = routing.rules.count { it.enabled }
+        return if (enabled == 0) "правила не заданы" else plural(enabled, "правило", "правила", "правил")
+    }
+    val lists = listsOf(routing)
+    fun sites(list: List<String>) = list.count { !it.trim().startsWith("#") }
+    val sitesCount = sites(lists.through.sites) + sites(lists.bypass.sites) + sites(lists.block)
+    val appsCount = lists.through.apps.size + lists.bypass.apps.size
+    val parts = buildList {
+        if (sitesCount > 0) add(plural(sitesCount, "сайт", "сайта", "сайтов"))
+        if (appsCount > 0) add(plural(appsCount, "приложение", "приложения", "приложений"))
+    }
+    return if (parts.isEmpty()) "правила не заданы" else parts.joinToString(" · ")
+}
+
+/**
+ * One line of «Наборы». [profile] is null for «По умолчанию»: the rules in force themselves, with nothing to edit and
+ * nothing to delete; it is [active] while no set is named.
+ */
+data class RoutingRow(val name: String, val subtitle: String, val active: Boolean, val profile: RoutingProfile?)
+
+/**
+ * The list «Наборы» as the screen draws it: «По умолчанию» first and always — even with no sets saved — then the saved
+ * sets in the store's own order. The default row is never [RoutingRow.profile].
+ */
+fun routingRows(routing: RoutingSettings, activeSet: String?, profiles: List<RoutingProfile>): List<RoutingRow> =
+    buildList {
+        add(RoutingRow(ROUTING_NAME, defaultRulesSummary(routing), defaultRowActive(activeSet), null))
+        profiles.forEach { profile ->
+            add(
+                RoutingRow(
+                    name = profile.name,
+                    subtitle = "сохранён ${formatDate(profile.savedAt)}",
+                    active = sameSetName(activeSet, profile.name),
+                    profile = profile,
+                ),
+            )
+        }
+    }
+
+/**
+ * «По умолчанию» tapped: the set stops being named, the rules in force stay exactly as they are — the same rules, the
+ * same tunnel, no reconnect. Nothing is written while the VPN is up (the rules are frozen) or when no set is named.
+ *
+ * @return true when the set was taken out of force.
+ */
+fun clearActiveRoutingSet(settings: SettingsStore, profiles: RoutingProfilesStore, locked: Boolean = false): Boolean {
+    if (locked) return false
+    if (settings.current().activeRoutingSet == null) return false
+    settings.update { it.copy(activeRoutingSet = null) }
+    if (profiles.active() != null) profiles.setActive(null)
+    return true
 }
 
 /**
