@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -24,13 +23,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import org.maeneko.senawg.core.config.Tunnel
 import androidx.compose.runtime.key
 import org.maeneko.senawg.core.ma7.Tone
@@ -103,18 +99,6 @@ fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean
     }
 }
 
-/**
- * A card's glyph, standing on the first line of its text: a box as tall as that line, the glyph in the middle of it.
- * Top-aligned at 20 dp the warning hung about 3 dp below a 13/18 sentence, and the card's air read lopsided on a
- * one-line notice — the text 12 dp from the top and 17 dp from the bottom. The line's own height (not a guessed
- * padding) keeps the glyph on the sentence at any type scale.
- */
-@Composable
-private fun LineGlyph(icon: SenIcon, style: TextStyle) {
-    val side = with(LocalDensity.current) { (if (style.lineHeight.isSp) style.lineHeight else 18.sp).toDp() }
-    Box(Modifier.height(side), contentAlignment = Alignment.Center) { SenIconImage(icon, size = side) }
-}
-
 /** A message above the ring: something is wrong but the tunnel is still there. */
 @Composable
 fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier, action: Pair<String, () -> Unit>? = null) {
@@ -125,7 +109,7 @@ fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier, 
         contentColor = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            LineGlyph(SenIcon.Alert, MaterialTheme.typography.bodySmall)
+            SenIconImage(SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodySmall)
                 if (action != null) SenButton(action.first, action.second, variant = BtnVariant.Tonal)
@@ -145,7 +129,7 @@ fun NoticeCard(notice: AppNotice, onClose: () -> Unit, onAction: ((AppView) -> U
     }
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = bg, contentColor = fg) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = if (notice.dismissible) 4.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            LineGlyph(if (notice.tone == Tone.SUCCESS) SenIcon.Check else if (notice.tone == Tone.INFO) SenIcon.Info else SenIcon.Alert, MaterialTheme.typography.labelLarge)
+            SenIconImage(if (notice.tone == Tone.SUCCESS) SenIcon.Check else if (notice.tone == Tone.INFO) SenIcon.Info else SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(notice.title, style = MaterialTheme.typography.labelLarge)
                 if (!notice.text.isNullOrEmpty()) Text(notice.text, style = MaterialTheme.typography.bodySmall)

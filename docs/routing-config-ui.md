@@ -392,9 +392,8 @@ Surface(color = surface, alpha 1)          // непрозрачный: стро
 Маршрут открывается, всё видно, но менять нельзя — ровно как в существующем `RoutingSheet`
 (`locked = app.activeId != null`):
 
-- под вкладками появляется строка `LockedNote("Чтобы изменить маршрутизацию, отключите VPN")`
-  (`RoutingConfig.kt`, чернила `tertiary`, на поле страницы — так её текст стоит на том же
-  краю, что и подсказка под ней; карточка с иконкой сдвигала бы его на 48 dp внутрь);
+- под вкладками появляется `Notice("Чтобы изменить маршрутизацию, отключите VPN")`
+  (`Chrome.kt`, `tertiaryContainer`), поля 16 dp;
 - тап по неактивной строке ничего не делает, карандаш и корзина `enabled = false` (фон
   `surfaceContainerHigh`, глиф `onSurfaceMuted` — не общая прозрачность 0.38, чтобы строка не
   выглядела сломанной: правило десктопа для `.config-act-btn:disabled`);
@@ -1081,7 +1080,7 @@ mode и списки». Если в файле есть невалидная с�
 | `config.tab.simple` | Простой | вкладка |
 | `config.tab.advanced` | Продвинутый | вкладка |
 | `config.open` | Конфигурация | кнопка в футере листа «Маршрутизация» |
-| `config.locked` | Чтобы изменить маршрутизацию, отключите VPN | `LockedNote` при включённом VPN |
+| `config.locked` | Чтобы изменить маршрутизацию, отключите VPN | `Notice` при включённом VPN |
 | `sets.title` | Наборы | заголовок раздела |
 | `sets.empty` | Наборов пока нет. Создайте первый из текущих правил. | пустой список |
 | `sets.hint` | Набор хранит правила под именем. Нажмите на набор, чтобы применить его. | под списком |
@@ -1192,7 +1191,7 @@ mode и списки». Если в файле есть невалидная с�
 | `SenDialog` | `ui/components/Dialogs.kt` | «Удалить набор?», «Отбросить изменения?» |
 | `Segmented` | `ui/components/Dialogs.kt` | «Простой» / «Продвинутый» |
 | `SettingsCard`, `SettingsGroup`, `GroupTitle`, `RowHint`, `RowLabel` | `ui/components/Dialogs.kt` | карточки формы, заголовки разделов, подписи |
-| `LockedNote` | `ui/screens/RoutingConfig.kt` | «Чтобы изменить маршрутизацию, отключите VPN» |
+| `Notice` | `ui/components/Chrome.kt` | «Чтобы изменить маршрутизацию, отключите VPN» |
 | `Mono` | `ui/components/Chrome.kt` | JSON, пакеты приложений |
 | `ErrorText` | `ui/components/ErrorText.kt` | отказы сервера в диалогах |
 | `SenIcon`, `SenIconImage` | `ui/components/Icons.kt` | все глифы |
