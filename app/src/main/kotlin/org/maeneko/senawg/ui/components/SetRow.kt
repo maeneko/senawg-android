@@ -70,7 +70,11 @@ fun SetRow(
             },
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = SenDimens.rowPadding, top = 12.dp, bottom = 12.dp, end = 4.dp),
+            // The two squares keep the card's own 12dp of air on the right, so the 48dp tile never sits in the
+            // card's rounded corner; 8dp between them and 8dp to the text is the whole rhythm of this edge.
+            Modifier.fillMaxWidth().padding(
+                start = SenDimens.rowPadding, top = SenDimens.rowVPad, bottom = SenDimens.rowVPad, end = SenDimens.rowVPad,
+            ),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -99,7 +103,7 @@ fun SetRow(
             }
             Spacer(Modifier.width(8.dp))
             SquareAction(SenIcon.Pencil, "Изменить набор «${profile.name}»", onEdit, style = SquareStyle.Tonal, enabled = enabled)
-            Spacer(Modifier.width(4.dp))
+            Spacer(Modifier.width(8.dp))
             SquareAction(SenIcon.Trash, "Удалить набор «${profile.name}»", onDelete, style = SquareStyle.Danger, enabled = enabled)
         }
     }
