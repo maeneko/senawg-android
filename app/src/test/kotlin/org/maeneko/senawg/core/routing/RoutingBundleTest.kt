@@ -9,7 +9,6 @@ import org.junit.Test
 class RoutingBundleTest {
     /** Every part of the model that the file must carry: notes, «Простой», programs, the three nested groups. */
     private fun sample() = RoutingSettings(
-        name = "Дом",
         mode = RoutingMode.LISTS,
         simple = SimpleRouting(
             SimpleKind.EXCEPT,
@@ -62,6 +61,8 @@ class RoutingBundleTest {
         assertTrue(text.contains("\"through\": {"))
         assertTrue(text.contains("\"bypass\": {"))
         assertTrue(text.contains("\"block\": {"))
+        // The name goes out in the desktop's shape, as the fixed label the interface shows.
+        assertTrue(text.contains("\"name\": \"$ROUTING_NAME\""))
     }
 
     @Test fun exportedBundleReadsBackIdentically() {
@@ -88,7 +89,8 @@ class RoutingBundleTest {
             }
         """.trimIndent()
         val routing = ok(readBundle(text))
-        assertEquals("Плоский", routing.name)
+        // The file's own name is not the routing's name here: it is the interface's fixed label.
+        assertEquals(ROUTING_NAME, routing.name)
         assertEquals(RoutingMode.LISTS, routing.mode)
         assertEquals(Final.PROXY, routing.`final`)
         assertEquals(listOf("# заметка", "suffix:example.com"), routing.through.sites)
@@ -103,7 +105,7 @@ class RoutingBundleTest {
               "routing": {"mode": "lists", "final": "direct", "through": {"sites": []}, "bypass": {"sites": []}, "block": {"sites": []}}
             }
         """.trimIndent()
-        assertEquals("Default", ok(readBundle(text)).name)
+        assertEquals(ROUTING_NAME, ok(readBundle(text)).name)
     }
 
     @Test fun anotherFormatIsRefused() {

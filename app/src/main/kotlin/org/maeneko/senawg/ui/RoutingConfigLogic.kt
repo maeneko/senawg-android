@@ -7,6 +7,8 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.jsonObject
 import org.maeneko.senawg.core.format.plural
 import org.maeneko.senawg.core.routing.BlockRouting
 import org.maeneko.senawg.core.routing.BundleRead
@@ -90,7 +92,11 @@ fun listsOf(routing: RoutingSettings): FormLists = when (routing.mode) {
 /**
  * The routing a set is saved with. A set that lives by its ordered rules keeps them while its lists stay untouched: an
  * empty form must not turn them into three empty lists. Any list typed into puts the lists in force.
+ *
+ * [name] is the set's name, and it is not written into the routing: that lives in the store (`RoutingProfilesStore`),
+ * the routing keeps its own fixed label. The parameter stays for the callers that carry both.
  */
+@Suppress("UNUSED_PARAMETER")
 fun routingOfForm(
     base: RoutingSettings,
     name: String,
@@ -98,12 +104,10 @@ fun routingOfForm(
     bypass: RoutingList,
     block: List<String>,
 ): RoutingSettings {
-    val clean = name.trim()
     val empty = through.sites.isEmpty() && through.apps.isEmpty() &&
         bypass.sites.isEmpty() && bypass.apps.isEmpty() && block.isEmpty()
-    if (base.mode == RoutingMode.RULES && empty) return base.copy(name = clean)
+    if (base.mode == RoutingMode.RULES && empty) return base
     return base.copy(
-        name = clean,
         mode = RoutingMode.LISTS,
         through = through,
         bypass = bypass,
@@ -221,8 +225,15 @@ private val PRETTY = Json {
     coerceInputValues = true
 }
 
-/** The routing exactly as it is stored, indented: what «Продвинутый» edits. */
-fun routingJsonText(routing: RoutingSettings): String = PRETTY.encodeToString(RoutingSettings.serializer(), routing)
+/**
+ * The routing as «Продвинутый» edits it: the stored shape, indented, without `name`. The name is the interface's label
+ * ([org.maeneko.senawg.core.routing.ROUTING_NAME]) and has no field to edit; a text that carries one is still read, the
+ * name in it is ignored, so the same text round-trips without ever showing it.
+ */
+fun routingJsonText(routing: RoutingSettings): String {
+    val stored = PRETTY.encodeToJsonElement(RoutingSettings.serializer(), routing).jsonObject
+    return PRETTY.encodeToString(JsonObject.serializer(), JsonObject(stored - "name"))
+}
 
 sealed interface JsonResult {
     data class Ok(val routing: RoutingSettings) : JsonResult

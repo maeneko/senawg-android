@@ -6,6 +6,7 @@ import org.maeneko.senawg.core.routing.AdvancedRule
 import org.maeneko.senawg.core.routing.BlockRouting
 import org.maeneko.senawg.core.routing.Final
 import org.maeneko.senawg.core.routing.RouteAction
+import org.maeneko.senawg.core.routing.ROUTING_NAME
 import org.maeneko.senawg.core.routing.RoutingList
 import org.maeneko.senawg.core.routing.RoutingMode
 import org.maeneko.senawg.core.routing.RoutingSettings
@@ -29,7 +30,6 @@ class RoutingProfilesStoreTest {
 
     /** Every shape the file has to keep: comments, `simple.apps`, `processName:` lines and an advanced rule. */
     private fun sample() = RoutingSettings(
-        name = "Домашний",
         mode = RoutingMode.LISTS,
         simple = SimpleRouting(
             SimpleKind.EXCEPT,
@@ -64,6 +64,8 @@ class RoutingProfilesStoreTest {
         val saved = reread.current().single()
         assertEquals("Домашний", saved.name)
         assertEquals(sample(), saved.routing)
+        // The set's name is the store's; the routing keeps the interface's fixed label.
+        assertEquals(ROUTING_NAME, saved.routing.name)
         assertNull(reread.active())
     }
 
@@ -73,7 +75,7 @@ class RoutingProfilesStoreTest {
         assertTrue(store.save("Домашний", sample()) is ProfileResult.Ok)
         val written = file.readText()
 
-        val result = store.save("  домашний ", sample().copy(name = "Другое"))
+        val result = store.save("  домашний ", sample().copy(through = RoutingList(listOf("other.example"))))
         assertTrue(result is ProfileResult.Err)
         assertEquals("Набор «домашний» уже есть", (result as ProfileResult.Err).message)
         assertEquals(1, store.current().size)

@@ -32,7 +32,9 @@ class RoutingMigrationTest {
 
     @Test fun readsTheOldFlatFileAsTheNestedModel() {
         val s = fixture()
-        assertEquals("Дом", s.name)
+        // The name of «Дом» in the file is the set's, not the routing's: Android shows its own label and the migration
+        // must not lose a single rule over it.
+        assertEquals(ROUTING_NAME, s.name)
         assertEquals(RoutingMode.LISTS, s.mode)
         assertEquals(Final.DIRECT, s.`final`)
         assertEquals(SimpleKind.EXCEPT, s.simple.kind)
@@ -139,6 +141,19 @@ class RoutingMigrationTest {
                 ),
             ),
         )
+    }
+
+    @Test fun theFilesRoutingNameIsIgnoredAndRuleNamesAreNot() {
+        fun load(name: String) = sanitizeRouting(
+            json.parseToJsonElement(
+                """{"name":"$name","final":"proxy","through":{"sites":[]},"bypass":{"sites":[]},"block":{"sites":[]},""" +
+                    """"rules":[{"name":"  Мои  ","action":"proxy","lines":"suffix:a.com"}]}""",
+            ),
+        )!!
+        assertEquals(ROUTING_NAME, load("Дом").name)
+        assertEquals(ROUTING_NAME, load("  Чужое  ").name)
+        // A rule's own name is Android's to clean, as it always was: only the routing's name is the fixed label.
+        assertEquals("Мои", load("Дом").rules.single().name)
     }
 
     @Test fun commentsAreKeptInListsAndRules() {

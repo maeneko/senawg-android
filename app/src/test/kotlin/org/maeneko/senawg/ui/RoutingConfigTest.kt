@@ -11,12 +11,14 @@ import org.maeneko.senawg.core.routing.ANDROID_CAPABILITIES
 import org.maeneko.senawg.core.routing.BlockRouting
 import org.maeneko.senawg.core.routing.Final
 import org.maeneko.senawg.core.routing.RouteAction
+import org.maeneko.senawg.core.routing.ROUTING_NAME
 import org.maeneko.senawg.core.routing.RoutingList
 import org.maeneko.senawg.core.routing.RoutingMode
 import org.maeneko.senawg.core.routing.RoutingSettings
 import org.maeneko.senawg.core.routing.SimpleKind
 import org.maeneko.senawg.core.routing.SimpleRouting
 import org.maeneko.senawg.core.routing.exportBundle
+import org.maeneko.senawg.data.ProfileResult
 import org.maeneko.senawg.data.RoutingProfilesStore
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.appJson
@@ -24,7 +26,6 @@ import org.maeneko.senawg.data.appJson
 /** «Конфигурация» without the screen: the chip's text, the name's checks, how a typed entry lands in a list, the JSON. */
 class RoutingConfigTest {
     private val lists = RoutingSettings(
-        name = "Default",
         mode = RoutingMode.LISTS,
         through = RoutingList(listOf("example.com", "# для дома", "suffix:shop.example.org"), listOf("org.telegram.messenger")),
         bypass = RoutingList(listOf("ya.ru")),
@@ -167,11 +168,23 @@ class RoutingConfigTest {
         val saved = routingOfForm(ordered, "Дом", RoutingList(), RoutingList(), emptyList())
         assertEquals(RoutingMode.RULES, saved.mode)
         assertEquals(ordered.rules, saved.rules)
-        assertEquals("Дом", saved.name)
+        // The set's name stays the set's: the routing keeps its own fixed label.
+        assertEquals(ROUTING_NAME, saved.name)
         // A list typed into puts the lists in force instead.
         val edited = routingOfForm(ordered, "Дом", RoutingList(listOf("a.com")), RoutingList(), emptyList())
         assertEquals(RoutingMode.LISTS, edited.mode)
         assertEquals(listOf("a.com"), edited.through.sites)
+    }
+
+    @Test fun savingASetUnderANameDoesNotRenameTheRouting() {
+        val saved = routingOfForm(lists, "Home", RoutingList(listOf("a.com")), RoutingList(), emptyList())
+        assertEquals(ROUTING_NAME, saved.name)
+        // The name of the set lives in the store, next to the routing, not inside it.
+        val dir = java.nio.file.Files.createTempDirectory("routing-config").toFile()
+        val profiles = RoutingProfilesStore(dir)
+        assertEquals(ProfileResult.Ok, profiles.save("Home", saved))
+        assertEquals("Home", profiles.current().single().name)
+        assertEquals(ROUTING_NAME, profiles.current().single().routing.name)
     }
 
     @Test fun aSimpleSetTurnsIntoItsListsAndLosesTheDoubledSites() {
@@ -186,6 +199,8 @@ class RoutingConfigTest {
 
     @Test fun theJsonIsTheRoutingAsItIsStored() {
         val text = routingJsonText(lists)
+        // The routing's own name is no field of «Продвинутый»: there is nothing to type it into. Rule names stay.
+        assertFalse(text.contains("\"name\""))
         val back = parseRoutingJson(text)
         assertTrue(back is JsonResult.Ok)
         assertEquals(lists, (back as JsonResult.Ok).routing)
@@ -200,6 +215,35 @@ class RoutingConfigTest {
         val rules = (parseRoutingJson(typed) as JsonResult.Ok).routing
         assertEquals(listOf("example.com"), rules.through.sites)
         assertEquals(Final.DIRECT, rules.`final`)
+        // A name typed into the text is not a refusal and not a name: it is dropped.
+        assertEquals(ROUTING_NAME, rules.name)
+    }
+
+    @Test fun aNameTypedIntoTheJsonIsIgnoredByTheSettings() {
+        val dir = java.nio.file.Files.createTempDirectory("routing-config").toFile()
+        val settings = SettingsStore(dir)
+        settings.update { it.copy(routing = lists) }
+        val typed = routingJsonText(lists).replaceFirst("{", "{\n  \"name\": \"Чужое\",")
+        val applied = (parseRoutingJson(typed) as JsonResult.Ok).routing
+        assertEquals(ROUTING_NAME, applied.name)
+        settings.update { it.copy(routing = applied) }
+        assertEquals(ROUTING_NAME, settings.current().routing.name)
+        // And the file keeps it: the name is written from the model, not from the text of the editor.
+        settings.flush()
+        assertEquals(ROUTING_NAME, SettingsStore(dir).current().routing.name)
+    }
+
+    @Test fun aNameInAnImportedFileIsIgnoredByTheSettings() {
+        val dir = java.nio.file.Files.createTempDirectory("routing-config").toFile()
+        val settings = SettingsStore(dir)
+        settings.update { it.copy(routing = lists) }
+        val text = exportBundle(lists, exportedAt = 1_700_000_000_000L)
+            .replace("\"name\": \"$ROUTING_NAME\"", "\"name\": \"Чужое\"")
+        val imported = (parseRoutingFile("home.json", text.toByteArray()) as FileResult.Ok).routing
+        assertEquals(ROUTING_NAME, imported.name)
+        assertEquals(lists, imported)
+        settings.update { it.copy(routing = imported) }
+        assertEquals(ROUTING_NAME, settings.current().routing.name)
     }
 
     @Test fun aBrokenJsonSaysWhereItBroke() {
@@ -282,6 +326,7 @@ class RoutingConfigTest {
         // The desktop's reader expects the moment of writing; a file without it is taken too, but ours always carries it.
         assertEquals("1700000000000", document["exportedAt"].toString())
         assertTrue(document["routing"] is JsonObject)
+        assertEquals(ROUTING_NAME, (document["routing"] as JsonObject)["name"].toString().trim('"'))
         assertFalse(text.contains("\"null\""))
     }
 

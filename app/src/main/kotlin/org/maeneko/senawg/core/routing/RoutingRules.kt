@@ -129,7 +129,11 @@ enum class Final {
  */
 @Serializable(with = RoutingSettingsSerializer::class)
 data class RoutingSettings(
-    val name: String = "Default",
+    /**
+     * The routing's own name: a label of the interface ([ROUTING_NAME]), the same for every file and not editable. A file
+     * may carry another one — the desktop writes the name of the set — but [sanitizeRouting] ignores it.
+     */
+    val name: String = ROUTING_NAME,
     val mode: RoutingMode = RoutingMode.SIMPLE,
     val simple: SimpleRouting = SimpleRouting(),
     /** «Через VPN». */
@@ -170,6 +174,12 @@ data class RoutingSettings(
 /** What the engine gets: the default and the rules in the order they are matched. */
 @Serializable
 data class RoutingConfig(val `final`: Final, val rules: List<RoutingRule>)
+
+/**
+ * The routing's name as the interface knows it. It is not a rule and not a setting: the desktop keeps a routing's name
+ * there, Android shows this one wherever a file's name would have been, and never lets it be typed.
+ */
+const val ROUTING_NAME = "По умолчанию"
 
 val ROUTING_DEFAULTS = RoutingSettings()
 
@@ -733,7 +743,9 @@ fun sanitizeRouting(input: JsonElement?): RoutingSettings? {
     if (ruleLengths.sum() > 4 * MAX_ROUTING_TEXT) return null
 
     return RoutingSettings(
-        cleanName(raw["name"], ROUTING_DEFAULTS.name), mode, simple, through, bypass, block, final, rules,
+        // The name is the interface's label, not a rule: whatever the file says is ignored here, so settings.json, a
+        // bundle, «Файл…» and a saved set all land on the same name.
+        ROUTING_NAME, mode, simple, through, bypass, block, final, rules,
     )
 }
 

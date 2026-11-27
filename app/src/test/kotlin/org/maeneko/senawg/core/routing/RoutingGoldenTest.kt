@@ -87,7 +87,8 @@ class RoutingGoldenTest {
     @Test fun settings() {
         for ((name, entry) in routing["settings"]!!.obj()) {
             val e = entry.obj()
-            val input = json.decodeFromString<RoutingSettings>(json.encodeToString(JsonObject.serializer(), e["input"]!!.obj()))
+            val inputObject = e["input"]!!.obj()
+            val input = json.decodeFromString<RoutingSettings>(json.encodeToString(JsonObject.serializer(), inputObject))
             val parsed = parseRouting(input)
             val pe = e["parsed"]!!.obj()
             assertEquals("$name final", pe.str("final"), parsed.`final`.name.lowercase())
@@ -104,7 +105,7 @@ class RoutingGoldenTest {
             val inert = e["inert"]
             assertEquals("$name inert", if (inert is JsonNull) null else inert!!.jsonPrimitive.content, inertRouting(resolved)?.name?.lowercase())
             val sum = routingSummary(input, caps)
-            assertEquals("$name summary text", e["summary"]!!.obj().str("text"), sum.text)
+            assertEquals("$name summary text", withAndroidName(e["summary"]!!.obj().str("text"), inputObject), sum.text)
             assertEquals("$name summary on", e["summary"]!!.obj()["on"]!!.jsonPrimitive.boolean, sum.on)
             assertEquals("$name key", e.str("key"), routingKey(input))
             assertEquals("$name rulesFromLists", e["rulesFromLists"]!!.jsonArray.map { c -> c.obj()["lines"]!!.jsonArray.map { it.jsonPrimitive.content } }, rulesFromLists(input).map { it.lines })
@@ -125,8 +126,23 @@ class RoutingGoldenTest {
             val e = c.obj()["result"]
             val actual = sanitizeRouting(c.obj()["input"])
             if (e == null || e is JsonNull) assertEquals("sanitize #$i", null, actual)
-            else assertEquals("sanitize #$i", e, withoutAndroidExtras(toJson(actual)))
+            // The name is the interface's label on Android, not a rule the desktop's golden pins: the reader ignores a
+            // file's own name on purpose, so the rest of the shape is what the two sides have to agree on.
+            else assertEquals(
+                "sanitize #$i",
+                JsonObject(e.jsonObject - "name"),
+                JsonObject(withoutAndroidExtras(toJson(actual)).jsonObject - "name"),
+            )
         }
+    }
+
+    /**
+     * The desktop's summary begins with the routing's name («Мой набор · 4 правила»). Android's name is a fixed interface
+     * label, so the golden's own name is swapped for ours before the texts are compared.
+     */
+    private fun withAndroidName(text: String, input: JsonObject): String {
+        val desktop = (input["name"] as? JsonPrimitive)?.takeIf { it.isString }?.content ?: return text
+        return if (text.startsWith("$desktop · ")) ROUTING_NAME + text.removePrefix(desktop) else text
     }
 
     /** A golden group (`through`/`bypass`/`block`) as the text the Android editor reads it by. */
