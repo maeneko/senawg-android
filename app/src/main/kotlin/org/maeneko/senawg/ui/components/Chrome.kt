@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -99,6 +102,21 @@ fun ServerBar(tunnel: Tunnel, expanded: Boolean, ping: String?, canPing: Boolean
     }
 }
 
+/**
+ * The glyph in a box exactly as tall as the first line of [style]. The row keeps its top alignment — right for a notice
+ * that runs on — while a one-line card puts the icon and the words on one midline instead of the icon sitting lower.
+ */
+@Composable
+private fun LineGlyph(icon: SenIcon, style: TextStyle, tint: Color = LocalContentColor.current) {
+    val line = with(LocalDensity.current) {
+        val height = style.lineHeight
+        if (height.value.isNaN()) (style.fontSize * 1.25f).toDp() else height.toDp()
+    }
+    Box(Modifier.size(20.dp, line), contentAlignment = Alignment.Center) {
+        SenIconImage(icon, size = 20.dp, tint = tint)
+    }
+}
+
 /** A message above the ring: something is wrong but the tunnel is still there. */
 @Composable
 fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier, action: Pair<String, () -> Unit>? = null) {
@@ -109,7 +127,7 @@ fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier, 
         contentColor = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
         Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            SenIconImage(SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
+            LineGlyph(SenIcon.Alert, MaterialTheme.typography.bodySmall)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(text, style = MaterialTheme.typography.bodySmall)
                 if (action != null) SenButton(action.first, action.second, variant = BtnVariant.Tonal)
@@ -129,7 +147,7 @@ fun NoticeCard(notice: AppNotice, onClose: () -> Unit, onAction: ((AppView) -> U
     }
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.small, color = bg, contentColor = fg) {
         Row(Modifier.padding(start = 16.dp, top = 12.dp, bottom = 12.dp, end = if (notice.dismissible) 4.dp else 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            SenIconImage(if (notice.tone == Tone.SUCCESS) SenIcon.Check else if (notice.tone == Tone.INFO) SenIcon.Info else SenIcon.Alert, Modifier.padding(top = 1.dp), size = 20.dp)
+            LineGlyph(if (notice.tone == Tone.SUCCESS) SenIcon.Check else if (notice.tone == Tone.INFO) SenIcon.Info else SenIcon.Alert, MaterialTheme.typography.labelLarge)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(notice.title, style = MaterialTheme.typography.labelLarge)
                 if (!notice.text.isNullOrEmpty()) Text(notice.text, style = MaterialTheme.typography.bodySmall)
