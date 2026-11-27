@@ -33,6 +33,12 @@ class RoutingConfigState {
 
     var form by mutableStateOf<SetFormState?>(null)
 
+    /** «Создать» or «Импортировать»: the choice a new set begins with, open over the list of sets. */
+    var newSetQuestion by mutableStateOf(false)
+
+    /** Why the file picked for a new set was refused: said on «Простой», where the pick was made. */
+    var fileProblem by mutableStateOf<String?>(null)
+
     /** A confirmation over everything: «Удалить набор?» names the set, «Отбросить изменения?» holds what to do next. */
     var deleteQuestion by mutableStateOf<String?>(null)
     var discardQuestion by mutableStateOf<(() -> Unit)?>(null)

@@ -34,6 +34,7 @@ import org.maeneko.senawg.core.routing.parseIpOrCidr
 import org.maeneko.senawg.core.routing.parseRoutingLine
 import org.maeneko.senawg.core.routing.routingChip
 import org.maeneko.senawg.core.routing.sanitizeRouting
+import org.maeneko.senawg.data.MAX_PROFILE_NAME
 import org.maeneko.senawg.data.RoutingProfile
 import org.maeneko.senawg.data.RoutingProfilesStore
 import org.maeneko.senawg.data.SettingsStore
@@ -146,6 +147,47 @@ fun profileNameProblem(name: String, editing: String?, names: List<String>): Str
     val self = editing?.trim()?.lowercase(Locale.ROOT)
     if (names.any { it.trim().lowercase(Locale.ROOT) == key } && key != self) return "Набор с таким именем уже есть"
     return null
+}
+
+// ---------------------------------------------------------------- a new set
+
+/** The start of the name the export suggests: `senawg-routing-2026-11-27.json` says nothing about the rules. */
+private const val IMPORT_NAME_PREFIX = "senawg-routing-"
+
+/** The day the export puts in its name, taken out before what a person wrote beside it can be read. */
+private val IMPORT_DATE = Regex("\\d{4}-\\d{2}-\\d{2}")
+
+/** What the strip leaves behind as seams: `senawg-routing-2026-11-27-дом.json` reads «дом», not «-дом». */
+private const val IMPORT_SEAMS = " -_."
+
+/** The name an imported file leaves in the field when nothing of its own is worth keeping. */
+const val IMPORT_NAME = "Импорт"
+
+/**
+ * The name an imported file suggests for its set. The export writes `senawg-routing-2026-11-27.json`, so its prefix, the
+ * day and the extension come off, the seams they leave are trimmed away, and what a person wrote beside them — «дом»,
+ * «работа» — stays as the name. A plain export leaves nothing and reads as [IMPORT_NAME]. A name past the store's limit
+ * is cut to it, so the import is never refused on save for a file name that was too long.
+ */
+fun importedSetName(fileName: String?): String {
+    var name = fileName?.trim().orEmpty()
+    if (name.endsWith(".json", ignoreCase = true)) name = name.dropLast(".json".length)
+    if (name.startsWith(IMPORT_NAME_PREFIX, ignoreCase = true)) name = name.drop(IMPORT_NAME_PREFIX.length)
+    name = name.replace(IMPORT_DATE, "").trim { it in IMPORT_SEAMS }
+    return name.take(MAX_PROFILE_NAME).ifEmpty { IMPORT_NAME }
+}
+
+/**
+ * The form an imported file opens: its rules laid out into the lists, the name the file suggests already in the field,
+ * and nothing kept until «Сохранить». The set is new — there is nothing of it to replace — so a name another set holds
+ * is refused by the form's own check instead of quietly overwriting it. The base is the imported routing itself: its
+ * `final` and, for a set that lives by its ordered rules, its rules are what was imported and must be what is saved.
+ *
+ * The keyboard stays down: the name is given, and the lists are what the form was opened to look at.
+ */
+fun importedSetForm(routing: RoutingSettings, name: String): SetFormState {
+    val lists = listsOf(routing)
+    return SetFormState(null, name, lists.through, lists.bypass, lists.block, routing).apply { focusedOnce = true }
 }
 
 /** The three lists a form shows, whatever mode the set was saved in. */

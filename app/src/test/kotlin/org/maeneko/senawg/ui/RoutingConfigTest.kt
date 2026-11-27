@@ -111,6 +111,59 @@ class RoutingConfigTest {
         assertEquals("Набор с таким именем уже есть", profileNameProblem("Работа", "Дом", listOf("Дом", "Работа")))
     }
 
+    // ------------------------------------------------------------ a new set
+
+    @Test fun anImportedFileSuggestsItsName() {
+        // The export's own name carries nothing about the rules: the prefix, the day and the extension leave no name.
+        assertEquals("Импорт", importedSetName("senawg-routing-2026-11-27.json"))
+        assertEquals("Импорт", importedSetName("senawg-routing-2026-11-27"))
+        assertEquals("Импорт", importedSetName(null))
+        assertEquals("Импорт", importedSetName("   "))
+        assertEquals("Импорт", importedSetName("  .json"))
+        // What a person wrote beside the day is the name, trimmed; case is the person's own.
+        assertEquals("дом", importedSetName("senawg-routing-2026-11-27-дом.json"))
+        assertEquals("home", importedSetName("  home.json  "))
+        assertEquals("HOME", importedSetName("HOME.JSON"))
+        assertEquals("работа 2", importedSetName("senawg-routing-2026-11-27-работа 2.json"))
+        // A file name past the store's limit is cut, so the import is never refused on save for it.
+        assertEquals(40, importedSetName("x".repeat(60) + ".json").length)
+    }
+
+    @Test fun anImportedNameTakenByAnotherSetIsRefusedLikeAnyOther() {
+        assertEquals(
+            "Набор с таким именем уже есть",
+            profileNameProblem(importedSetName("senawg-routing-2026-11-27-дом.json"), null, listOf("Дом")),
+        )
+        assertNull(profileNameProblem(importedSetName("senawg-routing-2026-11-27-работа.json"), null, listOf("Дом")))
+    }
+
+    @Test fun anImportedSetOpensAsAFormOfTheFilesRules() {
+        val form = importedSetForm(lists, "дом")
+        assertEquals("дом", form.name)
+        // A new set: there is nothing of it to replace, and nothing typed yet.
+        assertNull(form.original)
+        assertFalse(form.dirty)
+        // The keyboard stays down: the name is given and the lists are what the form was opened to look at.
+        assertTrue(form.focusedOnce)
+        assertEquals(lists.through, form.through)
+        assertEquals(lists.bypass, form.bypass)
+        assertEquals(lists.block.sites, form.block)
+        // «Сохранить» keeps the file's rules whole, `final` included.
+        assertEquals(lists, form.routing(form.name))
+    }
+
+    @Test fun anImportedOrderedSetKeepsItsRules() {
+        val ordered = lists.copy(
+            mode = RoutingMode.RULES,
+            through = RoutingList(), bypass = RoutingList(), block = BlockRouting(),
+            rules = listOf(org.maeneko.senawg.core.routing.AdvancedRule("Мои", RouteAction.PROXY, listOf("suffix:example.com"))),
+        )
+        val form = importedSetForm(ordered, "дом")
+        assertTrue(form.listsEmpty)
+        assertTrue(form.rulesMode)
+        assertEquals(ordered, form.routing(form.name))
+    }
+
     // ------------------------------------------------------------ an entry
 
     @Test fun aSiteIsNormalizedAndANoteIsKeptAsItIs() {
