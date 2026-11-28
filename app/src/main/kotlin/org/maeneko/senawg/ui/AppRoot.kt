@@ -550,9 +550,11 @@ private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> 
             transitionSpec = {
                 // The two lines turn like a drum: the old one goes up out of its line as the new one comes up into it, and
                 // the box clips them, so they never lie over each other. No fade — the names are short, and a cross-fade
-                // of two words reads as a smear instead of a turn.
+                // of two words reads as a smear instead of a turn. The leaving line also thins out as it goes: the one
+                // coming up is already there at full weight, and two equally solid words in a 35 dp box look crowded.
                 (androidx.compose.animation.slideInVertically(animationSpec = tween(TITLE_ROLL_MS, easing = TitleRoll)) { h -> h } togetherWith
-                    androidx.compose.animation.slideOutVertically(animationSpec = tween(TITLE_ROLL_MS, easing = TitleRoll)) { h -> -h }) using
+                    (androidx.compose.animation.slideOutVertically(animationSpec = tween(TITLE_ROLL_MS, easing = TitleRoll)) { h -> -h } +
+                        androidx.compose.animation.fadeOut(animationSpec = tween(TITLE_ROLL_MS, easing = TitleRoll)))) using
                     SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
             },
             contentAlignment = Alignment.CenterStart,
