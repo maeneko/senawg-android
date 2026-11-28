@@ -186,6 +186,9 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
     val short = p != null && p.monthly > p.balance && p.status != ProfileStatus.PROCESSING && !unpaid
     // More devices only on a paid, running period: they are paid for the days left of it.
     val canAdd = p?.status == ProfileStatus.ACTIVE && !keyless
+    // Fewer costs nothing and returns nothing — the places stay paid until the end date — so it is offered while the period
+    // runs and while it is overdue too: an account that cannot pay right now still has to be able to cut the bill.
+    val canFewer = (p?.status == ProfileStatus.ACTIVE || p?.status == ProfileStatus.OVERDUE) && !keyless
 
     Surface(Modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.sen.surfaceBright, border = BorderStroke(1.dp, MaterialTheme.sen.outlineVariant)) {
         // An answer that came in (or changed) grows the card smoothly instead of pushing everything under it in one frame.
@@ -218,7 +221,7 @@ private fun ProfileSection(login: String, keyless: Boolean, api: ProfileApi, now
                 FactRow("К оплате", "${formatRubles(p.monthly)} в месяц")
                 FactRow("Устройств") {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (canAdd) SenIconButton(SenIcon.Minus, "Меньше устройств", { dlg = Dlg.Fewer }, enabled = token && p.keys > 1, tint = MaterialTheme.colorScheme.primary)
+                        if (canFewer) SenIconButton(SenIcon.Minus, "Меньше устройств", { dlg = Dlg.Fewer }, enabled = token && p.keys > 1, tint = MaterialTheme.colorScheme.primary)
                         Text(p.keys.toString(), style = MaterialTheme.typography.bodyMedium)
                         if (canAdd) SenIconButton(SenIcon.Plus, "Больше устройств", { dlg = Dlg.More }, enabled = token, tint = MaterialTheme.colorScheme.primary)
                     }
