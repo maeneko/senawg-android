@@ -143,7 +143,18 @@ fun Notice(
             if (!inline) LineGlyph(SenIcon.Alert, MaterialTheme.typography.bodySmall)
             if (inline) {
                 Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
-                SenIconButton(actionIcon!!, action.first, action.second)
+                // The button keeps the desktop's own square: the secondary container on the tertiary one, so it reads
+                // as a button on the plate and not as one more glyph of the text.
+                Surface(
+                    shape = MaterialTheme.shapes.small,
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    SenIconButton(
+                        actionIcon!!, action.first, action.second,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    )
+                }
             } else {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(text, style = MaterialTheme.typography.bodySmall)
