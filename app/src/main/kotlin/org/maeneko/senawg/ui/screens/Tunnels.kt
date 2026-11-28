@@ -171,7 +171,11 @@ fun TunnelsScreen(
                         app.degraded?.let { Notice(it) }
                         if (routingStale && on) {
                             val stale = staleRoutingNotice(routingAuto)
-                            Notice(stale.text, action = stale.actionLabel?.let { it to onReconnect })
+                            Notice(
+                                stale.text,
+                                action = stale.actionLabel?.let { it to onReconnect },
+                                actionIcon = if (stale.actionLabel != null) SenIcon.Refresh else null,
+                            )
                         }
                         Box(Modifier.fillMaxWidth().heightIn(min = if (app.degraded == null && notices.isEmpty() && !(routingStale && on)) room else 320.dp).padding(bottom = 8.dp), contentAlignment = Alignment.Center) {
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {

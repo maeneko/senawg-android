@@ -119,18 +119,36 @@ private fun LineGlyph(icon: SenIcon, style: TextStyle, tint: Color = LocalConten
 
 /** A message above the ring: something is wrong but the tunnel is still there. */
 @Composable
-fun Notice(text: String, error: Boolean = false, modifier: Modifier = Modifier, action: Pair<String, () -> Unit>? = null) {
+fun Notice(
+    text: String,
+    error: Boolean = false,
+    modifier: Modifier = Modifier,
+    action: Pair<String, () -> Unit>? = null,
+    actionIcon: SenIcon? = null,
+) {
+    // A plate that acts is one line, as the desktop draws it: the words take the width and the square button sits on the
+    // right edge, level with them. A plate with a long button under the text would double its height on the main screen.
+    val inline = action != null && actionIcon != null
     Surface(
         modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.small,
         color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.tertiaryContainer,
         contentColor = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onTertiaryContainer,
     ) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
-            LineGlyph(SenIcon.Alert, MaterialTheme.typography.bodySmall)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(text, style = MaterialTheme.typography.bodySmall)
-                if (action != null) SenButton(action.first, action.second, variant = BtnVariant.Tonal)
+        Row(
+            Modifier.padding(start = 16.dp, end = if (inline) 8.dp else 16.dp, top = 12.dp, bottom = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = if (inline) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            if (!inline) LineGlyph(SenIcon.Alert, MaterialTheme.typography.bodySmall)
+            if (inline) {
+                Text(text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                SenIconButton(actionIcon!!, action.first, action.second)
+            } else {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(text, style = MaterialTheme.typography.bodySmall)
+                    if (action != null) SenButton(action.first, action.second, variant = BtnVariant.Tonal)
+                }
             }
         }
     }
