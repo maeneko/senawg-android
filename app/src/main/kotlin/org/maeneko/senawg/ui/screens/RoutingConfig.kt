@@ -11,8 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,17 +27,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,11 +42,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -81,7 +72,6 @@ import org.maeneko.senawg.ui.components.SenButton
 import org.maeneko.senawg.ui.components.SenDialog
 import org.maeneko.senawg.ui.components.SenIcon
 import org.maeneko.senawg.ui.components.SenIconButton
-import org.maeneko.senawg.ui.components.SenIconImage
 import org.maeneko.senawg.ui.components.SetEditorScreen
 import org.maeneko.senawg.ui.components.SetRow
 import org.maeneko.senawg.ui.components.SetsEmpty
@@ -281,10 +271,16 @@ fun RoutingConfigScreen(
                                 locked = locked,
                                 note = state.note,
                                 problem = state.fileProblem,
-                                onNewSet = {
+                                onCreate = {
                                     if (!locked) state.ifJsonClean {
                                         state.fileProblem = null
-                                        state.newSetQuestion = true
+                                        state.form = newSetForm(settings.routing)
+                                    }
+                                },
+                                onImport = {
+                                    if (!locked) {
+                                        state.fileProblem = null
+                                        openPicker { setImporter.launch(ROUTING_FILE_MIMES) }
                                     }
                                 },
                                 onApply = { profile ->
@@ -417,27 +413,6 @@ fun RoutingConfigScreen(
             }
         }
     }
-
-    // «Создать» or «Импортировать»: the two ways a set begins, over the list the button stands on. It is a window of its
-    // own beside the route's, not inside it: a sheet nested in this dialog lays its content out where the route's own
-    // insets put it and takes taps in the wrong place. It closes by itself when the VPN comes up — the rules are frozen,
-    // so there is nothing to begin.
-    if (state.newSetQuestion) {
-        LaunchedEffect(locked) { if (locked) state.newSetQuestion = false }
-        NewSetSheet(
-            onCreate = {
-                state.newSetQuestion = false
-                state.fileProblem = null
-                state.ifJsonClean { state.form = newSetForm(settings.routing) }
-            },
-            onImport = {
-                state.newSetQuestion = false
-                state.fileProblem = null
-                openPicker { setImporter.launch(ROUTING_FILE_MIMES) }
-            },
-            onDismiss = { state.newSetQuestion = false },
-        )
-    }
 }
 
 /** A 56 dp line under the status bar, for the route's own title. */
@@ -459,7 +434,8 @@ private fun SimpleTab(
     locked: Boolean,
     note: String?,
     problem: String?,
-    onNewSet: () -> Unit,
+    onCreate: () -> Unit,
+    onImport: () -> Unit,
     onApply: (RoutingProfile) -> Unit,
     onApplyDefault: () -> Unit,
     onEdit: (RoutingProfile) -> Unit,
@@ -520,95 +496,22 @@ private fun SimpleTab(
                         Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp),
                     )
                 }
-                Box(Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp)) {
+                Column(
+                    Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
                     SenButton(
-                        "Создать набор", onNewSet, Modifier.heightIn(min = 48.dp),
+                        "Создать набор", onCreate, Modifier.heightIn(min = 48.dp),
                         icon = SenIcon.Plus, enabled = !locked, block = true,
+                    )
+                    // «Импортировать» sits under it without a fill: two ways to the same form, one of them the way of a
+                    // file, and neither hides behind a question.
+                    SenButton(
+                        "Импортировать…", onImport, variant = BtnVariant.Text, enabled = !locked,
                     )
                 }
                 Spacer(Modifier.height(12.dp))
             }
-        }
-    }
-}
-
-/**
- * «Новый набор»: the two ways a set begins — from the rules in force, or from a file — as a short bottom sheet, the way
- * the servers are picked. The list of sets stays behind the scrim, so the choice reads as a step of it, not a new route.
- */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun NewSetSheet(
-    onCreate: () -> Unit,
-    onImport: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surfaceContainer,
-        scrimColor = MaterialTheme.sen.scrim,
-    ) {
-        Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
-            Text("Новый набор", Modifier.padding(start = 24.dp, end = 24.dp), style = MaterialTheme.typography.titleLarge)
-            Column(
-                Modifier.padding(start = 12.dp, end = 12.dp, top = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(SenDimens.seam),
-            ) {
-                NewSetChoice(
-                    index = 0, count = 2, icon = SenIcon.Plus,
-                    title = "Создать", subtitle = "С нуля, из текущих правил",
-                    onClick = onCreate,
-                )
-                NewSetChoice(
-                    index = 1, count = 2, icon = SenIcon.Import,
-                    title = "Импортировать", subtitle = "Из файла .json",
-                    onClick = onImport,
-                )
-            }
-            Spacer(Modifier.height(16.dp))
-        }
-    }
-}
-
-/** One way into a new set: the rounded mark, the name and its line, in the same dress as a row of «Наборы». */
-@Composable
-private fun NewSetChoice(
-    index: Int,
-    count: Int,
-    icon: SenIcon,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-) {
-    val scheme = MaterialTheme.colorScheme
-    Surface(
-        shape = setSegmentShape(index, count),
-        color = scheme.surfaceContainerHigh,
-        contentColor = scheme.onSurface,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp)
-                .clickable(role = Role.Button, onClick = onClick)
-                .padding(start = 10.dp, end = 16.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Box(
-                Modifier.size(40.dp).clip(CircleShape).background(scheme.surfaceContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                SenIconImage(icon, size = 22.dp, tint = MaterialTheme.sen.onSurfaceMuted)
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    subtitle, style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.sen.onSurfaceMuted, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                )
-            }
-            SenIconImage(SenIcon.Forward, size = 18.dp, tint = MaterialTheme.sen.onSurfaceMuted)
         }
     }
 }
