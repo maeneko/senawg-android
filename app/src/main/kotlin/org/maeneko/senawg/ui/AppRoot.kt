@@ -548,9 +548,11 @@ private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> 
         androidx.compose.animation.AnimatedContent(
             view, Modifier.weight(1f).height(35.dp).clipToBounds(),
             transitionSpec = {
-                // The title cuts with the page it names: one frame, one section — no roll left running over a landed page.
-                androidx.compose.animation.EnterTransition.None togetherWith
-                    androidx.compose.animation.ExitTransition.None using
+                // The two lines turn like a drum: the old one goes up out of its line as the new one comes up into it, and
+                // the box clips them, so they never lie over each other. No fade — the names are short, and a cross-fade
+                // of two words reads as a smear instead of a turn.
+                (androidx.compose.animation.slideInVertically(animationSpec = tween(TITLE_ROLL_MS, easing = TitleRoll)) { h -> h } togetherWith
+                    androidx.compose.animation.slideOutVertically(animationSpec = tween(TITLE_ROLL_MS, easing = TitleRoll)) { h -> -h }) using
                     SizeTransform(clip = false) { _, _ -> androidx.compose.animation.core.snap() }
             },
             contentAlignment = Alignment.CenterStart,
