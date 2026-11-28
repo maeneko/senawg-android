@@ -243,7 +243,7 @@ fun RoutingConfigScreen(
                     Segmented(
                         listOf("Простой", "Продвинутый"), state.tab.ordinal,
                         onSelect = { index -> state.tab = if (index == 0) ConfigTab.Simple else ConfigTab.Advanced },
-                        modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), top = 4.dp, bottom = 8.dp),
+                        modifier = Modifier.padding(start = screenMargin(), end = screenMargin(), top = 12.dp, bottom = 16.dp),
                     )
                     if (locked) Notice(
                         "Чтобы изменить маршрутизацию, отключите VPN",
@@ -446,7 +446,7 @@ private fun SimpleTab(
     Column(Modifier.fillMaxSize()) {
         Text(
             if (profiles.size > 12) "Наборы · ${profiles.size}" else "Наборы",
-            Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp, bottom = 4.dp),
+            Modifier.padding(start = screenMargin(), end = screenMargin(), bottom = 10.dp),
             style = MaterialTheme.typography.titleLarge,
         )
         Column(
@@ -478,7 +478,7 @@ private fun SimpleTab(
             if (profiles.isEmpty()) SetsEmpty()
             Text(
                 "«По умолчанию» — правила без набора. Нажмите на набор, чтобы применить его.",
-                Modifier.padding(horizontal = 4.dp, vertical = 8.dp),
+                Modifier.padding(horizontal = 4.dp, vertical = 14.dp),
                 style = MaterialTheme.typography.bodySmall.copy(lineHeight = androidx.compose.ui.unit.TextUnit(18f, androidx.compose.ui.unit.TextUnitType.Sp)),
                 color = MaterialTheme.sen.onSurfaceMuted,
             )

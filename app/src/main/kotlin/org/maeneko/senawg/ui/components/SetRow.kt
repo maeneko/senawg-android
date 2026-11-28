@@ -66,7 +66,7 @@ fun setSegmentShape(index: Int, count: Int): Shape = when {
 @Composable
 fun SetsGroupHead(modifier: Modifier = Modifier) {
     Row(
-        modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 2.dp),
+        modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text("правила", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
