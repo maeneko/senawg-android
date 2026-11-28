@@ -39,6 +39,7 @@ import org.maeneko.senawg.core.config.splitEndpoint
 import org.maeneko.senawg.core.errors.AppError
 import org.maeneko.senawg.core.errors.ErrorCode
 import org.maeneko.senawg.core.errors.logMessage
+import org.maeneko.senawg.core.format.plural
 import org.maeneko.senawg.core.routing.AppRouting
 import org.maeneko.senawg.core.routing.BuilderRoutes
 import org.maeneko.senawg.core.routing.RoutingPlan
@@ -67,6 +68,9 @@ class AwgVpnService : VpnService() {
         const val ACTION_DISCONNECT = "org.maeneko.senawg.DISCONNECT"
         private const val CHANNEL = "vpn"
         private const val NOTIFICATION_ID = 1
+
+        /** How many missing package names one journal line carries: a long set stays readable, the count tells the rest. */
+        private const val MISSING_SHOWN = 6
 
         /** Debug builds can pretend to be older than Android 13, to try the way routes are computed there. */
         @Volatile var forceLegacyRoutes = false
@@ -99,6 +103,12 @@ class AwgVpnService : VpnService() {
 
     /** Set once the service is shutting down: a late state update must not post its notification again. */
     @Volatile private var stopped = false
+
+    /**
+     * The rule packages this phone did not have when the interface was last built, as they went to the journal. A set
+     * travels between phones, and a name that never matches is worth knowing about; but a reconnect on the same rules is
+     * not news, so only a change of this list is written. The list is a fact about the rules, not about the connection.
+     */
 
     override fun onCreate() {
         super.onCreate()
@@ -282,16 +292,41 @@ class AwgVpnService : VpnService() {
             if (v4Default && !v6Default) b.addRoute("::", 0)
             if (v6Default && !v4Default) b.addRoute("0.0.0.0", 0)
         }
+        // The builder takes a package it cannot resolve without a word, so the install check is ours: the name of a set
+        // travels between phones, and one that never matches here is worth a line in the journal.
+        val declared = when (apps) {
+            AppRouting.None -> emptySet()
+            is AppRouting.Disallow -> apps.packages
+            is AppRouting.Allow -> apps.packages
+        }
+        val known = declared.filter { runCatching { packageManager.getApplicationInfo(it, 0) }.isSuccess }.toSet()
+        val missing = declared - known
         when (apps) {
             AppRouting.None -> {}
-            is AppRouting.Disallow -> for (pkg in apps.packages) runCatching { b.addDisallowedApplication(pkg) }
+            is AppRouting.Disallow -> for (pkg in known) runCatching { b.addDisallowedApplication(pkg) }
             is AppRouting.Allow -> {
-                val added = apps.packages.count { pkg -> runCatching { b.addAllowedApplication(pkg) }.isSuccess }
                 // An empty list would let every application in: with none of the chosen ones installed, none goes through.
-                if (added == 0) b.addAllowedApplication(packageName)
+                if (known.isEmpty()) b.addAllowedApplication(packageName) else for (pkg in known) runCatching { b.addAllowedApplication(pkg) }
             }
         }
+        noteMissingPackages(missing.sorted())
         return b
+    }
+
+    /**
+     * One line about the packages the rules name but this phone does not have. Written only when the list changed since
+     * the last build of the interface: a reconnect, a network change or a route rebuild on the same rules stay silent.
+     */
+    private fun noteMissingPackages(missing: List<String>) {
+        if (missing == graph.missingPackages) return
+        graph.missingPackages = missing
+        if (missing.isEmpty()) return
+        val shown = missing.take(MISSING_SHOWN)
+        val rest = if (missing.size > shown.size) " и ещё ${missing.size - shown.size}" else ""
+        graph.log.info(
+            "В наборе ${plural(missing.size, "приложение", "приложения", "приложений")} не установлено: " +
+                "${shown.joinToString(", ")}$rest",
+        )
     }
 
     private fun cidr(text: String): Pair<String, Int> {

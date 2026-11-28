@@ -103,6 +103,12 @@ class Graph(val app: Application) {
     val appliedRouting = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
 
     /**
+     * The packages a routing set names that are not installed, as last written to the journal. A set travels between
+     * phones, so a name that never matches here is worth one line — and a reconnect on the same rules is not news.
+     */
+    @Volatile var missingPackages: List<String> = emptyList()
+
+    /**
      * The VPN service while it is up. The manager's `activeId` names the tunnel a moment later, so the routing screen
      * asks this as well: the rules must not be edited in that moment.
      */
