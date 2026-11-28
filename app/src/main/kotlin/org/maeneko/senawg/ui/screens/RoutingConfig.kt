@@ -499,6 +499,7 @@ private fun SimpleTab(
                 Column(
                     Modifier.padding(start = screenMargin(), end = screenMargin(), top = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     SenButton(
                         "Создать набор", onCreate, Modifier.heightIn(min = 48.dp),
@@ -507,10 +508,11 @@ private fun SimpleTab(
                     // «Импортировать» sits under it without a fill: two ways to the same form, one of them the way of a
                     // file, and neither hides behind a question.
                     SenButton(
-                        "Импортировать…", onImport, variant = BtnVariant.Text, enabled = !locked,
+                        "Импортировать…", onImport, Modifier.heightIn(min = 48.dp),
+                        variant = BtnVariant.Text, enabled = !locked,
                     )
                 }
-                Spacer(Modifier.height(12.dp))
+                Spacer(Modifier.height(16.dp))
             }
         }
     }
