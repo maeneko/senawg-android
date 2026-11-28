@@ -66,6 +66,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -246,6 +253,23 @@ fun AppRoot(vm: AppViewModel) {
     }
 
     val pageScrolled = remember { mutableStateOf(false) }
+    // The header gives its height to the page while the finger goes up, and takes it back while the finger comes down: the
+    // scroll passes through this connection first, so the page itself does not move while the bar slides away — the same
+    // trade a Material collapsing bar makes, one number instead of a behaviour object.
+    val barFull = with(LocalDensity.current) { TopBarBody.toPx() }
+    val barVisible = remember { mutableFloatStateOf(barFull) }
+    val barScroll = remember(barFull) {
+        object : NestedScrollConnection {
+            override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
+                val dy = available.y
+                if (dy == 0f) return Offset.Zero
+                val next = (barVisible.floatValue + dy).coerceIn(0f, barFull)
+                val consumed = next - barVisible.floatValue
+                barVisible.floatValue = next
+                return Offset(0f, consumed)
+            }
+        }
+    }
     val hazeState = remember { HazeState() }
     val scope = rememberCoroutineScope()
     val wallpaperPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -309,11 +333,13 @@ fun AppRoot(vm: AppViewModel) {
                         }
                     },
                 ) { padding ->
+                    // A page always opens with its header in place.
+                    LaunchedEffect(view, tab) { barVisible.floatValue = barFull }
                     androidx.compose.runtime.CompositionLocalProvider(LocalPageScrolled provides pageScrolled) {
-                    Column(Modifier.padding(padding).fillMaxSize()) {
+                    Column(Modifier.padding(padding).fillMaxSize().nestedScroll(barScroll)) {
                         // One header for every section, so its title can roll from one to the next as the desktop's does.
                         // In «Настройки» the hairline goes under the tabs, which are that page's own (so they come and go with it, and no page jumps when they do).
-                        PageTop(line = view != View.Settings) { TopBar(view, appVersion(ctx), logoHere = !welcome, onAdd = { adding = true }) }
+                        PageTop(line = view != View.Settings) { TopBar(view, appVersion(ctx), logoHere = !welcome, bodyHeight = with(LocalDensity.current) { barVisible.floatValue.toDp() }, onAdd = { adding = true }) }
                         // The page changes in the same beat as the title above it (one goes out, the next comes in), so the two never
                         // disagree on screen: a title of one section over the page of another.
                         androidx.compose.animation.AnimatedContent(
@@ -534,13 +560,20 @@ private const val APP_IN_DELAY_MS = SenMotion.Short2
 private const val APP_IN_MS = SenMotion.Long2
 
 /** The title rolls as one strip: the old line and the new one move together, at the same pace. */
+/** The header's own height (56 dp of content and its paddings): what the bar gives back to the page when it goes away. */
+private val TopBarBody = 66.dp
+
 private const val TITLE_ROLL_MS = SenMotion.Medium2
 private val TitleRoll = SenMotion.Emphasized
 
 /** Logo, the title (the app and its version on «Туннели», the section's name elsewhere) and, there, a plain «+». */
 @Composable
-private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> Unit) {
-    Row(Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp).padding(start = screenMargin(), end = screenMargin(), top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun TopBar(view: View, version: String, logoHere: Boolean, bodyHeight: Dp, onAdd: () -> Unit) {
+    Column(Modifier.fillMaxWidth().statusBarsPadding()) {
+    // The body keeps its full height and is anchored to the bottom of a box that shrinks: the title travels up and is cut
+    // by the top edge, so it looks like the bar itself going away, not like its insides being squeezed.
+    Box(Modifier.fillMaxWidth().height(bodyHeight).clipToBounds()) {
+    Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(TopBarBody).padding(start = screenMargin(), end = screenMargin(), top = 2.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.logo), null, Modifier.sharedLogo(logoHere).size(32.dp).hopsOnTaps().clip(RoundedCornerShape(9.dp)))
         Spacer(Modifier.width(12.dp))
         // On a change of section the title rolls: the old one goes up out of its line as the new one comes up into it, like a drum turning,
@@ -576,6 +609,8 @@ private fun TopBar(view: View, version: String, logoHere: Boolean, onAdd: () -> 
                 SenIconButton(SenIcon.Plus, "Добавить сервер", onAdd, tint = MaterialTheme.colorScheme.primary)
             }
         }
+    }
+    }
     }
 }
 
