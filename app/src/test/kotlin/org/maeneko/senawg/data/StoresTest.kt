@@ -14,6 +14,7 @@ import org.maeneko.senawg.core.routing.SimpleRouting
 import org.maeneko.senawg.core.settings.ThemeMode
 import org.maeneko.senawg.core.settings.UiSettings
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -90,6 +91,34 @@ class StoresTest {
     fun corruptFilesReadAsEmpty() {
         File(dir, "tunnels.json").writeText("{not json")
         assertTrue(TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher())).tunnels().isEmpty())
+    }
+
+    @Test
+    fun aZeroedFileIsKeptBesideTheDefault() {
+        // The shape an unsynced rename leaves after an unclean shutdown: the right size, NUL instead of JSON.
+        val zeroed = ByteArray(944)
+        File(dir, "tunnels.json").writeBytes(zeroed)
+        assertTrue(TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher())).tunnels().isEmpty())
+        val kept = File(dir, "tunnels.json.bad")
+        assertTrue(kept.exists())
+        assertArrayEquals(zeroed, kept.readBytes())
+    }
+
+    @Test
+    fun theKeptBrokenCopyIsTheFirstOne() {
+        File(dir, "tunnels.json").writeText("{not json")
+        TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher())).tunnels()
+        File(dir, "tunnels.json").writeText("{still not json")
+        TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher())).tunnels()
+        assertEquals("{not json", File(dir, "tunnels.json.bad").readText())
+    }
+
+    @Test
+    fun aReadableFileIsNotKeptAsBroken() {
+        val store = TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher()))
+        store.add(parseWgConfig(CONF, "Test"))
+        TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher())).tunnels()
+        assertFalse(File(dir, "tunnels.json.bad").exists())
     }
 
     @Test
