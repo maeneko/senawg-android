@@ -38,6 +38,7 @@ import org.maeneko.senawg.core.settings.MAX_DISMISSED
 import kotlinx.coroutines.flow.map
 import org.maeneko.senawg.core.routing.RoutingSettings
 import org.maeneko.senawg.core.routing.androidRoutingKey
+import org.maeneko.senawg.data.StoreHealth
 import org.maeneko.senawg.data.ProfileResult
 import org.maeneko.senawg.data.RoutingProfile
 import org.maeneko.senawg.core.sen.KeyBindings
@@ -83,6 +84,9 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
 
     /** The master keys (sen://): their state for the «Ключ» screen and the groups of the server list. */
     val keys: StateFlow<SenState> = graph.sen.state
+
+    /** Files that did not read: the key, above all — the tab is hidden without it, and silence looks like a loss. */
+    val storeProblems = StoreHealth.problems
 
     /** What the main screen shows: the keys the server revoked and what MA7 says to each account, minus what was closed; the subscription first. */
     val notices: StateFlow<List<AppNotice>> = combine(graph.sen.state, graph.ma7Notices.notices, graph.settings.flow) { sen, ma7, s ->

@@ -6,8 +6,11 @@ import kotlinx.serialization.builtins.serializer
 import org.maeneko.senawg.core.sen.Subscription
 import org.maeneko.senawg.core.sen.SubscriptionStore
 
-class FileSubscriptionStore(dir: File) : SubscriptionStore {
-    private val subs = JsonFile(File(dir, "subscriptions.json"), ListSerializer(Subscription.serializer())) { emptyList() }
+class FileSubscriptionStore(dir: File, log: ((String) -> Unit)? = null) : SubscriptionStore {
+    private val subs = JsonFile(
+        File(dir, "subscriptions.json"), ListSerializer(Subscription.serializer()),
+        what = "ключи", log = log,
+    ) { emptyList() }
     private val accounts = JsonFile(File(dir, "accounts.json"), ListSerializer(String.serializer())) { emptyList() }
 
     @Synchronized

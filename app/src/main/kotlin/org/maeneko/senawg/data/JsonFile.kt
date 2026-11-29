@@ -21,8 +21,18 @@ val appJson = Json {
  * One JSON document in a file, written to a temp file, flushed to the disk and moved over the old one, so a crash
  * never leaves half of it — and never leaves a whole file of zeros either, which is what an unsynced rename leaves
  * behind when the phone dies in between: the size is right, the bytes are NUL, and the document is gone.
+ *
+ * A document that does not read is not simply dropped: the unfinished `.tmp` is tried first (it is what a crash in
+ * the middle of a write leaves), then the file is kept aside as `.bad` and both the screen and the journal hear of it.
  */
-class JsonFile<T>(private val file: File, private val serializer: KSerializer<T>, private val default: () -> T) {
+class JsonFile<T>(
+    private val file: File,
+    private val serializer: KSerializer<T>,
+    /** What the file holds, for the person: «ключи», «серверы». Null for a file nobody needs to be told about. */
+    private val what: String? = null,
+    private val log: ((String) -> Unit)? = null,
+    private val default: () -> T,
+) {
     @Synchronized
     fun read(): T {
         if (!file.exists()) return default()
@@ -31,12 +41,13 @@ class JsonFile<T>(private val file: File, private val serializer: KSerializer<T>
         } catch (_: Exception) {
             return default()
         }
-        return try {
-            appJson.decodeFromString(serializer, text)
-        } catch (_: Exception) {
-            keepBroken(text)
-            default()
-        }
+        decode(text)?.let { StoreHealth.clear(file.name); return it }
+        // A write that died before its move leaves the whole document in `.tmp`: take it rather than the loss.
+        repairedFromTmp()?.let { return it }
+        keepBroken(text)
+        log?.invoke("Файл «${file.name}» не прочитан — сохранён как «${file.name}.bad»")
+        if (what != null) StoreHealth.note(StoreProblem(what, file.name, file.name + ".bad"))
+        return default()
     }
 
     /** The document as the file has it, or null when there is no file: a reader that must salvage a part needs this. */
@@ -58,11 +69,39 @@ class JsonFile<T>(private val file: File, private val serializer: KSerializer<T>
     /** Writes a document built outside the serializer, atomically, as [write] does. */
     @Synchronized
     fun writeElement(element: JsonElement) {
+        writeText(appJson.encodeToString(JsonElement.serializer(), element))
+    }
+
+    private fun decode(text: String): T? = try {
+        appJson.decodeFromString(serializer, text)
+    } catch (_: Exception) {
+        null
+    }
+
+    /** The last complete document a crash left in `.tmp`, put in place of the unreadable one; null when there is none. */
+    private fun repairedFromTmp(): T? {
+        val tmp = File(file.parentFile, file.name + ".tmp")
+        if (!tmp.exists()) return null
+        val text = try {
+            tmp.readText()
+        } catch (_: Exception) {
+            return null
+        }
+        val value = decode(text) ?: return null
+        return try {
+            writeText(text)
+            log?.invoke("Файл «${file.name}» восстановлен из незавершённой записи")
+            value
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun writeText(text: String) {
         file.parentFile?.mkdirs()
         val tmp = File(file.parentFile, file.name + ".tmp")
-        val bytes = appJson.encodeToString(JsonElement.serializer(), element).toByteArray(Charsets.UTF_8)
         FileOutputStream(tmp).use { out ->
-            out.write(bytes)
+            out.write(text.toByteArray(Charsets.UTF_8))
             out.flush()
             // The move is atomic, but atomic only says the file is either old or new: the data has to reach the disk
             // before the move, or a phone that dies in between comes back with the new size and NUL where the JSON was.
@@ -70,6 +109,7 @@ class JsonFile<T>(private val file: File, private val serializer: KSerializer<T>
         }
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
         syncDirectory()
+        StoreHealth.clear(file.name)
     }
 
     /**

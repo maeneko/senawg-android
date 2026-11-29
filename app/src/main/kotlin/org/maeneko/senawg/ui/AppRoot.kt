@@ -88,7 +88,10 @@ import org.maeneko.senawg.core.routing.routingChip
 import org.maeneko.senawg.ui.RoutingConfigState
 import org.maeneko.senawg.ui.chipSummary
 import org.maeneko.senawg.ui.screens.RoutingConfigScreen
+import org.maeneko.senawg.core.ma7.AppNotice
 import org.maeneko.senawg.core.ma7.AppView
+import org.maeneko.senawg.core.ma7.Priority
+import org.maeneko.senawg.core.ma7.Tone
 import org.maeneko.senawg.core.ma7.REPORT_LOGS_WINDOW_MS
 import org.maeneko.senawg.core.sen.KeyBindings
 import org.maeneko.senawg.core.sen.hasAccessToken
@@ -156,6 +159,19 @@ fun AppRoot(vm: AppViewModel) {
     val logs by vm.logs.collectAsStateWithLifecycle()
     val keys by vm.keys.collectAsStateWithLifecycle()
     val notices by vm.notices.collectAsStateWithLifecycle()
+    // A key file that did not read is news the app itself brings: without the key the tab is hidden, and a hidden tab
+    // explains nothing. The line goes away once the file reads or is written again.
+    val keyProblem by vm.storeProblems.collectAsStateWithLifecycle()
+    val shownNotices = remember(notices, keyProblem) {
+        val lost = keyProblem.firstOrNull { it.what == "ключи" }
+        if (lost == null) notices else notices + AppNotice(
+            id = "store-${lost.name}",
+            tone = Tone.WARN,
+            priority = Priority.HIGH,
+            title = "Ключ не прочитан — добавьте его заново",
+            text = "Файл ${lost.name} не читается; копия сохранена как ${lost.kept ?: lost.name + ".bad"}. Нажмите «+» в шапке.",
+        )
+    }
     val routingStale by vm.routingStale.collectAsStateWithLifecycle()
     val tunnelLocked by vm.tunnelLocked.collectAsStateWithLifecycle()
     val routingAuto by vm.autoReconnecting.collectAsStateWithLifecycle()
@@ -301,7 +317,7 @@ fun AppRoot(vm: AppViewModel) {
                     if (welcomeShown) {
                         WelcomeScreen(
                             intro = !settings.welcomed, here = welcome, version = appVersion(ctx), onWelcomed = { vm.update { it.copy(welcomed = true) } },
-                            onImport = vm::import, onPeek = vm::peek, notices = notices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it },
+                            onImport = vm::import, onPeek = vm::peek, notices = shownNotices, onDismissNotice = vm::dismissNotice, hold = { welcomeHold = it },
                         )
                         return@AnimatedContent
                     }
@@ -359,7 +375,7 @@ fun AppRoot(vm: AppViewModel) {
                                 onPower = { if (app.activeId == current.id) vm.disconnect() else requestConnect(current.id) },
                                 onOpenList = { listOpen = true },
                                 onPing = vm::checkPing,
-                                notices = notices, onDismissNotice = vm::dismissNotice,
+                                notices = shownNotices, onDismissNotice = vm::dismissNotice,
                                 onOpenView = { target ->
                                     when (target) {
                                         AppView.PROFILE -> if (accounts.isNotEmpty()) view = View.Profile

@@ -115,7 +115,7 @@ class Graph(val app: Application) {
     val vpnRunning: StateFlow<Boolean> = AwgVpnService.instance.map { it != null }
         .stateIn(scope, SharingStarted.Eagerly, AwgVpnService.instance.value != null)
     private val backend = ServiceBackend(app, network)
-    private val subscriptions = FileSubscriptionStore(app.filesDir)
+    private val subscriptions = FileSubscriptionStore(app.filesDir) { log.warn(it) }
 
     /** What the manifest says; the update check compares against it. */
     val appVersion: String = runCatching { app.packageManager.getPackageInfo(app.packageName, 0).versionName }.getOrNull() ?: "0"

@@ -2,6 +2,8 @@ package org.maeneko.senawg.data
 
 import java.io.File
 import java.nio.file.Files
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.jsonObject
 import org.maeneko.senawg.core.config.TunnelSecrets
 import org.maeneko.senawg.core.config.parseVpnLink
@@ -102,6 +104,31 @@ class StoresTest {
         val kept = File(dir, "tunnels.json.bad")
         assertTrue(kept.exists())
         assertArrayEquals(zeroed, kept.readBytes())
+    }
+
+    @Test
+    fun anUnfinishedWriteIsRecoveredInsteadOfTheBrokenFile() {
+        val store = TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher()))
+        store.add(parseWgConfig(CONF, "Test"))
+        // What a write killed before its move leaves: the whole document in .tmp, the old file damaged.
+        val whole = File(dir, "tunnels.json").readText()
+        File(dir, "tunnels.json.tmp").writeText(whole)
+        File(dir, "tunnels.json").writeBytes(ByteArray(944))
+        val reread = TunnelStore(dir, SecretStore(File(dir, "secrets.bin"), XorCipher())).tunnels()
+        assertEquals(1, reread.size)
+        // The unfinished copy was whole: nothing is kept aside as broken.
+        assertFalse(File(dir, "tunnels.json.bad").exists())
+        assertFalse(File(dir, "tunnels.json.tmp").exists())
+    }
+
+    @Test
+    fun aKeyFileThatReadsAgainIsNoLongerReported() {
+        val keys = JsonFile(File(dir, "keys.json"), ListSerializer(String.serializer()), what = "ключи") { emptyList() }
+        File(dir, "keys.json").writeBytes(ByteArray(944))
+        assertEquals(emptyList<String>(), keys.read())
+        assertTrue(StoreHealth.problems.value.any { it.name == "keys.json" && it.what == "ключи" })
+        keys.write(listOf("a"))
+        assertFalse(StoreHealth.problems.value.any { it.name == "keys.json" })
     }
 
     @Test
