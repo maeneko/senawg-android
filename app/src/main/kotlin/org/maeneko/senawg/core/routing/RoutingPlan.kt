@@ -50,7 +50,7 @@ fun planRouting(settings: RoutingSettings, self: String): RoutingPlan {
         )
     } else if (proxy.isNotEmpty()) {
         // Only these applications go in; the system cannot also route by site for the others.
-        if (other.isNotEmpty()) warnings += "Правила по сайтам и сетям не действуют вместе с правилами по приложениям при «Всё остальное: Напрямую»: через VPN идут только выбранные приложения"
+        if (other.isNotEmpty()) warnings += "Правила по сайтам и сетям не действуют вместе с правилами по приложениям при выборе «Напрямую»: через VPN идут только выбранные приложения"
         RoutingPlan(AppRouting.Allow(proxy), null, warnings)
     } else {
         // «Everything direct» is also a routing: the interface carries only what the rules name.

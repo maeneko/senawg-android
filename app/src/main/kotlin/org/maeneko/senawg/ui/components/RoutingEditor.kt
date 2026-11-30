@@ -74,8 +74,8 @@ private val ACTION_LABELS = listOf("Через VPN", "Напрямую", "Бло
 private val ACTIONS = listOf(RouteAction.PROXY, RouteAction.DIRECT, RouteAction.BLOCK)
 
 /**
- * The split-tunnelling editor. First two tabs, «Через VPN» and «В обход VPN», each its own list of sites and applications, both in
- * force at once, and «Всё остальное» for the rest; «Продвинутые» at the bottom opens rules in order, put in force by their switch.
+ * The split-tunnelling editor. First the switch for everything the lists do not name, then two tabs, «Через VPN» and «В обход VPN», each its own list of
+ * sites and applications, both in force at once; «Продвинутые» at the bottom opens rules in order, put in force by their switch.
  * What is not in force is shown dimmed and not changed, and switching keeps both. Everything typed is saved as it is typed; a line
  * that does not parse is explained under its field and skipped. [locked]: shown, not changed (the VPN is on). [advancedOpen]: the
  * sheet keeps it, for its title's way back.
@@ -145,7 +145,7 @@ fun RoutingEditor(
 }
 
 /**
- * The two lists, a tab each, and «Всё остальное». These are the «Списки» the desktop has (proxy and direct), so it reads them as they
+ * The switch for what is in neither list, then the two lists, a tab each. These are the «Списки» the desktop has (proxy and direct), so it reads them as they
  * are; the first change turns «Простой» into them. A block list, which only «Продвинутые» start, is shown under them while it has lines.
  */
 @Composable
@@ -156,8 +156,11 @@ private fun ListTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> Rou
     fun edit(change: (RoutingSettings) -> RoutingSettings) = onChange { change(asLists(it)) }
     fun setList(change: (String) -> String) = edit { it.withText(action, change(it.textOf(action))) }
 
+    // The mode the lists work in comes first; its line under it keeps it apart from the tabs below, and the 12dp stops the two pills
+    // reading as one row.
+    FinalChoice(shown.`final`, locked, what = "списки") { f -> edit { it.copy(`final` = f) } }
     // The tabs only show a list: they work while the rest is locked.
-    Segmented(listOf("Через VPN", "В обход VPN"), tab, onSelect = { tab = it })
+    Segmented(listOf("Через VPN", "В обход VPN"), tab, onSelect = { tab = it }, modifier = Modifier.padding(top = 12.dp))
     val (sites, apps) = remember(shown, action) { splitApps(shown.textOf(action)) }
     // key: each tab its own field, so what is typed in one never shows up in the other.
     key(action) {
@@ -191,10 +194,29 @@ private fun ListTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> Rou
         label = "Блокировать", value = shown.textOf(RouteAction.BLOCK), errors = remember(shown.block) { parseRoutingText(shown.textOf(RouteAction.BLOCK), RouteAction.BLOCK).errors }, locked = locked,
         placeholder = "", onValue = { t -> edit { it.withText(RouteAction.BLOCK, t) } },
     )
-    Column {
-        Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
-        Choice(shown.`final` == Final.PROXY, "Через VPN", { edit { it.copy(`final` = Final.PROXY) } }, enabled = !locked)
-        Choice(shown.`final` == Final.DIRECT, "Напрямую", { edit { it.copy(`final` = Final.DIRECT) } }, enabled = !locked)
+}
+
+/**
+ * Where the traffic that is in neither list (or under no rule) goes: one switch, as the desktop's, and a line under it saying so,
+ * changing with the choice. [what] names what it comes after — «списки» or «правила» — so the line is true on both pages.
+ */
+@Composable
+private fun FinalChoice(final: Final, locked: Boolean, what: String, onSelect: (Final) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Segmented(
+            listOf("Через VPN", "Напрямую"),
+            if (final == Final.PROXY) 0 else 1,
+            { i ->
+                val chosen = if (i == 0) Final.PROXY else Final.DIRECT
+                if (chosen != final) onSelect(chosen)
+            },
+            enabled = !locked,
+        )
+        Text(
+            if (final == Final.PROXY) "Всё, что не попало в $what, идёт через VPN." else "Всё, что не попало в $what, идёт напрямую.",
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted,
+            modifier = Modifier.padding(horizontal = 12.dp),
+        )
     }
 }
 
@@ -245,11 +267,7 @@ private fun Rules(
     locked: Boolean,
     pickApps: (List<String>, (List<String>) -> Unit) -> Unit,
 ) {
-    Column {
-        Text("Всё остальное", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(horizontal = 12.dp))
-        Choice(value.`final` == Final.PROXY, "Через VPN", { onChange { it.copy(`final` = Final.PROXY) } }, enabled = !locked)
-        Choice(value.`final` == Final.DIRECT, "Напрямую", { onChange { it.copy(`final` = Final.DIRECT) } }, enabled = !locked)
-    }
+    FinalChoice(value.`final`, locked, what = "правила") { f -> onChange { it.copy(`final` = f) } }
     SenTextField(
         value.name, { t -> onChange { it.copy(name = t.take(MAX_ROUTING_NAME)) } },
         Modifier.fillMaxWidth(), label = "Название набора", readOnly = locked,
@@ -331,7 +349,7 @@ private fun Hint(text: String, warn: Boolean = false) {
 @Composable
 private fun RoutingHints(strictPrivateDns: Boolean, inert: Boolean, warnings: List<String>) {
     if (strictPrivateDns) Hint("Частный DNS телефона включён с именем сервера: система спрашивает адреса сайтов в обход нашего DNS, и правила по сайтам могут не сработать. Выберите «Автоматически» в настройках «Частный DNS».", warn = true)
-    if (inert) Hint("Правила ничего не меняют: все они ведут туда же, куда «Всё остальное».", warn = true)
+    if (inert) Hint("Правила ничего не меняют: все они ведут туда же, куда и весь остальной трафик.", warn = true)
     warnings.forEach { Hint(it, warn = true) }
 }
 
@@ -339,7 +357,7 @@ private fun RoutingHints(strictPrivateDns: Boolean, inert: Boolean, warnings: Li
 private fun RoutingHelp(onClose: () -> Unit) {
     SenDialog(title = "Как писать правила", onClose = onClose, actions = { SenButton("Понятно", onClose) }) {
         val body = MaterialTheme.typography.bodySmall
-        Text("Одно правило в строке. Строки с # — заметки. Первое подходящее правило решает; адреса, которых нет в правилах, идут туда, куда указано в «Всё остальное».", style = body)
+        Text("Одно правило в строке. Строки с # — заметки. Первое подходящее правило решает; адреса, которых нет в правилах, идут туда, куда указывает переключатель «Через VPN» / «Напрямую».", style = body)
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(
                 "example.com" to "сайт и все его поддомены",
@@ -356,6 +374,6 @@ private fun RoutingHelp(onClose: () -> Unit) {
                 }
             }
         }
-        Text("Приложения решает сама система: «Через VPN» при «Всё остальное: Напрямую» пускает в туннель только выбранные приложения, и правила по сайтам рядом с ними не действуют. «Блокировать» для приложений, processPath и наборы geoip/geosite на Android не поддерживаются.", style = body)
+        Text("Приложения решает сама система: если в переключателе выбрано «Напрямую», «Через VPN» пускает в туннель только выбранные приложения, и правила по сайтам рядом с ними не действуют. «Блокировать» для приложений, processPath и наборы geoip/geosite на Android не поддерживаются.", style = body)
     }
 }

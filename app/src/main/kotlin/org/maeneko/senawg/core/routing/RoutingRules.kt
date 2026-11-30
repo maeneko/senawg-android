@@ -472,7 +472,7 @@ fun asLists(settings: RoutingSettings): RoutingSettings =
 
 /**
  * The settings with «Продвинутый» in force: rules in order. Rules already set are kept; with none, the lists become the first three
- * rules, with the same answers, so nothing has to be typed again. The lists are kept; «Всё остальное» is the same for both.
+ * rules, with the same answers, so nothing has to be typed again. The lists are kept; the fallback is the same for both.
  */
 fun asAdvanced(settings: RoutingSettings): RoutingSettings {
     if (settings.mode == RoutingMode.RULES) return settings
@@ -512,7 +512,7 @@ fun resolveRouting(settings: RoutingSettings, caps: RoutingCapabilities = NO_CAP
     return if (usable.isEmpty()) null else RoutingConfig(parsed.`final`, usable)
 }
 
-/** Rules that change nothing: every one sends its traffic where «Всё остальное» sends it anyway. Null when there is nothing to warn about. */
+/** Rules that change nothing: every one sends its traffic where the fallback sends it anyway. Null when there is nothing to warn about. */
 fun inertRouting(config: RoutingConfig?): Final? {
     if (config == null || config.rules.isEmpty()) return null
     val final = if (config.`final` == Final.PROXY) RouteAction.PROXY else RouteAction.DIRECT
