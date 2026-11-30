@@ -74,8 +74,8 @@ private val ACTION_LABELS = listOf("Через VPN", "Напрямую", "Бло
 private val ACTIONS = listOf(RouteAction.PROXY, RouteAction.DIRECT, RouteAction.BLOCK)
 
 /**
- * The split-tunnelling editor. First the switch for everything the lists do not name, then two tabs, «Через VPN» and «В обход VPN», each its own list of
- * sites and applications, both in force at once; «Продвинутые» at the bottom opens rules in order, put in force by their switch.
+ * The split-tunnelling editor. First two tabs, «Через VPN» and «В обход VPN», each its own list of sites and applications, both in
+ * force at once, and a switch for the rest at the bottom of them; «Продвинутые» at the bottom opens rules in order, put in force by their switch.
  * What is not in force is shown dimmed and not changed, and switching keeps both. Everything typed is saved as it is typed; a line
  * that does not parse is explained under its field and skipped. [locked]: shown, not changed (the VPN is on). [advancedOpen]: the
  * sheet keeps it, for its title's way back.
@@ -145,7 +145,7 @@ fun RoutingEditor(
 }
 
 /**
- * The switch for what is in neither list, then the two lists, a tab each. These are the «Списки» the desktop has (proxy and direct), so it reads them as they
+ * The two lists, a tab each, and under them the switch for what is in neither. These are the «Списки» the desktop has (proxy and direct), so it reads them as they
  * are; the first change turns «Простой» into them. A block list, which only «Продвинутые» start, is shown under them while it has lines.
  */
 @Composable
@@ -156,11 +156,8 @@ private fun ListTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> Rou
     fun edit(change: (RoutingSettings) -> RoutingSettings) = onChange { change(asLists(it)) }
     fun setList(change: (String) -> String) = edit { it.withText(action, change(it.textOf(action))) }
 
-    // The mode the lists work in comes first; its line under it keeps it apart from the tabs below, and the 12dp stops the two pills
-    // reading as one row.
-    FinalChoice(shown.`final`, locked, what = "списки") { f -> edit { it.copy(`final` = f) } }
     // The tabs only show a list: they work while the rest is locked.
-    Segmented(listOf("Через VPN", "В обход VPN"), tab, onSelect = { tab = it }, modifier = Modifier.padding(top = 12.dp))
+    Segmented(listOf("Через VPN", "В обход VPN"), tab, onSelect = { tab = it })
     val (sites, apps) = remember(shown, action) { splitApps(shown.textOf(action)) }
     // key: each tab its own field, so what is typed in one never shows up in the other.
     key(action) {
@@ -194,6 +191,8 @@ private fun ListTabs(value: RoutingSettings, onChange: ((RoutingSettings) -> Rou
         label = "Блокировать", value = shown.textOf(RouteAction.BLOCK), errors = remember(shown.block) { parseRoutingText(shown.textOf(RouteAction.BLOCK), RouteAction.BLOCK).errors }, locked = locked,
         placeholder = "", onValue = { t -> edit { it.withText(RouteAction.BLOCK, t) } },
     )
+    // Last: where everything the lists do not name goes.
+    FinalChoice(shown.`final`, locked, what = "списки") { f -> edit { it.copy(`final` = f) } }
 }
 
 /**
