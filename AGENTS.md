@@ -57,6 +57,8 @@ Short form; the full picture is in `docs/agent/data.md`.
   the reader also accepts the old flat shape. `settings.v1.bak` is the copy taken before the first write
   in the new format.
 - `routing-profiles.json` — named routing sets, kept apart from `settings.json`.
+- Ready routing sets ship in `assets/routing/*.json`; `seedRoutingPresets` adds them once (the
+  `routingPresetsSeeded` flag), never activates them, and a deleted preset stays deleted.
 - `subscriptions.json` — public facts about a master key only; the account's secrets live in `secrets.bin`.
 - An unreadable file is never overwritten silently: `<name>.bad` keeps the bytes, the journal gets a line,
   the main screen gets a notice.

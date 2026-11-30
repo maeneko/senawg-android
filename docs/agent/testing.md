@@ -6,7 +6,7 @@
 ./gradlew :app:testDebugUnitTest --rerun-tasks
 ```
 
-Results: `app/build/test-results/testDebugUnitTest/*.xml`. As of 0.9.3 there are 333 tests in 31 suites.
+Results: `app/build/test-results/testDebugUnitTest/*.xml`. As of 0.9.3 there are 339 tests in 32 suites.
 Names are sentences about behaviour (`aHalfTypedLineKeepsTheRulesThatWereThere`), not method names.
 
 Tests mirror the code: `core/…`, `data/…`, `ui/…`. A file with logic gets a test file; `ui/*Logic.kt` and

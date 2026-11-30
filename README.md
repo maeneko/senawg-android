@@ -1,6 +1,7 @@
 # SenAWG for Android
 
 Another AmneziaWG client for Android — master keys, routing sets and a tunnel that keeps itself current.
+Routing sets: «По умолчанию», «Россия» из коробки и свои — с импортом набора из файла.
 
 ## Requirements
 

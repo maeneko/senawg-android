@@ -37,6 +37,7 @@ import org.maeneko.senawg.core.routing.sanitizeRouting
 import org.maeneko.senawg.data.MAX_PROFILE_NAME
 import org.maeneko.senawg.data.RoutingProfile
 import org.maeneko.senawg.data.RoutingProfilesStore
+import org.maeneko.senawg.data.ROUTING_PRESETS
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.appJson
 
@@ -101,21 +102,35 @@ data class RoutingRow(val name: String, val subtitle: String, val active: Boolea
 /**
  * The list «Наборы» as the screen draws it: «По умолчанию» first and always — even with no sets saved — then the saved
  * sets in the store's own order. The default row is never [RoutingRow.profile].
+ *
+ * A set whose name matches one of [presets] is one that came with the application: nobody saved it, so its line says what
+ * its rules hold rather than when it was saved. [presets] is a parameter so a test can name its own.
  */
-fun routingRows(routing: RoutingSettings, activeSet: String?, profiles: List<RoutingProfile>): List<RoutingRow> =
-    buildList {
+fun routingRows(
+    routing: RoutingSettings,
+    activeSet: String?,
+    profiles: List<RoutingProfile>,
+    presets: Set<String> = ROUTING_PRESETS.map { it.name }.toSet(),
+): List<RoutingRow> {
+    val presetNames = presets.map { it.trim().lowercase() }.toSet()
+    return buildList {
         add(RoutingRow(ROUTING_NAME, defaultRulesSummary(routing), defaultRowActive(activeSet), null))
         profiles.forEach { profile ->
             add(
                 RoutingRow(
                     name = profile.name,
-                    subtitle = "сохранён ${formatDate(profile.savedAt)}",
+                    subtitle = if (profile.name.trim().lowercase() in presetNames) {
+                        defaultRulesSummary(profile.routing)
+                    } else {
+                        "сохранён ${formatDate(profile.savedAt)}"
+                    },
                     active = sameSetName(activeSet, profile.name),
                     profile = profile,
                 ),
             )
         }
     }
+}
 
 /**
  * «По умолчанию» tapped: the set stops being named, the rules in force stay exactly as they are — the same rules, the

@@ -441,6 +441,31 @@ class RoutingConfigTest {
         assertTrue(rows[1].subtitle, rows[1].subtitle.startsWith("сохранён "))
     }
 
+    @Test fun aPresetRowSaysWhatItsRulesHoldInsteadOfWhenItWasSaved() {
+        val rows = routingRows(
+            lists,
+            null,
+            listOf(RoutingProfile("Россия", 1L, lists)),
+            presets = setOf("Россия"),
+        )
+        // A set that came with the application was never saved by the person: its line is the summary of its rules.
+        assertEquals("4 сайта · 1 приложение", rows.single { it.profile != null }.subtitle)
+        // The name is matched trimmed and in any case, as the store matches set names.
+        val otherCase = routingRows(lists, null, listOf(RoutingProfile(" россия ", 1L, lists)), presets = setOf("Россия"))
+        assertEquals("4 сайта · 1 приложение", otherCase.single { it.profile != null }.subtitle)
+    }
+
+    @Test fun anOrdinarySetStillSaysWhenItWasSaved() {
+        val rows = routingRows(lists, null, listOf(RoutingProfile("Работа", 1L, lists)), presets = setOf("Россия"))
+        assertTrue(rows.single { it.profile != null }.subtitle.startsWith("сохранён "))
+    }
+
+    @Test fun aPresetRenamedByThePersonSaysWhenItWasSaved() {
+        // The rules may still be the preset's, but the name is the person's: it is their set now.
+        val rows = routingRows(lists, null, listOf(RoutingProfile("Моё", 1L, lists)), presets = setOf("Россия"))
+        assertTrue(rows.single { it.profile != null }.subtitle.startsWith("сохранён "))
+    }
+
     @Test fun theDefaultRowIsActiveOnlyWithoutASet() {
         assertTrue(defaultRowActive(null))
         assertTrue(defaultRowActive("  "))

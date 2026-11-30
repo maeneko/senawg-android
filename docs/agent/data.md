@@ -52,6 +52,13 @@ characters, unique case-insensitively. `replace` keeps the item's position; rena
 the active name with it; a dangling `active` reads as `null`. A file from a newer `version` reads as empty
 rather than guessing.
 
+Sets that ship with the application are read from `assets/routing/*.json` (one file per preset, e.g.
+`routing/rossiya.json` for «Россия»). `seedRoutingPresets` adds each of them on the first start after an
+install or an upgrade from a build without presets, unless a set with that name is already saved. The
+`routingPresetsSeeded` flag in `settings.json` records the attempt: a broken or missing asset is logged,
+not retried, and a preset the person deletes does not come back. A seeded set is never activated by
+itself — `routing` and `activeRoutingSet` stay as they were.
+
 ## subscriptions.json
 
 `Subscription`: `id`, `linkId = sha256(signPub || secret)`, `name`, addresses, TLS pin, `signPub`, device
