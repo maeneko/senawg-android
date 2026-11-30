@@ -2,6 +2,7 @@ package org.maeneko.senawg
 
 import android.os.Bundle
 import android.graphics.Color
+import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -27,6 +28,30 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
+        openFrom(intent)
         setContent { AppRoot(vm) }
+    }
+
+    /** A second tap while the app is open must land on «Профиль» in the same window, not open another. */
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        openFrom(intent)
+    }
+
+    /**
+     * A notice of the tray names the screen it wants. The extra is taken off the intent as it is read: a turn of the
+     * phone must not reopen the same screen later.
+     */
+    private fun openFrom(intent: Intent?) {
+        val target = intent?.getStringExtra(EXTRA_OPEN) ?: return
+        intent.removeExtra(EXTRA_OPEN)
+        vm.requestOpen(target)
+    }
+
+    companion object {
+        /** A notification tapped: the section of the app it opens. */
+        const val EXTRA_OPEN = "open"
+        const val OPEN_PROFILE = "profile"
     }
 }

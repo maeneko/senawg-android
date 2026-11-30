@@ -82,6 +82,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.maeneko.senawg.ImportResult
+import org.maeneko.senawg.MainActivity
 import org.maeneko.senawg.core.errors.splitErrorCode
 import org.maeneko.senawg.core.routing.ANDROID_CAPABILITIES
 import org.maeneko.senawg.core.routing.routingChip
@@ -188,6 +189,13 @@ fun AppRoot(vm: AppViewModel) {
     val wallpaperPalette = rememberWallpaperPalette(wallpaperBitmap)
 
     var view by rememberSaveable { mutableStateOf(View.Tunnels) }
+    val openRequest by vm.pendingOpen.collectAsStateWithLifecycle()
+    // A tapped notification asks for «Профиль». Spent once: the request is cleared even where there is no account to show.
+    LaunchedEffect(openRequest, accounts) {
+        val target = openRequest ?: return@LaunchedEffect
+        if (target == MainActivity.OPEN_PROFILE && accounts.isNotEmpty()) view = View.Profile
+        vm.consumeOpen()
+    }
     var tab by rememberSaveable { mutableStateOf(SettingsTab.App) }
     var listOpen by rememberSaveable { mutableStateOf(false) }
     var routingOpen by rememberSaveable { mutableStateOf(false) }

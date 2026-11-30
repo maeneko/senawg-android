@@ -2,6 +2,7 @@
 
 Another AmneziaWG client for Android — master keys, routing sets and a tunnel that keeps itself current.
 Routing sets: «По умолчанию», «Россия» из коробки и свои — с импортом набора из файла.
+A blocked key, the subscription running out and a payment reach the tray while the app is closed: a 15-minute poll, no FCM.
 
 ## Requirements
 

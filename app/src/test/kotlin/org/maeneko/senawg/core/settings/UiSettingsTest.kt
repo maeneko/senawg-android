@@ -51,6 +51,14 @@ class UiSettingsTest {
     }
 
     @Test
+    fun oldFileWithoutNotificationFieldsReadsTheDefaults() {
+        val old = Json.decodeFromString<UiSettings>("""{"theme":"dark","autoUpdate":false}""")
+        assertEquals(ThemeMode.DARK, old.theme)
+        assertEquals(emptyList<String>(), old.notifiedIds)
+        assertTrue(old.accountNotifications)
+    }
+
+    @Test
     fun dohUrlIsAWholeHttpsUrl() {
         assertTrue(isDohUrl("https://1.1.1.1/dns-query"))
         assertTrue(isDohUrl("https://dns.example.com/q"))

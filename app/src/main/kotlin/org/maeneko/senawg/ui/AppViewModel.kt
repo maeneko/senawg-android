@@ -157,6 +157,19 @@ class AppViewModel(private val graph: Graph) : ViewModel() {
     /** Short messages for a snackbar: what an action could not do. */
     val messages: SharedFlow<String> = _messages.asSharedFlow()
 
+    private val _pendingOpen = MutableStateFlow<String?>(null)
+
+    /** The section a tapped notification asked for; [AppRoot] takes it and clears it. */
+    val pendingOpen: StateFlow<String?> = _pendingOpen.asStateFlow()
+
+    fun requestOpen(target: String) {
+        _pendingOpen.value = target
+    }
+
+    fun consumeOpen() {
+        _pendingOpen.value = null
+    }
+
     /** The server the power button acts on: the running one, else the last picked, else the first. */
     fun current(state: AppState, settings: UiSettings): Tunnel? =
         state.tunnels.find { it.id == state.activeId }

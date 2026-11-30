@@ -57,6 +57,7 @@ import org.maeneko.senawg.data.SecretStore
 import org.maeneko.senawg.data.SettingsStore
 import org.maeneko.senawg.data.TunnelStore
 import org.maeneko.senawg.data.WallpaperStore
+import org.maeneko.senawg.notify.ensureAccountChannel
 import org.maeneko.senawg.vpn.ApkInstaller
 import org.maeneko.senawg.vpn.EngineCrypto
 import org.maeneko.senawg.vpn.EngineLog
@@ -83,6 +84,8 @@ class SenawgApp : Application() {
     override fun onCreate() {
         super.onCreate()
         graph = Graph(this)
+        // The account channel is made once; a notice posted to a channel that never existed is dropped by the system.
+        ensureAccountChannel(this)
     }
 }
 

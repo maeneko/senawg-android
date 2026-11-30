@@ -4,6 +4,7 @@ import java.net.InetAddress
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import org.maeneko.senawg.core.notify.trimmedShown
 import org.maeneko.senawg.core.routing.ROUTING_DEFAULTS
 import org.maeneko.senawg.core.routing.RoutingSettings
 import org.maeneko.senawg.core.routing.sanitizeRouting
@@ -78,6 +79,10 @@ data class UiSettings(
     val routingPresetsSeeded: Boolean = false,
     /** Notices the person closed (their ids), so they do not come back; MA7's own that it stopped sending are dropped from here. */
     val dismissedNotices: List<String> = emptyList(),
+    /** What the background already showed as a system notification (their ids), newest last: the same news never comes twice. */
+    val notifiedIds: List<String> = emptyList(),
+    /** «Уведомления об оплате и ключе»: the important news of the subscription and the keys while the app is closed. */
+    val accountNotifications: Boolean = true,
     /** «Обновлять автоматически»: check for a new version by itself and download it ahead (on a network that costs nothing). */
     val autoUpdate: Boolean = true,
     /** Epoch ms of the last check the background made, so that it does not ask more often than it should. */
@@ -126,6 +131,7 @@ fun UiSettings.sanitized(): UiSettings = copy(
     recheckSec = if (validRecheck(recheckSec)) recheckSec else 30,
     navBlur = navBlur.coerceIn(0, 30),
     dismissedNotices = dismissedNotices.filter { it.length <= 200 }.distinct().takeLast(MAX_DISMISSED),
+    notifiedIds = trimmedShown(notifiedIds.filter { it.length <= 200 }),
     activeRoutingSet = activeRoutingSet?.trim()?.takeIf { it.isNotEmpty() },
     // The lists end up in the engine's matcher and in the system's routing: only text that parses, as typed.
     routing = sanitizeRouting(WITH_DEFAULTS.encodeToJsonElement(RoutingSettings.serializer(), routing)) ?: ROUTING_DEFAULTS,

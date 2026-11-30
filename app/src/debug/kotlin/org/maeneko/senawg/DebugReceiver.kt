@@ -8,7 +8,7 @@ import kotlinx.coroutines.launch
 import org.maeneko.senawg.core.log.formatEntries
 
 /**
- * adb shell am broadcast -n org.maeneko.senawg/.DebugReceiver -a org.maeneko.senawg.debug.<IMPORT|CONNECT|DISCONNECT|STATE> [--es link …] [--es id …]
+ * adb shell am broadcast -n org.maeneko.senawg/.DebugReceiver -a org.maeneko.senawg.debug.<IMPORT|CONNECT|DISCONNECT|STATE|NOTIFY_TEST> [--es link …] [--es id …]
  * Answers in logcat under the tag SenawgDebug.
  */
 class DebugReceiver : BroadcastReceiver() {
@@ -60,6 +60,15 @@ class DebugReceiver : BroadcastReceiver() {
                     "SEN_WORK" -> {
                         androidx.work.WorkManager.getInstance(context).enqueue(androidx.work.OneTimeWorkRequestBuilder<org.maeneko.senawg.SenRefreshWorker>().build())
                         Log.i(TAG, "work enqueued")
+                    }
+                    // NOTIFY_TEST: the account channel and one notice, as the background job would post them.
+                    "NOTIFY_TEST", "notify-test" -> {
+                        org.maeneko.senawg.notify.ensureAccountChannel(context)
+                        org.maeneko.senawg.notify.show(
+                            context,
+                            org.maeneko.senawg.core.notify.NotifyItem("debug-notify", "Ключ не работает", "Срок истёк · Тестовый ключ"),
+                        )
+                        Log.i(TAG, "notify: shown")
                     }
                     // ROUTING --es json '{"final":"proxy",…}' (the desktop's shape; nothing: the default), then reconnect.
                     "ROUTING" -> {
