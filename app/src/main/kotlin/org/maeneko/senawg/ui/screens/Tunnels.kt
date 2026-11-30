@@ -115,6 +115,12 @@ fun staleRoutingNotice(auto: Boolean): StaleRoutingNotice = if (auto) {
 }
 
 /**
+ * The plate of the routing sheet while a named set is in force: the lists are only shown, and the way to change them is the
+ * «Конфигурация» screen the plate leads to.
+ */
+fun activeSetNotice(name: String): String = "Активен набор «$name». Правила меняются в «Конфигурации»."
+
+/**
  * The main screen: the header, the ring in the middle, what is wrong above it, the current server under it. The server
  * list opens over the page like the desktop's: a card slides up above the bar, the page and the header dim under it,
  * the bar stays lit.
@@ -257,8 +263,8 @@ private fun segmentShape(index: Int, count: Int): androidx.compose.ui.graphics.S
 }
 
 /**
- * «Маршрутизация» from the chip under the ring: «Простой» and «Продвинутый», one switch. While the VPN is on it is only shown: a change
- * would need a new connection, so it waits for the VPN to be off.
+ * «Маршрутизация» from the chip under the ring: «Простой» and «Продвинутый», one switch. While the VPN is on, or a named set of rules is
+ * in force, the sheet is only shown: a change would drop the set, so the rules are changed in «Конфигурации» and wait for the VPN to be off.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -267,6 +273,7 @@ fun RoutingSheet(
     onChange: ((RoutingSettings) -> RoutingSettings) -> Unit,
     strictPrivateDns: Boolean,
     locked: Boolean,
+    activeSet: String? = null,
     onDismiss: () -> Unit,
     onOpenConfig: () -> Unit = {},
 ) {
@@ -304,7 +311,11 @@ fun RoutingSheet(
                 "Какие сайты и приложения идут через VPN, а какие напрямую.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             )
-            if (locked) Notice("Чтобы изменить маршрутизацию, отключите VPN", modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+            // One plate at most: a set in force says where the rules are changed, otherwise the VPN says why it waits.
+            val plate = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+            if (activeSet != null) Notice(
+                activeSetNotice(activeSet), action = "Конфигурация" to onOpenConfig, actionIcon = SenIcon.Settings, modifier = plate,
+            ) else if (locked) Notice("Чтобы изменить маршрутизацию, отключите VPN", modifier = plate)
             RoutingEditor(value, onChange, strictPrivateDns, locked, advancedOpen, { advancedOpen = it })
         }
         // Pinned under the editor: a long list must not push the way to the sets out of reach. It is not blocked while

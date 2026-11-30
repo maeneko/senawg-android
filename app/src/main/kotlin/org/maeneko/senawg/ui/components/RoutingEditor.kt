@@ -77,7 +77,7 @@ private val ACTIONS = listOf(RouteAction.PROXY, RouteAction.DIRECT, RouteAction.
  * The split-tunnelling editor. First two tabs, «Через VPN» and «В обход VPN», each its own list of sites and applications, both in
  * force at once, and a switch for the rest at the bottom of them; «Продвинутые» at the bottom opens rules in order, put in force by their switch.
  * What is not in force is shown dimmed and not changed, and switching keeps both. Everything typed is saved as it is typed; a line
- * that does not parse is explained under its field and skipped. [locked]: shown, not changed (the VPN is on). [advancedOpen]: the
+ * that does not parse is explained under its field and skipped. [locked]: shown, not changed (the VPN is on, or a set is in force). [advancedOpen]: the
  * sheet keeps it, for its title's way back.
  */
 @Composable

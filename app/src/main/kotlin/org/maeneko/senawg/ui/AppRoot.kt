@@ -465,7 +465,8 @@ fun AppRoot(vm: AppViewModel) {
                 if (routingOpen) {
                     RoutingSheet(
                         settings.routing, vm::updateRouting, vm.strictPrivateDns(),
-                        locked = tunnelLocked,
+                        locked = tunnelLocked || settings.activeRoutingSet != null,
+                        activeSet = settings.activeRoutingSet,
                         onDismiss = { routingOpen = false },
                         onOpenConfig = { routingConfigOpen = true },
                     )
