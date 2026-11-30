@@ -463,10 +463,14 @@ fun AppRoot(vm: AppViewModel) {
                     )
                 }
                 if (routingOpen) {
+                    val setName = settings.activeRoutingSet
                     RoutingSheet(
                         settings.routing, vm::updateRouting, vm.strictPrivateDns(),
-                        locked = tunnelLocked || settings.activeRoutingSet != null,
-                        activeSet = settings.activeRoutingSet,
+                        locked = tunnelLocked,
+                        activeSet = setName,
+                        // The set's own rules, read where «Конфигурация» reads them: a set deleted meanwhile has nothing to say.
+                        activeSetSummary = setName?.let { name -> routingProfiles.firstOrNull { it.name.equals(name, ignoreCase = true) } }
+                            ?.let { defaultRulesSummary(it.routing) },
                         onDismiss = { routingOpen = false },
                         onOpenConfig = { routingConfigOpen = true },
                     )

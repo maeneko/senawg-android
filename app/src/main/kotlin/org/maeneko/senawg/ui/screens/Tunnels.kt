@@ -115,10 +115,10 @@ fun staleRoutingNotice(auto: Boolean): StaleRoutingNotice = if (auto) {
 }
 
 /**
- * The plate of the routing sheet while a named set is in force: the lists are only shown, and the way to change them is the
- * «Конфигурация» screen the plate leads to.
+ * Under the set's card in the routing sheet: where its rules are changed, and how to get the free editor back. The editor is
+ * not offered while a set is in force — any edit there would take the set out of force.
  */
-fun activeSetNotice(name: String): String = "Активен набор «$name». Правила меняются в «Конфигурации»."
+fun activeSetHint(): String = "Набор меняется только в «Конфигурации». Для ручной правки нажмите там «По умолчанию»."
 
 /**
  * The main screen: the header, the ring in the middle, what is wrong above it, the current server under it. The server
@@ -263,8 +263,9 @@ private fun segmentShape(index: Int, count: Int): androidx.compose.ui.graphics.S
 }
 
 /**
- * «Маршрутизация» from the chip under the ring: «Простой» and «Продвинутый», one switch. While the VPN is on, or a named set of rules is
- * in force, the sheet is only shown: a change would drop the set, so the rules are changed in «Конфигурации» and wait for the VPN to be off.
+ * «Маршрутизация» from the chip under the ring: «Простой» and «Продвинутый», one switch. While the VPN is on it is only shown: a change
+ * needs a new connection, so it waits for the VPN to be off. With a named set of rules in force the sheet shows the set instead of the
+ * editor: any edit there would take the set out of force, so the way to the rules is «Конфигурация».
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -274,6 +275,7 @@ fun RoutingSheet(
     strictPrivateDns: Boolean,
     locked: Boolean,
     activeSet: String? = null,
+    activeSetSummary: String? = null,
     onDismiss: () -> Unit,
     onOpenConfig: () -> Unit = {},
 ) {
@@ -311,19 +313,53 @@ fun RoutingSheet(
                 "Какие сайты и приложения идут через VPN, а какие напрямую.",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted, modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
             )
-            // One plate at most: a set in force says where the rules are changed, otherwise the VPN says why it waits.
-            val plate = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
-            if (activeSet != null) Notice(
-                activeSetNotice(activeSet), action = "Конфигурация" to onOpenConfig, actionIcon = SenIcon.Settings, modifier = plate,
-            ) else if (locked) Notice("Чтобы изменить маршрутизацию, отключите VPN", modifier = plate)
-            RoutingEditor(value, onChange, strictPrivateDns, locked, advancedOpen, { advancedOpen = it })
+            // A set in force: the set itself, and the way to the rules. The editor, and the plate above it, stay away.
+            if (activeSet != null) ActiveSetCard(activeSet, activeSetSummary, onOpenConfig)
+            else {
+                if (locked) Notice("Чтобы изменить маршрутизацию, отключите VPN", modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp))
+                RoutingEditor(value, onChange, strictPrivateDns, locked, advancedOpen, { advancedOpen = it })
+            }
         }
         // Pinned under the editor: a long list must not push the way to the sets out of reach. It is not blocked while
-        // the VPN is on — looking at the sets and exporting the rules is always allowed.
-        SenButton(
+        // the VPN is on — looking at the sets and exporting the rules is always allowed. Under a set the card above is
+        // the way to «Конфигурация», so a second button here would only repeat it.
+        if (activeSet == null) SenButton(
             "Конфигурация", onOpenConfig, Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp),
             variant = BtnVariant.Tonal, icon = SenIcon.Sliders, trailingIcon = SenIcon.Forward,
         )
+        }
+    }
+}
+
+/**
+ * The routing sheet with a set in force: the set, what it holds, and the way to change it — no control that could take the set out
+ * of force. Its rules are changed in «Конфигурация», with the same card the sets are listed by there.
+ */
+@Composable
+private fun ActiveSetCard(name: String, summary: String?, onOpenConfig: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = scheme.surfaceContainerHigh,
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).background(scheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) { SenIconImage(SenIcon.Sliders, size = 22.dp, tint = scheme.onPrimaryContainer) }
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(name, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (summary != null) Text(
+                        summary, style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.sen.onSurfaceMuted, maxLines = 1,
+                    )
+                }
+            }
+            SenButton("Конфигурация", onOpenConfig, variant = BtnVariant.Tonal, icon = SenIcon.Settings, block = true)
+            Text(activeSetHint(), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.sen.onSurfaceMuted)
         }
     }
 }
