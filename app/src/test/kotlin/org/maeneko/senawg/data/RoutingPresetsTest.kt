@@ -129,7 +129,7 @@ class RoutingPresetsTest {
         assertTrue(bundle is BundleRead.Ok)
         val routing = (bundle as BundleRead.Ok).routing
         assertEquals(1700, routing.bypass.sites.size)
-        assertEquals(83, routing.bypass.apps.size)
+        assertEquals(128, routing.bypass.apps.size)
         assertEquals(RoutingMode.LISTS, routing.mode)
     }
 }
