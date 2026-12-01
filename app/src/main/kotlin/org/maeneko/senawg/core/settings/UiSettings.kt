@@ -75,8 +75,8 @@ data class UiSettings(
     val routing: RoutingSettings = ROUTING_DEFAULTS,
     /** The name of the saved routing set in force (see `routing-profiles.json`); null when [routing] is the one in use. */
     val activeRoutingSet: String? = null,
-    /** The sets that ship with the application were added once; a preset the person deletes stays deleted. */
-    val routingPresetsSeeded: Boolean = false,
+    /** The revision of each shipped set already on this phone, by name: a newer build refreshes the sets behind it. */
+    val routingPresetRevisions: Map<String, Int> = emptyMap(),
     /** Notices the person closed (their ids), so they do not come back; MA7's own that it stopped sending are dropped from here. */
     val dismissedNotices: List<String> = emptyList(),
     /** What the background already showed as a system notification (their ids), newest last: the same news never comes twice. */
@@ -133,6 +133,7 @@ fun UiSettings.sanitized(): UiSettings = copy(
     dismissedNotices = dismissedNotices.filter { it.length <= 200 }.distinct().takeLast(MAX_DISMISSED),
     notifiedIds = trimmedShown(notifiedIds.filter { it.length <= 200 }),
     activeRoutingSet = activeRoutingSet?.trim()?.takeIf { it.isNotEmpty() },
+    routingPresetRevisions = routingPresetRevisions.filterKeys { it.isNotBlank() && it.length <= 64 }.filterValues { it > 0 },
     // The lists end up in the engine's matcher and in the system's routing: only text that parses, as typed.
     routing = sanitizeRouting(WITH_DEFAULTS.encodeToJsonElement(RoutingSettings.serializer(), routing)) ?: ROUTING_DEFAULTS,
 )

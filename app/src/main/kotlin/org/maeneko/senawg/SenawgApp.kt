@@ -102,8 +102,8 @@ class Graph(val app: Application) {
         seedRoutingPresets(
             routingProfiles,
             read = { path -> runCatching { app.assets.open(path).bufferedReader().use { it.readText() } }.getOrNull() },
-            seeded = { settings.current().routingPresetsSeeded },
-            markSeeded = { settings.update { it.copy(routingPresetsSeeded = true) } },
+            revisions = { settings.current().routingPresetRevisions },
+            remember = { name, revision -> settings.update { it.copy(routingPresetRevisions = it.routingPresetRevisions + (name to revision)) } },
             log = { log.warn(it) },
         )
     }

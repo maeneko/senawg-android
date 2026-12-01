@@ -18,8 +18,13 @@ import org.maeneko.senawg.core.routing.readBundle
 
 class RoutingPresetsTest {
     private lateinit var dir: File
+    private lateinit var revisionMap: MutableMap<String, Int>
 
-    @Before fun setUp() { dir = Files.createTempDirectory("senawg-presets").toFile() }
+    @Before fun setUp() {
+        dir = Files.createTempDirectory("senawg-presets").toFile()
+        revisionMap = mutableMapOf()
+    }
+
     @After fun tearDown() { dir.deleteRecursively() }
 
     private val profilesFile get() = File(dir, "routing-profiles.json")
@@ -36,14 +41,22 @@ class RoutingPresetsTest {
     private fun smallAsset(path: String): String? =
         if (path == ROUTING_PRESETS.first().asset) smallBundle() else null
 
+    private fun seed(store: RoutingProfilesStore, read: (String) -> String? = ::smallAsset, log: (String) -> Unit = {}) =
+        seedRoutingPresets(
+            store,
+            read = read,
+            revisions = { revisionMap },
+            remember = { name, revision -> revisionMap[name] = revision },
+            log = log,
+        )
+
     @Test
     fun seedsThePresetWithoutPuttingItInForce() {
         val store = RoutingProfilesStore(dir)
-        var marked = 0
 
-        seedRoutingPresets(store, ::smallAsset, seeded = { false }, markSeeded = { marked += 1 }, log = {})
+        seed(store)
 
-        assertEquals(1, marked)
+        assertEquals(2, revisionMap["Россия"])
         val preset = store.find("Россия")
         assertNotNull(preset)
         assertEquals(listOf("suffix:example.com"), preset!!.routing.bypass.sites)
@@ -53,71 +66,58 @@ class RoutingPresetsTest {
     }
 
     @Test
-    fun anAlreadySeededInstallIsLeftAloneAndNothingIsRead() {
+    fun aSetAtTheBuildsRevisionIsNotEvenRead() {
         val store = RoutingProfilesStore(dir)
-        seedRoutingPresets(store, ::smallAsset, seeded = { false }, markSeeded = {}, log = {})
+        seed(store)
         val written = profilesFile.readText()
         var reads = 0
-        var marked = 0
 
-        seedRoutingPresets(
-            store,
-            read = { reads += 1; smallAsset(it) },
-            seeded = { true },
-            markSeeded = { marked += 1 },
-            log = {},
-        )
+        seed(store, read = { reads += 1; smallAsset(it) })
 
         assertEquals(0, reads)
-        assertEquals(0, marked)
         assertEquals(written, profilesFile.readText())
     }
 
     @Test
-    fun aSetThePersonMadeWithTheSameNameIsNotOverwritten() {
+    fun aSetFromAnOlderBuildIsRefreshedAndWhatWasThereIsKept() {
         val store = RoutingProfilesStore(dir)
-        val own = RoutingSettings(
+        val older = RoutingSettings(
             mode = RoutingMode.LISTS,
-            bypass = RoutingList(sites = listOf("suffix:mine.example")),
+            bypass = RoutingList(sites = listOf("suffix:old.example")),
         )
-        assertTrue(store.save("Россия", own) is ProfileResult.Ok)
-        val before = store.find("Россия")!!
-        val written = profilesFile.readText()
+        assertTrue(store.save("Россия", older) is ProfileResult.Ok)
+        revisionMap["Россия"] = 1
 
-        seedRoutingPresets(store, ::smallAsset, seeded = { false }, markSeeded = {}, log = {})
+        seed(store)
 
-        assertEquals(before, store.find("Россия"))
-        assertEquals(written, profilesFile.readText())
+        assertEquals(listOf("suffix:example.com"), store.find("Россия")!!.routing.bypass.sites)
+        assertEquals(listOf("suffix:old.example"), store.find("Россия (прежняя)")!!.routing.bypass.sites)
+        assertEquals(2, revisionMap["Россия"])
     }
 
     @Test
     fun aPresetThePersonDeletedDoesNotComeBack() {
         val store = RoutingProfilesStore(dir)
-        seedRoutingPresets(store, ::smallAsset, seeded = { false }, markSeeded = {}, log = {})
+        seed(store)
         assertTrue(store.delete("Россия") is ProfileResult.Ok)
+        var reads = 0
 
-        seedRoutingPresets(store, ::smallAsset, seeded = { true }, markSeeded = {}, log = {})
+        seed(store, read = { reads += 1; smallAsset(it) })
 
         assertNull(store.find("Россия"))
         assertTrue(store.current().isEmpty())
+        assertEquals(0, reads)
     }
 
     @Test
-    fun aBrokenAssetIsLoggedAndStillCountsAsSeeded() {
+    fun aBrokenAssetIsLoggedAndTriedAgainInTheNextBuild() {
         val store = RoutingProfilesStore(dir)
-        var marked = 0
         val logged = mutableListOf<String>()
 
-        seedRoutingPresets(
-            store,
-            read = { "{это не json" },
-            seeded = { false },
-            markSeeded = { marked += 1 },
-            log = { logged += it },
-        )
+        seed(store, read = { "{это не json" }, log = { logged += it })
 
-        assertEquals(1, marked)
         assertTrue(store.current().isEmpty())
+        assertTrue(revisionMap.isEmpty())
         assertEquals(1, logged.size)
         assertTrue(logged.single().contains("Россия"))
     }
@@ -131,5 +131,7 @@ class RoutingPresetsTest {
         assertEquals(1700, routing.bypass.sites.size)
         assertEquals(128, routing.bypass.apps.size)
         assertEquals(RoutingMode.LISTS, routing.mode)
+        // The number in the code is what makes a phone take the set again: it must match the file.
+        assertEquals(ROUTING_PRESETS.first().revision, presetRevision(text))
     }
 }

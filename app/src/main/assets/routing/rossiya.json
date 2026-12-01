@@ -1,6 +1,7 @@
 {
   "format": "senawg-routing",
   "version": 1,
+  "revision": 2,
   "exportedAt": 1796035420471,
   "routing": {
     "name": "По умолчанию",

@@ -53,11 +53,14 @@ the active name with it; a dangling `active` reads as `null`. A file from a newe
 rather than guessing.
 
 Sets that ship with the application are read from `assets/routing/*.json` (one file per preset, e.g.
-`routing/rossiya.json` for «Россия»). `seedRoutingPresets` adds each of them on the first start after an
-install or an upgrade from a build without presets, unless a set with that name is already saved. The
-`routingPresetsSeeded` flag in `settings.json` records the attempt: a broken or missing asset is logged,
-not retried, and a preset the person deletes does not come back. A seeded set is never activated by
-itself — `routing` and `activeRoutingSet` stay as they were.
+`routing/rossiya.json` for «Россия»), each with a `revision` inside and the same number in
+`ROUTING_PRESETS`. `seedRoutingPresets` adds a set the phone does not have, and refreshes one whose
+recorded revision is behind the build's — the settings keep `routingPresetRevisions` (name → revision).
+When the rules on the phone differ, they are kept beside the new set as «… (прежняя)» rather than
+dropped. A set the person deletes stays deleted: its revision is still recorded, so a new build of the
+same revision does not bring it back, and a set already at this revision is not even read. A broken or
+missing asset is logged. A seeded set is never activated by itself — `routing` and `activeRoutingSet`
+stay as they were.
 
 ## subscriptions.json
 
