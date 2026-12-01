@@ -1,8 +1,6 @@
 # SenAWG for Android
 
 Another AmneziaWG client for Android — master keys, routing sets and a tunnel that keeps itself current.
-Routing sets: the default rules, a built-in Russia set and your own — with import from a file.
-A blocked key, the subscription running out and a payment reach the tray while the app is closed: a 15-minute poll, no FCM.
 
 ## Requirements
 
@@ -31,8 +29,3 @@ Tests: `./gradlew :app:testDebugUnitTest`.
 ## License
 
 GPL-3.0-only — see [LICENSE](LICENSE).
-
-## Docs
-
-`AGENTS.md` — for agents and newcomers: boundaries, commands, invariants, traps.
-`docs/agent/` — architecture, data, testing, design, style.
