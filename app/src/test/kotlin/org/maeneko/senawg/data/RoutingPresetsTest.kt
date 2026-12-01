@@ -56,7 +56,7 @@ class RoutingPresetsTest {
 
         seed(store)
 
-        assertEquals(2, revisionMap["Россия"])
+        assertEquals(ROUTING_PRESETS.first().revision, revisionMap["Россия"])
         val preset = store.find("Россия")
         assertNotNull(preset)
         assertEquals(listOf("suffix:example.com"), preset!!.routing.bypass.sites)
@@ -92,7 +92,7 @@ class RoutingPresetsTest {
 
         assertEquals(listOf("suffix:example.com"), store.find("Россия")!!.routing.bypass.sites)
         assertEquals(listOf("suffix:old.example"), store.find("Россия (прежняя)")!!.routing.bypass.sites)
-        assertEquals(2, revisionMap["Россия"])
+        assertEquals(ROUTING_PRESETS.first().revision, revisionMap["Россия"])
     }
 
     @Test
@@ -129,7 +129,7 @@ class RoutingPresetsTest {
         assertTrue(bundle is BundleRead.Ok)
         val routing = (bundle as BundleRead.Ok).routing
         assertEquals(1700, routing.bypass.sites.size)
-        assertEquals(128, routing.bypass.apps.size)
+        assertEquals(167, routing.bypass.apps.size)
         assertEquals(RoutingMode.LISTS, routing.mode)
         // The number in the code is what makes a phone take the set again: it must match the file.
         assertEquals(ROUTING_PRESETS.first().revision, presetRevision(text))

@@ -13,7 +13,7 @@ import org.maeneko.senawg.core.routing.readBundle
  */
 data class RoutingPreset(val name: String, val asset: String, val revision: Int)
 
-val ROUTING_PRESETS = listOf(RoutingPreset("Россия", "routing/rossiya.json", revision = 2))
+val ROUTING_PRESETS = listOf(RoutingPreset("Россия", "routing/rossiya.json", revision = 3))
 
 /** The revision written inside a shipped file; the tests use it to keep [ROUTING_PRESETS] honest. */
 fun presetRevision(text: String): Int = runCatching {
